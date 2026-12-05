@@ -1,0 +1,30 @@
+class_name StepResult
+extends RefCounted
+
+## What the rules engine returns for every start or answer: the new state, the
+## events that happened in this step only, and whether the answer was rejected.
+## The next question is state.pending_choice (null once the game is over).
+
+enum Rejection {
+	NONE,
+	WRONG_PLAYER,
+	STALE_CHOICE,
+	OPTION_OUT_OF_RANGE,
+	GAME_ALREADY_OVER,
+}
+
+var state: GameState
+var events: Array[GameEvent]
+var rejection: Rejection
+
+
+## SHA-256 (hex) of the state, the pending question with its options in order,
+## and the events, all serialized together. The repeatability guards compare
+## these, because option order and events matter to replays, not just the state.
+func fingerprint() -> String:
+	# Plain-English implementation:
+	# 1. Build {"events": [each event's to_dict()], "rejection": rejection,
+	#    "state": state.to_dict()} (the pending question is inside the state).
+	# 2. Return SHA-256 hex of var_to_bytes of that dictionary.
+	assert(false, "not implemented: step 1.6")
+	return ""

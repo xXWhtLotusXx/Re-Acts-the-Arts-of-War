@@ -1,0 +1,22 @@
+class_name ArtistDefinition
+extends Resource
+
+## One Artist's static information: their cards, setup and passive triggers.
+
+@export var id: StringName
+@export var name: String
+## False for the Painter and the Animator, who have no deck (ruling R4).
+@export var has_deck: bool
+## Action card ids making up the 30-card deck (each CardDefinition says its copies).
+@export var deck_card_ids: Array[StringName]
+## Ability cards in front of the player from the start, including the Artist's
+## own Ability card. The Ascended side is a separate entry in this list.
+@export var ability_card_ids: Array[StringName]
+@export var ascended_ability_card_id: StringName
+## Summon definition ids this Artist can put on the board, with how many of each.
+@export var summon_pool: Dictionary[StringName, int]
+## Runs once during setup, after the first player is chosen (ruling R14).
+@export var setup_behaviour: CardEffect
+## The Artist's passive abilities that fire on events (for example a unit entering
+## a Mural, or a third Scale landing in a zone).
+@export var passive_triggers: Array[TriggerCondition]

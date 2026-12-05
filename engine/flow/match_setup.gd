@@ -22,7 +22,9 @@ func _init(
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return the artist ids, random_seed and first_player_selection, keys sorted.
-	assert(false, "not implemented: step 1.2")
-	return {}
+	return {
+		"first_player_selection": settings.first_player_selection,
+		"player_one_artist_id": player_one_artist_id,
+		"player_two_artist_id": player_two_artist_id,
+		"random_seed": random_seed,
+	}

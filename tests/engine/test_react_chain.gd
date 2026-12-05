@@ -7,9 +7,10 @@ extends GutTest
 ## no cost and no effect, and a "guard" Ability Reaction whose cost exhausts its
 ## own unit.
 ##
-## Until the match loop exists (step 1.2), _answer does for these tests what
-## RulesEngine.apply_answer will do: re-run an open resolution with the new
-## answer, or hand a PLAY_OR_PASS answer to the chain rules.
+## These tests drive the chain rules on their own: _answer does for them what
+## RulesEngine.apply_answer does for the chain (re-run an open resolution with
+## the new answer, or hand a PLAY_OR_PASS answer to the chain rules), without
+## the phase rules carrying the turn on afterwards.
 
 const MARK_TARGETS: Array[Vector2i] = [Vector2i(2, 4), Vector2i(1, 1)]
 const DIRECTION_RIGHT: int = 3
@@ -337,10 +338,11 @@ func test_turn_continues_until_the_turn_player_declines_a_new_chain() -> void:
 			"The Turn Player should be able to start another chain.")
 	assert_eq(state.phase, Phase.Kind.MAIN, "The Main phase should continue.")
 
-	# And when they pass, the Main phase ends (the phase rules run the End phase)
+	# And when they pass, the Main phase ends (the phase rules run, and announce,
+	#   the End phase)
 	state = _answer(state, _pass_index(state), events)
 	assert_eq(state.phase, Phase.Kind.END, "Declining a new chain should end the Main phase.")
-	assert_eq(_chain_events(events).back(), ["PHASE_CHANGED", {"phase": Phase.Kind.END}], "The table should be told the Main phase ended.")
+	assert_eq(state.phase_step, 0, "The End phase should start from its first step.")
 	assert_null(state.pending_choice, "Nothing should be asked until the phase rules carry on.")
 
 
@@ -523,8 +525,8 @@ func _play_dodge(state: GameState, events: Array[GameEvent]) -> GameState:
 	return _answer(paying, DIRECTION_RIGHT, events)
 
 
-## What RulesEngine.apply_answer will do for the chain (step 1.2): answer the
-## pending question with option `option_index` and carry on.
+## What RulesEngine.apply_answer does for the chain: answer the pending
+## question with option `option_index` and carry on.
 func _answer(state: GameState, option_index: int, events: Array[GameEvent]) -> GameState:
 	var working: GameState = state.copy()
 	if working.open_resolution != null:

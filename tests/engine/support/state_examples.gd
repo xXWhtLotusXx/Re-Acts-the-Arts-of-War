@@ -18,12 +18,14 @@ extends RefCounted
 ## - Turn 3, Main phase, Player 1 is the Turn Player.
 ## - A pending question for Player 2 with two options.
 ## - An open resolution paying slot 1's cost, with answers [1, 0].
+## - Player 2's first passive queued to resolve; Main phase step 1.
 func mid_game_state() -> GameState:
 	var state: GameState = GameState.new()
 	state.turn_number = 3
 	state.turn_player = 0
 	state.first_player = 0
 	state.phase = Phase.Kind.MAIN
+	state.phase_step = 1
 	state.outcome = GameState.Outcome.IN_PROGRESS
 	state.artists_set_up = 2
 	state.choices_asked = 7
@@ -113,6 +115,12 @@ func mid_game_state() -> GameState:
 	record.reported_event_count = 2
 	record.reported_events_fingerprint = "the first two events"
 	state.open_resolution = record
+
+	var queued: QueuedTrigger = QueuedTrigger.new()
+	queued.player = 1
+	queued.artist_id = &"second_artist"
+	queued.passive_index = 0
+	state.queued_triggers.assign([queued])
 	return state
 
 

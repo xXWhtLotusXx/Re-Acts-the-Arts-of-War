@@ -19,21 +19,19 @@ func _init(rules: RulesEngine) -> void:
 
 
 func start(setup: MatchSetup) -> StepResult:
-	# Plain-English implementation:
-	# 1. Remember the setup, clear the log, ask the rules to start the match,
-	#    keep the result as current, and return it.
-	assert(false, "not implemented: step 1.2")
-	return null
+	_setup = setup
+	_command_log.clear()
+	_current = _rules.start_match(setup)
+	return _current
 
 
 func apply(answer: Command) -> StepResult:
-	# Plain-English implementation:
-	# 1. Ask the rules to apply the answer to the current state.
-	# 2. If accepted, log {"question", "answer"} (the question that was pending
-	#    before this answer) and keep the result as current.
-	# 3. Return the result either way (a rejection leaves current unchanged).
-	assert(false, "not implemented: step 1.2")
-	return null
+	var answered_question: PendingChoice = _current.state.pending_choice
+	var result: StepResult = _rules.apply_answer(_current.state, answer)
+	if result.rejection == StepResult.Rejection.NONE:
+		_command_log.append({"question": answered_question.to_dict(), "answer": answer.to_dict()})
+		_current = result
+	return result
 
 
 func current() -> StepResult:
@@ -45,10 +43,10 @@ func setup() -> MatchSetup:
 
 
 func command_log() -> Array[Dictionary]:
-	# Plain-English implementation:
-	# 1. Return a deep copy, so callers can't change the session's log.
-	assert(false, "not implemented: step 1.2")
-	return []
+	var copied_log: Array[Dictionary] = []
+	for entry: Dictionary in _command_log:
+		copied_log.append(entry.duplicate(true))
+	return copied_log
 
 
 ## Starts this (fresh) session from `setup` and applies every logged answer in

@@ -17,6 +17,10 @@ var turn_number: int
 var turn_player: int
 var first_player: int
 var phase: Phase.Kind
+## How far the current phase has got, so a phase that pauses on a question (or on
+## a passive's question) carries on where it stopped. Back to 0 on every phase
+## change.
+var phase_step: int
 var players: Array[PlayerState]
 var units: Dictionary[int, Unit]
 var next_unit_id: int
@@ -34,6 +38,9 @@ var choices_asked: int
 ## record, same answer list), so the first unanswered question in run order is
 ## always the single pending question.
 var open_resolution: ResolutionRecord
+## Passives that fired on events the phase rules produced, waiting to resolve one
+## at a time, in order, before the phase moves on.
+var queued_triggers: Array[QueuedTrigger]
 ## How far setup has got, so setup can pause on a question (for example where to
 ## summon) and continue after the answer: the number of Artists whose setup has
 ## finished (0, 1 or 2); opening hands are dealt once it reaches 2.
@@ -55,6 +62,9 @@ func to_dict() -> Dictionary:
 	var saved_players: Array[Dictionary] = []
 	for player: PlayerState in players:
 		saved_players.append(player.to_dict())
+	var saved_triggers: Array[Dictionary] = []
+	for trigger: QueuedTrigger in queued_triggers:
+		saved_triggers.append(trigger.to_dict())
 	var unit_ids: Array = units.keys()
 	unit_ids.sort()
 	var saved_units: Dictionary = {}
@@ -72,7 +82,9 @@ func to_dict() -> Dictionary:
 		"outcome": outcome,
 		"pending_choice": null if pending_choice == null else pending_choice.to_dict(),
 		"phase": phase,
+		"phase_step": phase_step,
 		"players": saved_players,
+		"queued_triggers": saved_triggers,
 		"random_number_generator": random_number_generator.to_dict(),
 		"turn_number": turn_number,
 		"turn_player": turn_player,
@@ -95,6 +107,9 @@ static func from_dict(data: Dictionary) -> GameState:
 	var saved_choice: Variant = data["pending_choice"]
 	state.pending_choice = null if saved_choice == null else PendingChoice.from_dict(saved_choice)
 	state.phase = data["phase"]
+	state.phase_step = data["phase_step"]
+	for saved_trigger: Dictionary in data["queued_triggers"]:
+		state.queued_triggers.append(QueuedTrigger.from_dict(saved_trigger))
 	for saved_player: Dictionary in data["players"]:
 		state.players.append(PlayerState.from_dict(saved_player))
 	state.random_number_generator = SeededRandomNumberGenerator.from_dict(data["random_number_generator"])

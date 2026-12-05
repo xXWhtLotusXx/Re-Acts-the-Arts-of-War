@@ -6,19 +6,19 @@ extends RefCounted
 ## classes; production code may only do so in a composition root.
 
 
-## A ReactRulesEngine whose collaborators are the real implementations.
+## A ReactRulesEngine whose collaborators are the real implementations, wired
+## as the composition root will wire them.
 func build_rules_engine(catalog: CardCatalog) -> RulesEngine:
-	# Plain-English implementation:
-	# 1. damage_rules = ReactDamageRules with [BlockTokenHitModifier].
-	# 2. masterpiece_rules = ReactMasterpieceRules.
-	# 3. effect_runner = ReplayingEffectRunner(catalog,
-	#    RecordedEffectContextFactory(catalog, damage_rules, masterpiece_rules)).
-	# 4. chain_rules = ReactChainRules(catalog, effect_runner).
-	# 5. phase_rules = ReactPhaseRules(catalog, chain_rules, masterpiece_rules, effect_runner).
-	# 6. Return ReactRulesEngine(catalog, phase_rules, chain_rules,
-	#    masterpiece_rules, effect_runner).
-	assert(false, "not implemented: step 1.2")
-	return null
+	var effect_runner: EffectRunner = build_effect_runner(catalog)
+	var chain_rules: ChainRules = build_chain_rules(catalog, effect_runner)
+	return ReactRulesEngine.new(catalog, _phase_rules_around(catalog, chain_rules, effect_runner), chain_rules, effect_runner)
+
+
+## The real phase rules, wired as in build_rules_engine, for tests that start a
+## phase from a hand-built state.
+func build_phase_rules(catalog: CardCatalog) -> PhaseRules:
+	var effect_runner: EffectRunner = build_effect_runner(catalog)
+	return _phase_rules_around(catalog, build_chain_rules(catalog, effect_runner), effect_runner)
 
 
 ## The real effect runner, wired exactly as the composition root will wire it.
@@ -36,11 +36,19 @@ func build_masterpiece_rules() -> MasterpieceRules:
 	return ReactMasterpieceRules.new()
 
 
-## The real effect context factory, with the real damage and Masterpiece rules.
+## The real effect context factory, with the real damage, Masterpiece and deck
+## rules.
 func build_effect_context_factory(catalog: CardCatalog) -> EffectContextFactory:
-	var damage_rules: DamageRules = ReactDamageRules.new([BlockTokenHitModifier.new()])
-	var masterpiece_rules: MasterpieceRules = ReactMasterpieceRules.new()
-	return RecordedEffectContextFactory.new(catalog, damage_rules, masterpiece_rules)
+	var damage_rules: DamageRules = _build_damage_rules()
+	return RecordedEffectContextFactory.new(catalog, damage_rules, build_masterpiece_rules(), ReactDeckRules.new(damage_rules))
+
+
+func _build_damage_rules() -> DamageRules:
+	return ReactDamageRules.new([BlockTokenHitModifier.new()])
+
+
+func _phase_rules_around(catalog: CardCatalog, chain_rules: ChainRules, effect_runner: EffectRunner) -> PhaseRules:
+	return ReactPhaseRules.new(catalog, chain_rules, build_masterpiece_rules(), effect_runner, ReactDeckRules.new(_build_damage_rules()))
 
 
 ## A minimal Artist for engine tests: a deck of one plain card, no Ability cards,

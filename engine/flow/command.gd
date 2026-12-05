@@ -11,15 +11,19 @@ var choice_id: int
 var option_index: int
 
 
+func _init(answering_player: int, answered_choice_id: int, chosen_option_index: int) -> void:
+	player = answering_player
+	choice_id = answered_choice_id
+	option_index = chosen_option_index
+
+
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return {"choice_id", "option_index", "player"}.
-	assert(false, "not implemented: step 1.2")
-	return {}
+	return {
+		"choice_id": choice_id,
+		"option_index": option_index,
+		"player": player,
+	}
 
 
 static func from_dict(data: Dictionary) -> Command:
-	# Plain-English implementation:
-	# 1. Copy the three integers; assert on a missing key.
-	assert(false, "not implemented: step 1.2")
-	return null
+	return Command.new(data["player"], data["choice_id"], data["option_index"])

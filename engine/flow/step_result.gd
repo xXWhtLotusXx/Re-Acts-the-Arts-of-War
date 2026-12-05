@@ -11,6 +11,12 @@ enum Rejection {
 	STALE_CHOICE,
 	OPTION_OUT_OF_RANGE,
 	GAME_ALREADY_OVER,
+	## The answer was valid, but re-running the open resolution did not repeat
+	## the run it was given in (an engine fault, reported as an error).
+	REPLAY_MISMATCH,
+	## The rules couldn't reach a next question (an engine fault, reported as an
+	## error). Nothing is applied.
+	ENGINE_FAULT,
 }
 
 var state: GameState

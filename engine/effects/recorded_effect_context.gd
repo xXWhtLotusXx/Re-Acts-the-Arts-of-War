@@ -27,6 +27,7 @@ var _answers: Array[int]
 var _catalog: CardCatalog
 var _damage_rules: DamageRules
 var _masterpiece_rules: MasterpieceRules
+var _deck_rules: DeckRules
 var _next_answer_index: int
 var _stopped_on_choice: PendingChoice
 var _found_replay_mismatch: bool
@@ -47,13 +48,15 @@ func _init(
 		answers: Array[int],
 		catalog: CardCatalog,
 		damage_rules: DamageRules,
-		masterpiece_rules: MasterpieceRules) -> void:
+		masterpiece_rules: MasterpieceRules,
+		deck_rules: DeckRules) -> void:
 	_record = record
 	_working_state = working_state
 	_answers = answers
 	_catalog = catalog
 	_damage_rules = damage_rules
 	_masterpiece_rules = masterpiece_rules
+	_deck_rules = deck_rules
 	_controlling_players.append(record.controlling_player)
 	_source_unit_ids.append(record.source.unit_id)
 	_chain_slot_indexes.append(record.chain_slot_index)
@@ -426,25 +429,14 @@ func place_zone_tile(zone: Vector2i, tile: StringName) -> bool:
 
 
 func draw_cards(player: int, count: int) -> int:
-	if _has_stopped():
-		return 0
-	var drawing: PlayerState = _working_state.players[player]
 	var drawn: int = 0
 	while drawn < count and not _has_stopped():
-		# The hand limit comes first: a draw at 6 fails without touching the
-		# deck, even an empty one (ruling R19).
-		if drawing.hand.size() >= PlayerState.HAND_LIMIT:
-			_record_event(GameEvent.Kind.DRAW_FAILED_HAND_FULL, {"player": player})
+		var draw_events: Array[GameEvent] = []
+		var did_draw: bool = _deck_rules.draw_card(_working_state, player, draw_events)
+		_record_events(draw_events)
+		if not did_draw:
 			break
-		if drawing.deck.is_empty():
-			# An Artist without a deck never loses for it (ruling R4).
-			if drawing.has_deck:
-				_lose_the_game(player)
-			break
-		var card_id: StringName = drawing.deck.pop_back()
-		drawing.hand.append(card_id)
 		drawn += 1
-		_record_event(GameEvent.Kind.CARD_DRAWN, {"player": player}, {"card_id": card_id}, player)
 	return drawn
 
 
@@ -498,12 +490,14 @@ func progress_masterpiece(player: int) -> void:
 
 
 func end_turn() -> void:
-	# Plain-English implementation:
-	# 1. Do nothing if stopped.
-	# 2. Mark the working state so that, once this resolution finishes, the
-	#    phase rules skip straight to the End phase (Sheathing Respite). The mark
-	#    is a GameState field added with the match loop.
-	assert(false, "not implemented: step 1.2")
+	# Already ending (for example an end-of-turn passive): nothing to restart.
+	if _has_stopped() or _working_state.phase == Phase.Kind.END:
+		return
+	# Whatever is still on the chain finishes resolving; then, instead of the
+	# Turn Player being asked again, the phase rules run (and announce) the End
+	# phase.
+	_working_state.phase = Phase.Kind.END
+	_working_state.phase_step = 0
 
 
 # --- Inside the run ---
@@ -672,9 +666,3 @@ func _tokens_left_in_pool(token: StringName) -> int:
 	for zone: Vector2i in _working_state.board.zone_tokens:
 		in_use += _working_state.board.zone_tokens[zone].get(token, 0)
 	return owned - in_use
-
-
-func _lose_the_game(losing_player: int) -> void:
-	var ending_events: Array[GameEvent] = []
-	_damage_rules.declare_loss(_working_state, losing_player, ending_events)
-	_record_events(ending_events)

@@ -9,9 +9,14 @@ enum Kind {
 	MATCH_STARTED,
 	FIRST_PLAYER_CHOSEN,
 	TURN_STARTED,
+	## The End phase has refreshed every unit; end-of-turn passives fire on this.
+	TURN_ENDING,
 	PHASE_CHANGED,
 	CARD_DRAWN,
 	DRAW_FAILED_HAND_FULL,
+	## An Artist without a deck would draw. Their passive replaces the draw
+	## (the Painter gains a die, the Animator places frames).
+	DRAW_REPLACED,
 	CARD_DISCARDED,
 	CARD_PLAYED_TO_CHAIN,
 	PRIORITY_PASSED,
@@ -76,14 +81,18 @@ func entered_zones() -> Dictionary[int, Vector2i]:
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return every field, keys sorted at every level.
-	assert(false, "not implemented: step 1.2")
-	return {}
+	return {
+		"kind": kind,
+		"private_details": KeyOrder.sorted_copy(private_details),
+		"private_viewer": private_viewer,
+		"public_details": KeyOrder.sorted_copy(public_details),
+	}
 
 
 static func from_dict(data: Dictionary) -> GameEvent:
-	# Plain-English implementation:
-	# 1. Copy every field; assert on a missing key.
-	assert(false, "not implemented: step 1.2")
-	return null
+	var event: GameEvent = GameEvent.new()
+	event.kind = data["kind"]
+	event.private_details = (data["private_details"] as Dictionary).duplicate(true)
+	event.private_viewer = data["private_viewer"]
+	event.public_details = (data["public_details"] as Dictionary).duplicate(true)
+	return event

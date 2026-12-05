@@ -592,13 +592,40 @@ func test_turn_player_passives_resolve_before_the_opponents() -> void:
 # after the answer.
 func test_artist_setup_can_pause_on_a_question_and_resume() -> void:
 	# Given Player 1's Artist setup asks "where do I summon my spirit?"
+	var scripted: ScriptedMatch = ScriptedMatch.new()
+	var setup: MatchSetup = MatchSetup.new(ScriptedMatch.FIRST_ARTIST, ScriptedMatch.SECOND_ARTIST, 81723,
+			RuleSettings.new(RuleSettings.FirstPlayerSelection.PLAYER_ONE))
+	var session: MatchSession = MatchSession.new(_composition.build_rules_engine(scripted.catalog()))
+
 	# When the match starts
+	var started: StepResult = session.start(setup)
+
 	# Then the first question is that zone question for Player 1, with no hands
 	#   dealt yet, and the open resolution names Player 1 as its controller
-	# And after it is answered, Player 2's setup runs, then hands are dealt
+	assert_eq(started.state.pending_choice.kind, PendingChoice.Kind.CHOOSE_ZONE, "Setup should ask where the spirit goes.")
+	assert_eq(started.state.pending_choice.answering_player, 0, "Player 1 should answer.")
+	assert_eq(started.state.open_resolution.kind, ResolutionRecord.Kind.RUNNING_SETUP, "The setup should be the open resolution.")
+	assert_eq(started.state.open_resolution.controlling_player, 0, "The open setup should be Player 1's.")
+	assert_eq([started.state.players[0].hand.size(), started.state.players[1].hand.size()], [0, 0], "No hands should be dealt yet.")
+
+	# And after it is answered, the spirit is summoned, the rest of setup runs,
+	#   then hands are dealt
+	var answered: StepResult = session.apply(Command.new(0, started.state.pending_choice.choice_id, 1))
+	assert_eq(answered.state.artists_set_up, 2, "Both setups should have finished.")
+	assert_eq(_kinds_in_order(answered.events, [GameEvent.Kind.UNIT_SUMMONED, GameEvent.Kind.CARD_DRAWN]).slice(0, 2), ["UNIT_SUMMONED", "CARD_DRAWN"],
+			"The spirit should be summoned before any card is dealt.")
+	var spirit_zones: Array = []
+	for unit_id: int in answered.state.units:
+		if answered.state.units[unit_id].definition_id == ScriptedMatch.SPIRIT:
+			spirit_zones.append(answered.state.units[unit_id].zone)
+	assert_eq(spirit_zones, [Vector2i(3, 1)], "The spirit should be in the chosen zone.")
+
 	# And replaying the same setup and answer in a fresh session gives the same
 	#   fingerprint at every step
-	fail_test("not implemented: step 1.2")
+	var fresh: MatchSession = MatchSession.new(_composition.build_rules_engine(scripted.catalog()))
+	assert_eq(fresh.start(setup).state.fingerprint(), started.state.fingerprint(), "The start should be identical.")
+	assert_eq(fresh.apply(Command.new(0, started.state.pending_choice.choice_id, 1)).state.fingerprint(), answered.state.fingerprint(),
+			"The state after the answer should be identical.")
 
 
 # Requirement: an open resolution exists exactly when the pending question was
@@ -607,12 +634,39 @@ func test_open_resolution_exists_exactly_while_its_question_is_pending() -> void
 	# Given a scripted match covering setup questions, cost questions,
 	#   mid-effect questions, trigger questions, Masterpiece questions and
 	#   play-or-pass questions
+	var scripted: ScriptedMatch = ScriptedMatch.new()
+	var rules: RulesEngine = _composition.build_rules_engine(scripted.catalog())
+	var result: StepResult = rules.start_match(scripted.setup(81723))
+	var sources_seen: Dictionary[String, bool] = {}
+	var answers_given: int = 0
+
 	# When the state is checked after every answer
-	# Then whenever the pending question came from a resolution, open_resolution
-	#   is set and names that resolution
-	# And whenever it is a Masterpiece or play-or-pass question, open_resolution
-	#   is null
-	fail_test("not implemented: step 1.2")
+	while result.state.outcome == GameState.Outcome.IN_PROGRESS and answers_given < ScriptedMatch.MAXIMUM_ANSWERS:
+		var state: GameState = result.state
+		var is_rules_question: bool = state.pending_choice.kind in [PendingChoice.Kind.PLAY_OR_PASS, PendingChoice.Kind.PROGRESS_MASTERPIECE]
+		if is_rules_question:
+			# Then whenever it is a Masterpiece or play-or-pass question,
+			#   open_resolution is null
+			assert_null(state.open_resolution, "A %s question should have no open resolution (answer %d)." % [PendingChoice.Kind.keys()[state.pending_choice.kind], answers_given])
+			sources_seen[PendingChoice.Kind.keys()[state.pending_choice.kind]] = true
+		else:
+			# And whenever the pending question came from a resolution,
+			#   open_resolution is set and its record asked this very question
+			assert_not_null(state.open_resolution, "An effect's question should have its resolution open (answer %d)." % answers_given)
+			if state.open_resolution != null:
+				assert_eq(state.open_resolution.asked_choice_fingerprints.size(), state.open_resolution.answers.size() + 1,
+						"The open resolution should be waiting on exactly this one question (answer %d)." % answers_given)
+				sources_seen[ResolutionRecord.Kind.keys()[state.open_resolution.kind]] = true
+		result = rules.apply_answer(state, scripted.answer_for(state))
+		assert_eq(result.rejection, StepResult.Rejection.NONE, "Every scripted answer should be accepted (answer %d)." % answers_given)
+		if result.rejection != StepResult.Rejection.NONE:
+			break
+		answers_given += 1
+
+	# And every source of questions came up at least once
+	var expected_sources: Array[String] = ["PLAY_OR_PASS", "PROGRESS_MASTERPIECE", "RUNNING_SETUP", "PAYING_COST", "RESOLVING_CHAIN_SLOT", "RESOLVING_TRIGGER"]
+	for source: String in expected_sources:
+		assert_true(sources_seen.has(source), "The scripted match should ask a %s question." % source)
 
 
 # Requirement: running a resolution never changes the record it was given.
@@ -755,6 +809,14 @@ func _artist_at(zone: Vector2i) -> GameState:
 	start.units[1] = _examples.unit(1, 0, &"first_artist", Unit.Kind.ARTIST, zone, false, {})
 	start.next_unit_id = 2
 	return start
+
+
+func _kinds_in_order(events: Array[GameEvent], kinds: Array) -> Array:
+	var names: Array = []
+	for event: GameEvent in events:
+		if kinds.has(event.kind):
+			names.append(GameEvent.Kind.keys()[event.kind])
+	return names
 
 
 func _catalog_for(behaviour: CardEffect) -> InlineCardCatalog:

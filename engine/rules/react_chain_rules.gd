@@ -66,8 +66,9 @@ func _pass(working_state: GameState, player: int, events: Array[GameEvent]) -> G
 		# Only the Turn Player is ever asked with no chain: declining to start
 		# another ends the Main phase, and the phase rules run the End phase.
 		assert(player == working_state.turn_player, "Only the Turn Player can end the Main phase.")
+		# The phase rules announce the End phase when they start it.
 		working_state.phase = Phase.Kind.END
-		events.append(_event(GameEvent.Kind.PHASE_CHANGED, {"phase": Phase.Kind.END}))
+		working_state.phase_step = 0
 		return working_state
 	chain.consecutive_passes += 1
 	events.append(_event(GameEvent.Kind.PRIORITY_PASSED, {"player": player}))
@@ -242,8 +243,8 @@ func _candidate_effects(working_state: GameState, player: int) -> Array[EffectRe
 func _ability_card_ids(working_state: GameState, player: int) -> Array[StringName]:
 	var player_state: PlayerState = working_state.players[player]
 	var artist: ArtistDefinition = _catalog.artist(player_state.artist_id)
-	assert(not player_state.is_ascended or artist.ascended_ability_card_id != &"",
-			"%s is Ascended but has no Ascended Ability card." % artist.id)
+	assert(artist.artist_ability_card_id == &"" or artist.ascended_ability_card_id != &"",
+			"%s's Artist Ability card has no Ascended side." % artist.id)
 	var card_ids: Array[StringName] = []
 	for card_id: StringName in artist.ability_card_ids:
 		var is_flipped: bool = player_state.is_ascended and card_id == artist.artist_ability_card_id

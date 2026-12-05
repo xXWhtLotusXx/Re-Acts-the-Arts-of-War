@@ -33,6 +33,7 @@ func test_every_script_variable_appears_in_to_dict() -> void:
 		state.chain.slots[0], state.masterpiece, state.open_resolution,
 		state.chain.slots[0].source, state.open_resolution.source,
 		state.random_number_generator, state.pending_choice, state.pending_choice.options[0],
+		state.queued_triggers[0],
 	]
 	# (Explicit exclusion list: no variable is deliberately left unsaved today.)
 	var deliberately_unsaved_variables: Array[String] = []
@@ -106,11 +107,31 @@ func test_serialized_state_contains_no_floats() -> void:
 # no more; a finished match has none and nothing left open.
 func test_pending_question_exists_exactly_while_the_match_is_in_progress() -> void:
 	# Given a match driven through a scripted game until it ends
+	var scripted: ScriptedMatch = ScriptedMatch.new()
+	var rules: RulesEngine = EngineTestComposition.new().build_rules_engine(scripted.catalog())
+	var result: StepResult = rules.start_match(scripted.setup(81723))
+	var answers_given: int = 0
 	# When the state is checked after every answer
-	# Then while the outcome is IN_PROGRESS a pending question exists
-	# And once the outcome is decided: the phase is GAME_OVER, there is no
-	#   pending question and no open resolution
-	fail_test("not implemented: step 1.2")
+	while true:
+		var state: GameState = result.state
+		if state.outcome == GameState.Outcome.IN_PROGRESS:
+			# Then while the outcome is IN_PROGRESS a pending question exists
+			assert_not_null(state.pending_choice, "A match in progress should always be waiting on a question (answer %d)." % answers_given)
+			if state.pending_choice == null or answers_given >= ScriptedMatch.MAXIMUM_ANSWERS:
+				break
+			result = rules.apply_answer(state, scripted.answer_for(state))
+			assert_eq(result.rejection, StepResult.Rejection.NONE, "Every scripted answer should be accepted (answer %d)." % answers_given)
+			if result.rejection != StepResult.Rejection.NONE:
+				break
+			answers_given += 1
+			continue
+		# And once the outcome is decided: the phase is GAME_OVER, there is no
+		#   pending question and no open resolution
+		assert_eq(state.phase, Phase.Kind.GAME_OVER, "A finished match should be in the GAME_OVER phase.")
+		assert_null(state.pending_choice, "A finished match should ask nothing.")
+		assert_null(state.open_resolution, "A finished match should have nothing left open.")
+		break
+	assert_ne(result.state.outcome, GameState.Outcome.IN_PROGRESS, "The scripted match should finish within %d answers." % ScriptedMatch.MAXIMUM_ANSWERS)
 
 
 # Requirement: copy() is deep: changing the copy never changes the original.

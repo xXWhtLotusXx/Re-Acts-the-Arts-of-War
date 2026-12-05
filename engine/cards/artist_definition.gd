@@ -17,6 +17,10 @@ extends Resource
 @export var ascended_ability_card_id: StringName
 ## Summon definition ids this Artist can put on the board, with how many of each.
 @export var summon_pool: Dictionary[StringName, int]
+## Tokens this Artist owns, with how many of each (for example 20 Ink). Token
+## names are unique to their Artist, so a token's name tells whose pool it is in;
+## you can't place more than you own (rulebook).
+@export var token_pool: Dictionary[StringName, int]
 ## Runs once during setup, after the first player is chosen (ruling R14).
 @export var setup_behaviour: CardEffect
 ## The Artist's passive abilities that fire on events (for example a unit entering

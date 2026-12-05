@@ -12,6 +12,7 @@ enum Kind {
 	PHASE_CHANGED,
 	CARD_DRAWN,
 	DRAW_FAILED_HAND_FULL,
+	CARD_DISCARDED,
 	CARD_PLAYED_TO_CHAIN,
 	PRIORITY_PASSED,
 	CHAIN_RESOLUTION_STARTED,
@@ -59,6 +60,19 @@ func as_seen_by(viewer: int) -> GameEvent:
 	seen_event.private_details = {}
 	seen_event.private_viewer = NO_PRIVATE_VIEWER
 	return seen_event
+
+
+## The units that entered a zone in this event: unit id -> the zone entered.
+## Moving and swapping count as entering; summoning does not (rulebook).
+func entered_zones() -> Dictionary[int, Vector2i]:
+	var entered: Dictionary[int, Vector2i] = {}
+	match kind:
+		Kind.UNIT_MOVED:
+			entered[public_details["unit_id"]] = public_details["to"]
+		Kind.UNITS_SWAPPED:
+			entered[public_details["first_unit_id"]] = public_details["first_to"]
+			entered[public_details["second_unit_id"]] = public_details["second_to"]
+	return entered
 
 
 func to_dict() -> Dictionary:

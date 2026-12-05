@@ -21,12 +21,26 @@ func build_rules_engine(catalog: CardCatalog) -> RulesEngine:
 	return null
 
 
-## A minimal Artist for engine tests: no setup behaviour, no passives, and a deck
-## of `deck_size` copies of one plain card, named after what the test needs.
+## The real effect runner, wired exactly as the composition root will wire it.
+func build_effect_runner(catalog: CardCatalog) -> EffectRunner:
+	return ReplayingEffectRunner.new(catalog, build_effect_context_factory(catalog))
+
+
+## The real effect context factory, with the real damage and Masterpiece rules.
+func build_effect_context_factory(catalog: CardCatalog) -> EffectContextFactory:
+	var damage_rules: DamageRules = ReactDamageRules.new([BlockTokenHitModifier.new()])
+	var masterpiece_rules: MasterpieceRules = ReactMasterpieceRules.new()
+	return RecordedEffectContextFactory.new(catalog, damage_rules, masterpiece_rules)
+
+
+## A minimal Artist for engine tests: a deck of one plain card, no Ability cards,
+## empty summon and token pools, a setup that does nothing, and no passives. Tests
+## fill in whatever pools or passives they need.
 func plain_artist(artist_id: StringName, deck_card_id: StringName) -> ArtistDefinition:
-	# Plain-English implementation:
-	# 1. Create an ArtistDefinition with the given id and name, has_deck true,
-	#    deck_card_ids [deck_card_id], no Ability cards, an empty summon pool,
-	#    a setup behaviour that does nothing, and no passive triggers.
-	assert(false, "not implemented: step 1.2")
-	return null
+	var artist: ArtistDefinition = ArtistDefinition.new()
+	artist.id = artist_id
+	artist.name = String(artist_id)
+	artist.has_deck = true
+	artist.deck_card_ids.assign([deck_card_id])
+	artist.setup_behaviour = DoNothingEffect.new()
+	return artist

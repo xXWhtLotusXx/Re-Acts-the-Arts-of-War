@@ -28,6 +28,10 @@ var controlling_player: int
 var starting_state: Dictionary
 ## Option indexes chosen so far, in the order the questions were asked.
 var answers: Array[int]
+## A fingerprint of every question this resolution has asked, in order. A re-run
+## must ask the same questions in the same order; if one differs, the re-run
+## reports a mismatch instead of applying an answer to the wrong question.
+var asked_choice_fingerprints: Array[String]
 ## How many of this resolution's events have already been reported. Every run
 ## re-plays the resolution from its starting state and so produces the identical
 ## event sequence up to where the previous run stopped; this count is an index
@@ -42,6 +46,7 @@ var reported_event_count: int
 func to_dict() -> Dictionary:
 	return {
 		"answers": answers.duplicate(),
+		"asked_choice_fingerprints": asked_choice_fingerprints.duplicate(),
 		"chain_slot_index": chain_slot_index,
 		"controlling_player": controlling_player,
 		"kind": kind,
@@ -54,6 +59,7 @@ func to_dict() -> Dictionary:
 static func from_dict(data: Dictionary) -> ResolutionRecord:
 	var record: ResolutionRecord = ResolutionRecord.new()
 	record.answers.assign(data["answers"])
+	record.asked_choice_fingerprints.assign(data["asked_choice_fingerprints"])
 	record.chain_slot_index = data["chain_slot_index"]
 	record.controlling_player = data["controlling_player"]
 	record.kind = data["kind"]

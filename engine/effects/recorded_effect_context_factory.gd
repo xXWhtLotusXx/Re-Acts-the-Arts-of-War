@@ -2,7 +2,9 @@ class_name RecordedEffectContextFactory
 extends EffectContextFactory
 
 ## Creates RecordedEffectContexts wired to the rules they need for damage,
-## Masterpiece progress and triggers.
+## Masterpiece progress and triggers. A factory creating its product is the
+## composition-root rule's allowed exception: the factory itself is built in the
+## composition root.
 
 var _catalog: CardCatalog
 var _damage_rules: DamageRules
@@ -18,11 +20,5 @@ func _init(catalog: CardCatalog, damage_rules: DamageRules, masterpiece_rules: M
 func create_context(
 		record: ResolutionRecord,
 		working_state: GameState,
-		answers: Array[int]) -> EffectContext:
-	# Plain-English implementation:
-	# 1. Return a new RecordedEffectContext over working_state, with the record,
-	#    the answers, the catalog, and both rule collaborators.
-	#    (A factory creating its product is the composition-root rule's allowed
-	#    exception: this factory is itself built in the composition root.)
-	assert(false, "not implemented: step 1.4")
-	return null
+		answers: Array[int]) -> EffectRunContext:
+	return RecordedEffectContext.new(record, working_state, answers, _catalog, _damage_rules, _masterpiece_rules)

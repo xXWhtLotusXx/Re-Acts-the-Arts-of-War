@@ -109,9 +109,89 @@ func mid_game_state() -> GameState:
 	record.controlling_player = 0
 	record.starting_state = {"marker": "a full saved state would be here"}
 	record.answers.assign([1, 0])
+	record.asked_choice_fingerprints.assign(["first question", "second question"])
 	record.reported_event_count = 2
 	state.open_resolution = record
 	return state
+
+
+## A plain start for effect tests: Player 1 ("first_artist") and Player 2
+## ("second_artist") with empty hands, decks and discard piles, no units, an empty
+## board, chain and Masterpiece zone, the generator seeded with 2026, turn 1,
+## Main phase, Player 1 the Turn Player, nothing pending.
+func two_player_state() -> GameState:
+	var state: GameState = GameState.new()
+	state.turn_number = 1
+	state.turn_player = 0
+	state.first_player = 0
+	state.phase = Phase.Kind.MAIN
+	state.outcome = GameState.Outcome.IN_PROGRESS
+	state.artists_set_up = 2
+	state.choices_asked = 0
+	state.next_unit_id = 1
+	for player_index: int in range(2):
+		var player: PlayerState = PlayerState.new()
+		player.player_index = player_index
+		player.artist_id = &"first_artist" if player_index == 0 else &"second_artist"
+		player.has_deck = true
+		player.masterpiece_supply.assign([0, 1, 2])
+		state.players.append(player)
+	state.board = Board.new()
+	state.chain = Chain.new()
+	state.chain.capacity = Chain.STANDARD_CAPACITY
+	state.masterpiece = MasterpieceZone.new()
+	for slot_number: int in range(MasterpieceZone.SLOT_COUNT):
+		state.masterpiece.slot_owner.append(MasterpieceZone.EMPTY)
+		state.masterpiece.slot_card_position.append(MasterpieceZone.EMPTY)
+	state.random_number_generator = SeededRandomNumberGenerator.from_seed(2026)
+	return state
+
+
+## Adds a unit to `state` with the next unit id and returns that id.
+func place_unit(state: GameState, owner_player: int, definition_id: StringName, zone: Vector2i) -> int:
+	var unit_id: int = state.next_unit_id
+	state.units[unit_id] = unit(unit_id, owner_player, definition_id, Unit.Kind.SUMMON, zone, false, {})
+	state.next_unit_id += 1
+	return unit_id
+
+
+## A fresh record for resolving card `card_id`'s first effect box from `state`,
+## controlled by `controlling_player`, with no answers yet.
+func card_effect_record(state: GameState, card_id: StringName, controlling_player: int) -> ResolutionRecord:
+	var record: ResolutionRecord = ResolutionRecord.new()
+	record.kind = ResolutionRecord.Kind.RESOLVING_CHAIN_SLOT
+	record.source = BehaviourReference.new()
+	record.source.kind = BehaviourReference.Kind.CARD_EFFECT
+	record.source.card_id = card_id
+	record.source.effect_index = 0
+	record.source.unit_id = BehaviourReference.NO_UNIT
+	record.source.passive_index = -1
+	record.chain_slot_index = 1
+	record.controlling_player = controlling_player
+	record.starting_state = state.to_dict()
+	return record
+
+
+## A copy of `record` with one more answer, as applying a player's answer would
+## make it.
+func with_answer(record: ResolutionRecord, option_index: int) -> ResolutionRecord:
+	var answered: ResolutionRecord = ResolutionRecord.from_dict(record.to_dict())
+	answered.answers.append(option_index)
+	return answered
+
+
+## A card with one Intention effect box carrying `behaviour`.
+func card_with_effect(card_id: StringName, behaviour: CardEffect) -> CardDefinition:
+	var effect: EffectDefinition = EffectDefinition.new()
+	effect.type = EffectDefinition.Type.INTENTION
+	effect.behaviour = behaviour
+	var definition: CardDefinition = CardDefinition.new()
+	definition.id = card_id
+	definition.name = String(card_id)
+	definition.kind = CardDefinition.Kind.ACTION
+	definition.copies = 1
+	definition.effects.assign([effect])
+	return definition
 
 
 func unit(

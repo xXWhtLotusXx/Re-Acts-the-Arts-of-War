@@ -1,15 +1,22 @@
 class_name RecordedEffectContext
-extends EffectContext
+extends EffectRunContext
 
 ## The EffectContext used for one run of one resolution. Choices replay recorded
 ## answers in order; the first unanswered choice stops the run. There is one
 ## answer list per resolution, and every choice made during the run consumes the
 ## next answer in the order the choices happen, whether the effect itself asks or
-## a trigger nested inside it does; a nested trigger has no list of its own. What happened
-## before it stays; after it every action does nothing and choices return
-## stand-ins. Actions change only the private working state and record events.
-## After each action that changes the board, passive triggers it fires resolve
-## immediately, nested in this same run.
+## a trigger nested inside it does; a nested trigger has no list of its own. What
+## happened before the stop stays; after it every action does nothing and choices
+## return stand-ins. Actions change only the private working state and record
+## events. After each event, the passive triggers it fires resolve immediately,
+## nested in this same run.
+
+## Returned by _ask when there is no answer to use: the run has stopped, or it
+## stops on this question.
+const NO_ANSWER: int = -1
+const NO_UNIT_IN_ZONE: int = -1
+## A trigger that keeps firing itself is a card bug; this stops it loudly.
+const MAXIMUM_TRIGGER_DEPTH: int = 16
 
 var _record: ResolutionRecord
 var _working_state: GameState
@@ -19,7 +26,13 @@ var _damage_rules: DamageRules
 var _masterpiece_rules: MasterpieceRules
 var _next_answer_index: int
 var _stopped_on_choice: PendingChoice
+var _found_replay_mismatch: bool
 var _events: Array[GameEvent]
+var _asked_choice_fingerprints: Array[String]
+## Who is resolving right now: the record's controller first, then one entry per
+## nested trigger, innermost last.
+var _controlling_players: Array[int]
+var _source_unit_ids: Array[int]
 
 
 func _init(
@@ -35,83 +48,83 @@ func _init(
 	_catalog = catalog
 	_damage_rules = damage_rules
 	_masterpiece_rules = masterpiece_rules
+	_controlling_players.append(record.controlling_player)
+	_source_unit_ids.append(record.source.unit_id)
 
 
-## The question this run stopped on, or null when it ran to the end.
+# --- What the runner reads afterwards ---
+
 func stopped_on_choice() -> PendingChoice:
 	return _stopped_on_choice
 
 
-## Every event this run produced, in order, including those earlier runs reported.
 func produced_events() -> Array[GameEvent]:
 	return _events
 
 
+func asked_choice_fingerprints() -> Array[String]:
+	return _asked_choice_fingerprints
+
+
+func found_replay_mismatch() -> bool:
+	return _found_replay_mismatch
+
+
+# --- Who and what this resolution is about ---
+
 func controlling_player() -> int:
-	# Plain-English implementation:
-	# 1. Return _record.controlling_player (set when the record was opened: the
-	#    chain slot's owner, or the Artist whose setup or trigger this is).
-	assert(false, "not implemented: step 1.4")
-	return 0
+	return _controlling_players.back()
 
 
 func source_unit_id() -> int:
-	# Plain-English implementation:
-	# 1. Return _record.source.unit_id.
-	assert(false, "not implemented: step 1.4")
-	return 0
+	return _source_unit_ids.back()
 
 
 func chain_target_zone() -> Vector2i:
-	# Plain-English implementation:
-	# 1. Read target_zone from the chain slot at _record.chain_slot_index in the
-	#    working state (read at resolution, so a moved target is missed).
-	assert(false, "not implemented: step 1.4")
-	return Vector2i.ZERO
+	var slot: ChainSlot = _resolving_chain_slot()
+	assert(slot.has_target_zone, "Chain slot %d has no target zone." % slot.index)
+	return slot.target_zone
 
 
 func chain_direction() -> Direction.Kind:
-	# Plain-English implementation:
-	# 1. Read direction from the chain slot at _record.chain_slot_index.
-	assert(false, "not implemented: step 1.4")
-	return Direction.Kind.TOWARD_PLAYER_TWO
+	var slot: ChainSlot = _resolving_chain_slot()
+	assert(slot.has_direction, "Chain slot %d has no direction." % slot.index)
+	return slot.direction
 
+
+# --- Reading the board ---
 
 func unit(unit_id: int) -> Unit:
-	# Plain-English implementation:
-	# 1. Return a copy (Unit.from_dict(to_dict())) of the unit, or null if it is
-	#    not on the board.
-	assert(false, "not implemented: step 1.4")
-	return null
+	if not _working_state.units.has(unit_id):
+		return null
+	return Unit.from_dict(_working_state.units[unit_id].to_dict())
 
 
 func units() -> Array[Unit]:
-	# Plain-English implementation:
-	# 1. Return copies of every unit on the board, sorted by unit id.
-	assert(false, "not implemented: step 1.4")
-	return []
+	var copies: Array[Unit] = []
+	for unit_id: int in KeyOrder.sorted_keys(_working_state.units):
+		copies.append(Unit.from_dict(_working_state.units[unit_id].to_dict()))
+	return copies
 
 
 func unit_in_zone(zone: Vector2i) -> int:
-	# Plain-English implementation:
-	# 1. Return the id of the unit whose zone equals `zone`, or -1.
-	assert(false, "not implemented: step 1.4")
-	return -1
+	for unit_id: int in _working_state.units:
+		if _working_state.units[unit_id].zone == zone:
+			return unit_id
+	return NO_UNIT_IN_ZONE
 
 
 func zone_token_count(zone: Vector2i, token: StringName) -> int:
-	# Plain-English implementation:
-	# 1. Return board.zone_tokens[zone][token], or 0 when absent.
-	assert(false, "not implemented: step 1.4")
-	return 0
+	if not _working_state.board.zone_tokens.has(zone):
+		return 0
+	return _working_state.board.zone_tokens[zone].get(token, 0)
 
 
 func board() -> Board:
-	# Plain-English implementation:
-	# 1. Return a copy of the working state's board.
-	assert(false, "not implemented: step 1.4")
-	return null
+	return Board.from_dict(_working_state.board.to_dict())
 
+
+# --- Recording choices made while paying a cost ---
 
 func set_chain_target_zone(zone: Vector2i) -> void:
 	# Plain-English implementation:
@@ -127,119 +140,182 @@ func set_chain_direction(direction: Direction.Kind) -> void:
 	assert(false, "not implemented: step 1.3")
 
 
+# --- Asking a player ---
+# Stand-ins after a stop are chosen so card code ends quickly: the first option,
+# "no", and "done" (which ends any pick-one-or-done loop).
+
 func choose_zone(player: int, zones: Array[Vector2i], prompt: String) -> Vector2i:
-	# Plain-English implementation (the pattern every choose_* follows):
-	# 1. Build the options from `zones` in the given order, each with value
-	#    {"zone": zone} and a readable description.
-	# 2. If the run has already stopped, return the first zone (a stand-in).
-	# 3. If a recorded answer remains, take it, advance _next_answer_index, and
-	#    return the zone at that option index.
-	# 4. Otherwise create the PendingChoice (CHOOSE_ZONE, answering `player`,
-	#    a fresh choice_id from the working state's choices_asked), remember it in
-	#    _stopped_on_choice, and return the first zone as a stand-in.
-	assert(false, "not implemented: step 1.4")
-	return Vector2i.ZERO
+	var options: Array[ChoiceOption] = []
+	for zone: Vector2i in zones:
+		options.append(_option({"zone": zone}, "Zone (%d, %d)" % [zone.x, zone.y]))
+	var picked: int = _ask(player, PendingChoice.Kind.CHOOSE_ZONE, prompt, options)
+	return zones[0] if picked == NO_ANSWER else zones[picked]
 
 
 func choose_unit(player: int, unit_ids: Array[int], prompt: String) -> int:
-	# Plain-English implementation:
-	# 1. Same pattern as choose_zone, with options {"unit_id": id} and kind
-	#    CHOOSE_UNIT.
-	assert(false, "not implemented: step 1.4")
-	return -1
+	var options: Array[ChoiceOption] = []
+	for unit_id: int in unit_ids:
+		options.append(_option({"unit_id": unit_id}, "Unit %d" % unit_id))
+	var picked: int = _ask(player, PendingChoice.Kind.CHOOSE_UNIT, prompt, options)
+	return unit_ids[0] if picked == NO_ANSWER else unit_ids[picked]
 
 
 func choose_direction(player: int, prompt: String) -> Direction.Kind:
-	# Plain-English implementation:
-	# 1. Same pattern, offering Direction.all_in_order() (blocked directions
-	#    included, so a player may fail an effect on purpose) as CHOOSE_DIRECTION.
-	assert(false, "not implemented: step 1.4")
-	return Direction.Kind.TOWARD_PLAYER_TWO
+	var directions: Array[Direction.Kind] = Direction.all_in_order()
+	var options: Array[ChoiceOption] = []
+	for direction: Direction.Kind in directions:
+		options.append(_option({"direction": direction}, Direction.Kind.keys()[direction].capitalize()))
+	var picked: int = _ask(player, PendingChoice.Kind.CHOOSE_DIRECTION, prompt, options)
+	return directions[0] if picked == NO_ANSWER else directions[picked]
 
 
 func choose_number(player: int, numbers: Array[int], prompt: String) -> int:
-	# Plain-English implementation:
-	# 1. Same pattern, with options {"number": n} and kind CHOOSE_NUMBER.
-	assert(false, "not implemented: step 1.4")
-	return 0
+	var options: Array[ChoiceOption] = []
+	for number: int in numbers:
+		options.append(_option({"number": number}, str(number)))
+	var picked: int = _ask(player, PendingChoice.Kind.CHOOSE_NUMBER, prompt, options)
+	return numbers[0] if picked == NO_ANSWER else numbers[picked]
 
 
 func choose_yes_or_no(player: int, prompt: String) -> bool:
-	# Plain-English implementation:
-	# 1. Same pattern with two options, Yes then No, kind CHOOSE_YES_OR_NO.
-	assert(false, "not implemented: step 1.4")
-	return false
+	var options: Array[ChoiceOption] = [_option({"yes": true}, "Yes"), _option({"yes": false}, "No")]
+	var picked: int = _ask(player, PendingChoice.Kind.CHOOSE_YES_OR_NO, prompt, options)
+	return picked == 0
 
 
 func pick_one_or_done(player: int, candidates: Array[Dictionary], prompt: String) -> Dictionary:
-	# Plain-English implementation:
-	# 1. Same pattern with the candidates in order followed by a final "Done"
-	#    option, kind PICK_ONE_OR_DONE. Returns {} for Done.
-	assert(false, "not implemented: step 1.4")
-	return {}
+	var options: Array[ChoiceOption] = []
+	for candidate: Dictionary in candidates:
+		options.append(_option(candidate, str(candidate)))
+	options.append(_option({"done": true}, "Done"))
+	var picked: int = _ask(player, PendingChoice.Kind.PICK_ONE_OR_DONE, prompt, options)
+	if picked == NO_ANSWER or picked == candidates.size():
+		return {}
+	return candidates[picked].duplicate(true)
 
+
+# --- Randomness ---
+
+func random_integer_below(limit: int) -> int:
+	if _has_stopped():
+		return 0
+	return _working_state.random_number_generator.next_integer_below(limit)
+
+
+# --- Acting on the game ---
 
 func move_unit(unit_id: int, direction: Direction.Kind, spaces: int) -> bool:
-	# Plain-English implementation:
-	# 1. Do nothing (return false) if the run has stopped or the unit is gone.
-	# 2. Step one zone at a time up to `spaces`. Before each step, stop if the
-	#    next zone is off the board or occupied (rulebook: the move fails there),
-	#    recording UNIT_MOVE_FAILED when no step was taken at all.
-	# 3. Record a UNIT_MOVED event for every step (from, to), then run the
-	#    triggers that event fires before taking the next step.
-	# 4. Return true if at least one step was taken.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or not _working_state.units.has(unit_id):
+		return false
+	var starting_zone: Vector2i = _working_state.units[unit_id].zone
+	var steps_taken: int = 0
+	# The move is one step at a time so a trigger fired by entering a zone part
+	# way resolves before the next step (and may stop the run there).
+	while steps_taken < spaces and not _has_stopped() and _working_state.units.has(unit_id):
+		var moving: Unit = _working_state.units[unit_id]
+		var from_zone: Vector2i = moving.zone
+		var to_zone: Vector2i = _working_state.board.zone_beyond(from_zone, direction)
+		if not _working_state.board.contains_zone(to_zone) or unit_in_zone(to_zone) != NO_UNIT_IN_ZONE:
+			break
+		moving.zone = to_zone
+		steps_taken += 1
+		_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": to_zone, "skipped_zones": []})
+	if steps_taken == 0:
+		_record_event(GameEvent.Kind.UNIT_MOVE_FAILED, {"unit_id": unit_id, "from": starting_zone, "direction": direction})
+	return steps_taken > 0
 
 
 func jump_unit(unit_id: int, direction: Direction.Kind) -> bool:
-	# Plain-English implementation:
-	# 1. Do nothing if stopped or the unit is gone.
-	# 2. Walk zones in `direction` from the unit; skip occupied zones; land on
-	#    the first empty zone (rulebook). If the board edge comes first, fail.
-	# 3. Record UNIT_MOVED with from, to and the skipped zones (later cards need
-	#    them), then run triggers.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or not _working_state.units.has(unit_id):
+		return false
+	var jumping: Unit = _working_state.units[unit_id]
+	var from_zone: Vector2i = jumping.zone
+	var skipped_zones: Array[Vector2i] = []
+	var landing_zone: Vector2i = _working_state.board.zone_beyond(from_zone, direction)
+	while _working_state.board.contains_zone(landing_zone) and unit_in_zone(landing_zone) != NO_UNIT_IN_ZONE:
+		skipped_zones.append(landing_zone)
+		landing_zone = _working_state.board.zone_beyond(landing_zone, direction)
+	if not _working_state.board.contains_zone(landing_zone):
+		_record_event(GameEvent.Kind.UNIT_MOVE_FAILED, {"unit_id": unit_id, "from": from_zone, "direction": direction})
+		return false
+	jumping.zone = landing_zone
+	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": landing_zone, "skipped_zones": skipped_zones})
+	return true
 
 
 func swap_units(first_unit_id: int, second_unit_id: int) -> bool:
-	# Plain-English implementation:
-	# 1. Do nothing if stopped or either unit is gone.
-	# 2. Exchange the two units' zones; riding tokens stay on their units.
-	# 3. Record UNITS_SWAPPED, then run triggers for each unit entering its new
-	#    zone (swapping counts as entering, rulebook).
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or first_unit_id == second_unit_id:
+		return false
+	if not _working_state.units.has(first_unit_id) or not _working_state.units.has(second_unit_id):
+		return false
+	var first: Unit = _working_state.units[first_unit_id]
+	var second: Unit = _working_state.units[second_unit_id]
+	var first_from: Vector2i = first.zone
+	var second_from: Vector2i = second.zone
+	first.zone = second_from
+	second.zone = first_from
+	_record_event(GameEvent.Kind.UNITS_SWAPPED, {
+		"first_unit_id": first_unit_id,
+		"first_from": first_from,
+		"first_to": second_from,
+		"second_unit_id": second_unit_id,
+		"second_from": second_from,
+		"second_to": first_from,
+	})
+	return true
 
 
 func teleport_unit(unit_id: int, zone: Vector2i) -> bool:
-	# Plain-English implementation:
-	# 1. Do nothing if stopped, the unit is gone, the zone is off the board or
-	#    occupied.
-	# 2. Set the unit's zone, record UNIT_MOVED, run triggers.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or not _working_state.units.has(unit_id):
+		return false
+	if not _working_state.board.contains_zone(zone) or unit_in_zone(zone) != NO_UNIT_IN_ZONE:
+		return false
+	var teleporting: Unit = _working_state.units[unit_id]
+	var from_zone: Vector2i = teleporting.zone
+	teleporting.zone = zone
+	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": zone, "skipped_zones": []})
+	return true
 
 
 func summon_unit(owner_player: int, definition_id: StringName, zone: Vector2i) -> int:
-	# Plain-English implementation:
-	# 1. Return -1 if stopped, the zone is off the board or occupied, or the
-	#    owner's Artist has no unused unit of this definition left in its pool.
-	# 2. Create a refreshed Unit with the next unit id, record UNIT_SUMMONED.
-	#    Summoning is not entering a zone, so no enter triggers run (rulebook).
-	assert(false, "not implemented: step 1.4")
-	return -1
+	if _has_stopped():
+		return -1
+	if not _working_state.board.contains_zone(zone) or unit_in_zone(zone) != NO_UNIT_IN_ZONE:
+		return -1
+	if _summons_left(owner_player, definition_id) <= 0:
+		return -1
+	var summoned: Unit = Unit.new()
+	summoned.unit_id = _working_state.next_unit_id
+	summoned.owner_player = owner_player
+	summoned.definition_id = definition_id
+	summoned.kind = Unit.Kind.SUMMON
+	summoned.zone = zone
+	summoned.is_exhausted = false
+	_working_state.units[summoned.unit_id] = summoned
+	_working_state.next_unit_id += 1
+	_record_event(GameEvent.Kind.UNIT_SUMMONED, {
+		"unit_id": summoned.unit_id,
+		"owner_player": owner_player,
+		"definition_id": definition_id,
+		"zone": zone,
+	})
+	return summoned.unit_id
 
 
 func remove_unit(unit_id: int) -> bool:
-	# Plain-English implementation:
-	# 1. Do nothing if stopped or the unit is gone.
-	# 2. Remove it from the board; its riding tokens return to their owners'
-	#    pools; the summon returns to its owner's pool (rulebook). Record
-	#    UNIT_REMOVED and run triggers.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or not _working_state.units.has(unit_id):
+		return false
+	var removed: Unit = _working_state.units[unit_id]
+	_working_state.units.erase(unit_id)
+	# Pools are worked out from what is on the board, so the summon and its
+	# riding tokens are back in their owners' pools from here on.
+	_record_event(GameEvent.Kind.UNIT_REMOVED, {
+		"unit_id": unit_id,
+		"owner_player": removed.owner_player,
+		"definition_id": removed.definition_id,
+		"zone": removed.zone,
+	})
+	return true
 
 
 func damage_zones(zones: Array[Vector2i]) -> void:
@@ -253,79 +329,125 @@ func damage_zones(zones: Array[Vector2i]) -> void:
 
 
 func add_tokens_to_unit(unit_id: int, token: StringName, count: int) -> bool:
-	# Plain-English implementation:
-	# 1. Do nothing if stopped or the unit is gone.
-	# 2. Add up to `count`, limited by how many the owner has left in their pool
-	#    (rulebook: you cannot place more tokens than you own); record
-	#    TOKENS_ADDED; run triggers. Return true if any were added.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or not _working_state.units.has(unit_id) or count <= 0:
+		return false
+	var placed: int = mini(count, _tokens_left_in_pool(token))
+	if placed <= 0:
+		return false
+	var holder: Unit = _working_state.units[unit_id]
+	holder.tokens[token] = holder.tokens.get(token, 0) + placed
+	_record_event(GameEvent.Kind.TOKENS_ADDED, {"unit_id": unit_id, "token": token, "count": placed})
+	return true
 
 
 func remove_tokens_from_unit(unit_id: int, token: StringName, count: int) -> bool:
-	# Plain-English implementation:
-	# 1. Remove up to `count` (never below zero); removed tokens return to their
-	#    owner's pool; record TOKENS_REMOVED; run triggers.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or not _working_state.units.has(unit_id) or count <= 0:
+		return false
+	var holder: Unit = _working_state.units[unit_id]
+	var removed: int = mini(count, holder.tokens.get(token, 0))
+	if removed <= 0:
+		return false
+	holder.tokens[token] = holder.tokens[token] - removed
+	if holder.tokens[token] == 0:
+		holder.tokens.erase(token)
+	_record_event(GameEvent.Kind.TOKENS_REMOVED, {"unit_id": unit_id, "token": token, "count": removed})
+	return true
 
 
 func add_tokens_to_zone(zone: Vector2i, token: StringName, count: int) -> bool:
-	# Plain-English implementation:
-	# 1. Same as add_tokens_to_unit, but on the board's zone tokens; fails off
-	#    the board. Tokens never make a zone occupied (rulebook).
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or not _working_state.board.contains_zone(zone) or count <= 0:
+		return false
+	var placed: int = mini(count, _tokens_left_in_pool(token))
+	if placed <= 0:
+		return false
+	if not _working_state.board.zone_tokens.has(zone):
+		_working_state.board.zone_tokens[zone] = {}
+	var tokens_in_zone: Dictionary = _working_state.board.zone_tokens[zone]
+	tokens_in_zone[token] = tokens_in_zone.get(token, 0) + placed
+	_record_event(GameEvent.Kind.TOKENS_ADDED, {"zone": zone, "token": token, "count": placed})
+	return true
 
 
 func remove_tokens_from_zone(zone: Vector2i, token: StringName, count: int) -> bool:
-	# Plain-English implementation:
-	# 1. Same as remove_tokens_from_unit, on the zone.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or count <= 0:
+		return false
+	var removed: int = mini(count, zone_token_count(zone, token))
+	if removed <= 0:
+		return false
+	var tokens_in_zone: Dictionary = _working_state.board.zone_tokens[zone]
+	tokens_in_zone[token] = tokens_in_zone[token] - removed
+	if tokens_in_zone[token] == 0:
+		tokens_in_zone.erase(token)
+	if tokens_in_zone.is_empty():
+		_working_state.board.zone_tokens.erase(zone)
+	_record_event(GameEvent.Kind.TOKENS_REMOVED, {"zone": zone, "token": token, "count": removed})
+	return true
 
 
 func place_zone_tile(zone: Vector2i, tile: StringName) -> bool:
-	# Plain-English implementation:
-	# 1. Fail if stopped, off the board, or the zone already has a tile (rulebook:
-	#    one tile per zone). Otherwise place it and record ZONE_TILE_PLACED.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or not _working_state.board.contains_zone(zone):
+		return false
+	if _working_state.board.zone_tiles.has(zone):
+		return false
+	_working_state.board.zone_tiles[zone] = tile
+	_record_event(GameEvent.Kind.ZONE_TILE_PLACED, {"zone": zone, "tile": tile})
+	return true
 
 
 func draw_cards(player: int, count: int) -> int:
-	# Plain-English implementation:
-	# 1. Do nothing if stopped.
-	# 2. Repeat `count` times: if the hand is at the limit (6), record
-	#    DRAW_FAILED_HAND_FULL and stop; if the deck is empty and the Artist has a
-	#    deck, the player loses immediately; otherwise move the top card to the
-	#    hand and record CARD_DRAWN (the card id visible only to that player).
-	# 3. Return how many cards were drawn.
-	assert(false, "not implemented: step 1.4")
-	return 0
+	if _has_stopped():
+		return 0
+	var drawing: PlayerState = _working_state.players[player]
+	var drawn: int = 0
+	while drawn < count and not _has_stopped():
+		if drawing.hand.size() >= PlayerState.HAND_LIMIT:
+			_record_event(GameEvent.Kind.DRAW_FAILED_HAND_FULL, {"player": player})
+			break
+		if drawing.deck.is_empty():
+			# An Artist without a deck never loses for it (ruling R4).
+			if drawing.has_deck:
+				_lose_the_game(player)
+			break
+		var card_id: StringName = drawing.deck.pop_back()
+		drawing.hand.append(card_id)
+		drawn += 1
+		_record_event(GameEvent.Kind.CARD_DRAWN, {"player": player}, {"card_id": card_id}, player)
+	return drawn
 
 
 func discard_card(player: int, card_id: StringName) -> bool:
-	# Plain-English implementation:
-	# 1. Move one copy of card_id from the hand to the discard pile, if present.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped():
+		return false
+	var discarding: PlayerState = _working_state.players[player]
+	var position_in_hand: int = discarding.hand.find(card_id)
+	if position_in_hand == -1:
+		return false
+	discarding.hand.remove_at(position_in_hand)
+	discarding.discard_pile.append(card_id)
+	_record_event(GameEvent.Kind.CARD_DISCARDED, {"player": player, "card_id": card_id})
+	return true
 
 
 func exhaust_unit(unit_id: int) -> bool:
-	# Plain-English implementation:
-	# 1. Fail if stopped, gone, or already exhausted (rulebook). Otherwise set
-	#    is_exhausted and record UNIT_EXHAUSTED.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or not _working_state.units.has(unit_id):
+		return false
+	var exhausting: Unit = _working_state.units[unit_id]
+	if exhausting.is_exhausted:
+		return false
+	exhausting.is_exhausted = true
+	_record_event(GameEvent.Kind.UNIT_EXHAUSTED, {"unit_id": unit_id})
+	return true
 
 
 func refresh_unit(unit_id: int) -> bool:
-	# Plain-English implementation:
-	# 1. Fail if stopped, gone, or already refreshed (rulebook). Otherwise clear
-	#    is_exhausted and record UNIT_REFRESHED.
-	assert(false, "not implemented: step 1.4")
-	return false
+	if _has_stopped() or not _working_state.units.has(unit_id):
+		return false
+	var refreshing: Unit = _working_state.units[unit_id]
+	if not refreshing.is_exhausted:
+		return false
+	refreshing.is_exhausted = false
+	_record_event(GameEvent.Kind.UNIT_REFRESHED, {"unit_id": unit_id})
+	return true
 
 
 func progress_masterpiece(player: int) -> void:
@@ -341,5 +463,149 @@ func end_turn() -> void:
 	# Plain-English implementation:
 	# 1. Do nothing if stopped.
 	# 2. Mark the working state so that, once this resolution finishes, the
-	#    phase rules skip straight to the End phase (Sheathing Respite).
-	assert(false, "not implemented: step 1.4")
+	#    phase rules skip straight to the End phase (Sheathing Respite). The mark
+	#    is a GameState field added with the match loop.
+	assert(false, "not implemented: step 1.2")
+
+
+# --- Inside the run ---
+
+## True once nothing more may happen in this run: it stopped on a question, a
+## replay mismatch was found, or the game is over.
+func _has_stopped() -> bool:
+	return _stopped_on_choice != null \
+			or _found_replay_mismatch \
+			or _working_state.outcome != GameState.Outcome.IN_PROGRESS
+
+
+## Asks one question. Returns the recorded answer's option index, or NO_ANSWER
+## when the run has stopped, stops here, or finds a replay mismatch.
+func _ask(player: int, kind: PendingChoice.Kind, prompt: String, options: Array[ChoiceOption]) -> int:
+	assert(not options.is_empty(), "A question needs at least one option: %s" % prompt)
+	if _has_stopped():
+		return NO_ANSWER
+	var question: PendingChoice = PendingChoice.new()
+	question.answering_player = player
+	question.kind = kind
+	question.prompt = prompt
+	question.options = options
+
+	var question_number: int = _asked_choice_fingerprints.size()
+	var fingerprint: String = _fingerprint_of(question)
+	var recorded_fingerprints: Array[String] = _record.asked_choice_fingerprints
+	var was_asked_before: bool = question_number < recorded_fingerprints.size()
+	var is_answered: bool = _next_answer_index < _answers.size()
+	if (was_asked_before and recorded_fingerprints[question_number] != fingerprint) \
+			or (is_answered and not was_asked_before):
+		_found_replay_mismatch = true
+		return NO_ANSWER
+	_asked_choice_fingerprints.append(fingerprint)
+	_working_state.choices_asked += 1
+	question.choice_id = _working_state.choices_asked
+
+	if not is_answered:
+		_stopped_on_choice = question
+		return NO_ANSWER
+	var answer: int = _answers[_next_answer_index]
+	_next_answer_index += 1
+	if answer < 0 or answer >= options.size():
+		_found_replay_mismatch = true
+		return NO_ANSWER
+	return answer
+
+
+## SHA-256 of the question without its choice id: who answers, the kind, the
+## prompt and every option in order.
+func _fingerprint_of(question: PendingChoice) -> String:
+	var saved_question: Dictionary = question.to_dict()
+	saved_question.erase("choice_id")
+	var hashing: HashingContext = HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(var_to_bytes(saved_question))
+	return hashing.finish().hex_encode()
+
+
+func _option(value: Dictionary, description: String) -> ChoiceOption:
+	var option: ChoiceOption = ChoiceOption.new()
+	option.value = value
+	option.description = description
+	return option
+
+
+## Records an event, then resolves every passive trigger it fires before the
+## caller's next action: the Turn Player's first, then the other player's, each
+## Artist's passives in printed order.
+func _record_event(
+		kind: GameEvent.Kind,
+		public_details: Dictionary,
+		private_details: Dictionary = {},
+		private_viewer: int = GameEvent.NO_PRIVATE_VIEWER) -> void:
+	var event: GameEvent = GameEvent.new()
+	event.kind = kind
+	event.public_details = public_details
+	event.private_details = private_details
+	event.private_viewer = private_viewer
+	_events.append(event)
+	_resolve_triggers_fired_by(event)
+
+
+func _resolve_triggers_fired_by(event: GameEvent) -> void:
+	var turn_player: int = _working_state.turn_player
+	for player: int in [turn_player, 1 - turn_player]:
+		var artist: ArtistDefinition = _catalog.artist(_working_state.players[player].artist_id)
+		for passive: TriggerCondition in artist.passive_triggers:
+			if _has_stopped():
+				return
+			# A copy, so a trigger condition can only look.
+			if not passive.fires_on(event, _working_state.copy(), player):
+				continue
+			assert(_controlling_players.size() <= MAXIMUM_TRIGGER_DEPTH,
+					"Triggers nested more than %d deep; a passive is probably firing itself." % MAXIMUM_TRIGGER_DEPTH)
+			_controlling_players.append(player)
+			_source_unit_ids.append(EffectReference.NO_UNIT)
+			passive.triggered_behaviour().resolve(self)
+			_controlling_players.pop_back()
+			_source_unit_ids.pop_back()
+
+
+func _resolving_chain_slot() -> ChainSlot:
+	for slot: ChainSlot in _working_state.chain.slots:
+		if slot.index == _record.chain_slot_index:
+			return slot
+	assert(false, "There is no chain slot %d to read." % _record.chain_slot_index)
+	return null
+
+
+## How many more of this summon the owner's Artist can put on the board: its pool
+## size minus the ones already there.
+func _summons_left(owner_player: int, definition_id: StringName) -> int:
+	var artist: ArtistDefinition = _catalog.artist(_working_state.players[owner_player].artist_id)
+	var on_board: int = 0
+	for unit_id: int in _working_state.units:
+		var candidate: Unit = _working_state.units[unit_id]
+		if candidate.owner_player == owner_player and candidate.definition_id == definition_id:
+			on_board += 1
+	return artist.summon_pool.get(definition_id, 0) - on_board
+
+
+## How many of `token` are still in their owner's pool: the pool size minus every
+## one on a unit or in a zone. A token name belongs to one Artist, so the pool is
+## that Artist's; a token no Artist in the match owns can't be placed.
+func _tokens_left_in_pool(token: StringName) -> int:
+	var owned: int = 0
+	for player: PlayerState in _working_state.players:
+		owned += _catalog.artist(player.artist_id).token_pool.get(token, 0)
+	var in_use: int = 0
+	for unit_id: int in _working_state.units:
+		in_use += _working_state.units[unit_id].tokens.get(token, 0)
+	for zone: Vector2i in _working_state.board.zone_tokens:
+		in_use += _working_state.board.zone_tokens[zone].get(token, 0)
+	return owned - in_use
+
+
+func _lose_the_game(losing_player: int) -> void:
+	if losing_player == 0:
+		_working_state.outcome = GameState.Outcome.PLAYER_TWO_WINS
+	else:
+		_working_state.outcome = GameState.Outcome.PLAYER_ONE_WINS
+	_record_event(GameEvent.Kind.GAME_ENDED, {"outcome": _working_state.outcome, "losing_player": losing_player})

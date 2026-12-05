@@ -79,6 +79,11 @@ extends RefCounted
 ## or an empty dictionary when the player says done.
 @abstract func pick_one_or_done(player: int, candidates: Array[Dictionary], prompt: String) -> Dictionary
 
+# --- Randomness ---
+
+## A random integer in [0, limit), from the game's own seeded generator.
+@abstract func random_integer_below(limit: int) -> int
+
 # --- Acting on the game ---
 
 @abstract func move_unit(unit_id: int, direction: Direction.Kind, spaces: int) -> bool

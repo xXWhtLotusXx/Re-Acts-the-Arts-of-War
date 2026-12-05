@@ -15,28 +15,57 @@ func _init(catalog: CardCatalog, context_factory: EffectContextFactory) -> void:
 
 
 func run(record: ResolutionRecord) -> ResolutionOutcome:
-	# Plain-English implementation:
-	# 1. Rebuild a fresh working state from record.starting_state
-	#    (GameState.from_dict), so earlier runs leave no trace.
-	# 2. Ask the context factory for a context over that working state and a copy
-	#    of record.answers.
-	# 3. Look up the behaviour by record.source.kind:
-	#    CARD_EFFECT    -> the effect box at effect_index on card card_id;
-	#    ARTIST_SETUP   -> the setup behaviour of artist artist_id;
-	#    ARTIST_PASSIVE -> the triggered behaviour of passive passive_index of
-	#                      artist artist_id.
-	# 4. PAYING_COST calls pay_cost(context); every other kind calls
-	#    resolve(context). Triggers nested inside run in the same context.
-	# 5. Either way, the outcome's state is the working state as it stands after
-	#    the last action that happened (before the question, when stopped): the
-	#    re-run reproduces it exactly, so keeping it is safe and lets the table
-	#    show the board while a question is open.
-	# 6. The outcome's new_events are only this run's events at positions from
-	#    record.reported_event_count onward (the re-run produces the earlier ones
-	#    again; they were already reported). total_event_count is the number of
-	#    events this run produced in all; the caller stores it as the record's
-	#    reported_event_count.
-	# 7. If the context stopped on a question, the outcome is not finished and
-	#    carries that question; otherwise it is finished.
-	assert(false, "not implemented: step 1.4")
+	# A fresh working state every run, so earlier runs leave no trace.
+	var working_state: GameState = GameState.from_dict(record.starting_state)
+	var answers: Array[int] = record.answers.duplicate()
+	var context: EffectRunContext = _context_factory.create_context(record, working_state, answers)
+
+	var behaviour: CardEffect = _behaviour_for(record.source)
+	if record.kind == ResolutionRecord.Kind.PAYING_COST:
+		behaviour.pay_cost(context)
+	else:
+		behaviour.resolve(context)
+
+	var outcome: ResolutionOutcome = ResolutionOutcome.new()
+	if context.found_replay_mismatch():
+		push_error("Replay mismatch: %s asked a different question than the one a recorded answer was given to. Nothing was applied." % _describe(record))
+		outcome.is_replay_mismatch = true
+		return outcome
+
+	var events: Array[GameEvent] = context.produced_events()
+	outcome.total_event_count = events.size()
+	outcome.new_events.assign(events.slice(record.reported_event_count))
+	outcome.raised_choice = context.stopped_on_choice()
+	outcome.is_finished = outcome.raised_choice == null
+
+	# The open resolution and its question are set together here, so one exists
+	# exactly while the other is pending.
+	working_state.pending_choice = outcome.raised_choice
+	if outcome.is_finished:
+		working_state.open_resolution = null
+	else:
+		var updated_record: ResolutionRecord = ResolutionRecord.from_dict(record.to_dict())
+		updated_record.reported_event_count = outcome.total_event_count
+		updated_record.asked_choice_fingerprints.assign(context.asked_choice_fingerprints())
+		working_state.open_resolution = updated_record
+	outcome.resulting_state = working_state
+	return outcome
+
+
+func _behaviour_for(source: BehaviourReference) -> CardEffect:
+	match source.kind:
+		BehaviourReference.Kind.CARD_EFFECT:
+			return _catalog.card(source.card_id).effects[source.effect_index].behaviour
+		BehaviourReference.Kind.ARTIST_SETUP:
+			return _catalog.artist(source.artist_id).setup_behaviour
+		BehaviourReference.Kind.ARTIST_PASSIVE:
+			return _catalog.artist(source.artist_id).passive_triggers[source.passive_index].triggered_behaviour()
+	assert(false, "Behaviour kind %d has no lookup." % source.kind)
 	return null
+
+
+func _describe(record: ResolutionRecord) -> String:
+	var source_name: StringName = record.source.card_id
+	if record.source.kind != BehaviourReference.Kind.CARD_EFFECT:
+		source_name = record.source.artist_id
+	return "%s of %s for player index %d" % [ResolutionRecord.Kind.keys()[record.kind], source_name, record.controlling_player]

@@ -53,10 +53,16 @@ function Invoke-Godot([string[]] $godotArguments, [string] $outputFile) {
 	return $LASTEXITCODE
 }
 
-# The only error a test triggers on purpose: test_abstract_classes_are_enforced.gd
-# compiles, in memory (location "gdscript://"), a class that skips an abstract method.
-# Any other error, including any other in-memory script error, fails the run.
-$expectedDeliberateErrorPattern = 'must implement ".*" and other inherited abstract methods'
+# The only errors tests trigger on purpose. Each is recognised by its message
+# and by where it came from; any other error, including the same message from
+# anywhere else, fails the run.
+# 1. test_abstract_classes_are_enforced.gd compiles, in memory (location
+#    "gdscript://"), a class that skips an abstract method.
+$expectedAbstractErrorPattern = 'must implement ".*" and other inherited abstract methods'
+# 2. test_effect_runner.gd replays an answer against a changed question; the
+#    runner must report it loudly. Its backtrace names that one test.
+$expectedReplayMismatchPattern = '^ERROR: Replay mismatch: '
+$expectedReplayMismatchSource = 'test_rerun_reaching_a_different_question_reports_a_mismatch \(res://tests/engine/test_effect_runner\.gd:'
 
 # Adds a guard failure for every unexpected error line in a Godot log.
 function Add-ErrorLinesFromLog([string] $logPath, [string] $logName) {
@@ -65,8 +71,11 @@ function Add-ErrorLinesFromLog([string] $logPath, [string] $logName) {
 		$line = $logLines[$lineIndex]
 		if ($line -match 'SCRIPT ERROR|Parse Error|(^|\s)ERROR:') {
 			$followingLine = if ($lineIndex + 1 -lt $logLines.Count) { $logLines[$lineIndex + 1] } else { '' }
-			$isExpectedDeliberateError = ($line -match $expectedDeliberateErrorPattern) -and ($followingLine -match 'at: .*\(gdscript://')
-			if (-not $isExpectedDeliberateError) {
+			$lastBacktraceIndex = [Math]::Min($lineIndex + 5, $logLines.Count - 1)
+			$backtrace = ($logLines[($lineIndex + 1)..$lastBacktraceIndex]) -join "`n"
+			$isExpectedAbstractError = ($line -match $expectedAbstractErrorPattern) -and ($followingLine -match 'at: .*\(gdscript://')
+			$isExpectedReplayMismatch = ($line -match $expectedReplayMismatchPattern) -and ($backtrace -match $expectedReplayMismatchSource)
+			if (-not ($isExpectedAbstractError -or $isExpectedReplayMismatch)) {
 				$guardFailures.Add("$logName line $($lineIndex + 1): $line")
 			}
 		}

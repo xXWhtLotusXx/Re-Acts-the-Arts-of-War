@@ -214,6 +214,50 @@ class MoveIntoScaleZoneThenExhaust extends CardEffect:
 		context.exhaust_unit(1)
 
 
+## Fires when any unit enters (2, 2): the first Artist's adds Ink there, the
+## second Artist's adds a Scale there.
+class EntersCentreAddsInk extends TriggerCondition:
+	func fires_on(event: GameEvent, _state: GameState, _owner_player: int) -> bool:
+		return event.entered_zones().values().has(Vector2i(2, 2))
+
+	func triggered_behaviour() -> CardEffect:
+		return AddTokenToCentre.new()
+
+
+class EntersCentreAddsScale extends TriggerCondition:
+	func fires_on(event: GameEvent, _state: GameState, _owner_player: int) -> bool:
+		return event.entered_zones().values().has(Vector2i(2, 2))
+
+	func triggered_behaviour() -> CardEffect:
+		return AddTokenToCentre.new()
+
+
+## Adds 1 of its controller's own token to (2, 2): Ink for Player 1, a Scale for
+## Player 2.
+class AddTokenToCentre extends CardEffect:
+	func can_pay_cost(_context: EffectContext) -> bool:
+		return true
+
+	func pay_cost(_context: EffectContext) -> void:
+		pass
+
+	func resolve(context: EffectContext) -> void:
+		var token: StringName = &"ink" if context.controlling_player() == 0 else &"scale"
+		context.add_tokens_to_zone(Vector2i(2, 2), token, 1)
+
+
+## Moves unit 1 one space toward Player 2.
+class MoveOneSpace extends CardEffect:
+	func can_pay_cost(_context: EffectContext) -> bool:
+		return true
+
+	func pay_cost(_context: EffectContext) -> void:
+		pass
+
+	func resolve(context: EffectContext) -> void:
+		context.move_unit(1, Direction.Kind.TOWARD_PLAYER_TWO, 1)
+
+
 ## Chooses one of the units on the board, so its option list depends on the
 ## board it starts from.
 class ChooseAnyUnitOnTheBoard extends CardEffect:
@@ -517,6 +561,33 @@ func test_trigger_events_come_right_after_the_event_that_fired_them() -> void:
 	], "The trigger's Scale should come between the move and the exhaust.")
 
 
+# Requirement: when both players' passives fire on one event, the Turn Player's
+# resolve first (ruling R17).
+func test_turn_player_passives_resolve_before_the_opponents() -> void:
+	# Given both Artists have a passive on a unit entering (2, 2): Player 1's adds
+	#   Ink there, Player 2's adds a Scale there
+	var catalog: InlineCardCatalog = _catalog_for(MoveOneSpace.new())
+	catalog.artist(&"first_artist").passive_triggers.assign([EntersCentreAddsInk.new()])
+	catalog.artist(&"first_artist").token_pool[&"ink"] = 20
+	catalog.artist(&"second_artist").passive_triggers.assign([EntersCentreAddsScale.new()])
+	catalog.artist(&"second_artist").token_pool[&"scale"] = 20
+	# And it is Player 2's turn
+	var start: GameState = _examples.two_player_state()
+	start.turn_player = 1
+	_examples.place_unit(start, 0, &"brush", Vector2i(2, 1))
+	var runner: EffectRunner = _composition.build_effect_runner(catalog)
+
+	# When a unit moves into (2, 2)
+	var resolved: ResolutionOutcome = runner.run(_examples.card_effect_record(start, &"tested_card", 1))
+
+	# Then Player 2's Scale is added before Player 1's Ink
+	assert_eq(_described(resolved.new_events), [
+		["UNIT_MOVED", {"unit_id": 1, "from": Vector2i(2, 1), "to": Vector2i(2, 2), "skipped_zones": []}],
+		["TOKENS_ADDED", {"zone": Vector2i(2, 2), "token": &"scale", "count": 1}],
+		["TOKENS_ADDED", {"zone": Vector2i(2, 2), "token": &"ink", "count": 1}],
+	], "The Turn Player's passive should resolve first.")
+
+
 # Requirement: a setup behaviour may ask a question; setup pauses and continues
 # after the answer.
 func test_artist_setup_can_pause_on_a_question_and_resume() -> void:
@@ -589,6 +660,65 @@ func test_rerun_reaching_a_different_question_reports_a_mismatch() -> void:
 	assert_null(rerun.resulting_state, "Nothing should be applied after a mismatch.")
 	assert_eq(rerun.new_events.size(), 0, "No events should be reported after a mismatch.")
 	# And the error names what went wrong
+	assert_push_error("Replay mismatch", "The mismatch should be reported loudly.")
+
+
+# Requirement: a re-run that ends without using every recorded answer took a
+# different path, so it is a mismatch, not a quiet success.
+func test_rerun_leaving_an_answer_unused_reports_a_mismatch() -> void:
+	# Given "may I move a unit? If yes, choose a unit", answered yes and then
+	#   unit 1
+	var runner: EffectRunner = _composition.build_effect_runner(_catalog_for(MaybeChooseAUnit.new()))
+	var start: GameState = _examples.two_player_state()
+	_examples.place_unit(start, 0, &"brush", Vector2i(1, 1))
+	var asked: ResolutionOutcome = runner.run(_examples.card_effect_record(start, &"tested_card", 0))
+	var after_yes: ResolutionOutcome = runner.run(_examples.with_answer(asked.resulting_state.open_resolution, YES))
+	var answered: ResolutionRecord = _examples.with_answer(after_yes.resulting_state.open_resolution, 0)
+
+	# When the first answer is changed to no, so the unit answer is never used
+	answered.answers[0] = NO
+	var rerun: ResolutionOutcome = runner.run(answered)
+
+	# Then the re-run reports a mismatch and applies nothing
+	assert_true(rerun.is_replay_mismatch, "An unused answer should be reported as a replay mismatch.")
+	assert_null(rerun.resulting_state, "Nothing should be applied after a mismatch.")
+	assert_push_error("Replay mismatch", "The mismatch should be reported loudly.")
+
+
+# Requirement: an answer outside its question's options is never applied.
+func test_rerun_with_an_out_of_range_answer_reports_a_mismatch() -> void:
+	# Given a yes-or-no question (two options)
+	var runner: EffectRunner = _composition.build_effect_runner(_catalog_for(MaybeChooseAUnit.new()))
+	var start: GameState = _examples.two_player_state()
+	_examples.place_unit(start, 0, &"brush", Vector2i(1, 1))
+	var asked: ResolutionOutcome = runner.run(_examples.card_effect_record(start, &"tested_card", 0))
+
+	# When it is answered with option 5
+	var rerun: ResolutionOutcome = runner.run(_examples.with_answer(asked.resulting_state.open_resolution, 5))
+
+	# Then the re-run reports a mismatch and applies nothing
+	assert_true(rerun.is_replay_mismatch, "An out-of-range answer should be reported as a replay mismatch.")
+	assert_null(rerun.resulting_state, "Nothing should be applied after a mismatch.")
+	assert_push_error("Replay mismatch", "The mismatch should be reported loudly.")
+
+
+# Requirement: a re-run producing fewer events than were already reported
+# diverged; carrying on would report events twice later.
+func test_rerun_with_fewer_events_than_reported_reports_a_mismatch() -> void:
+	# Given a run stopped after one move, whose record claims 5 events reported
+	var runner: EffectRunner = _composition.build_effect_runner(_catalog_for(MoveAskMoveAskMove.new()))
+	var start: GameState = _examples.two_player_state()
+	_examples.place_unit(start, 0, &"brush", Vector2i(0, 0))
+	var asked: ResolutionOutcome = runner.run(_examples.card_effect_record(start, &"tested_card", 0))
+	var record: ResolutionRecord = ResolutionRecord.from_dict(asked.resulting_state.open_resolution.to_dict())
+	record.reported_event_count = 5
+
+	# When it is re-run
+	var rerun: ResolutionOutcome = runner.run(record)
+
+	# Then the re-run reports a mismatch and applies nothing
+	assert_true(rerun.is_replay_mismatch, "Fewer events than were reported should be a replay mismatch.")
+	assert_null(rerun.resulting_state, "Nothing should be applied after a mismatch.")
 	assert_push_error("Replay mismatch", "The mismatch should be reported loudly.")
 
 

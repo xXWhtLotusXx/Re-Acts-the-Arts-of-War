@@ -27,6 +27,9 @@ extends RefCounted
 ##   right after the event that fired it, before the outer effect's next action.
 ##   A private part never changes an event's position.
 
+## What summon_unit returns when the summon fails.
+const SUMMON_FAILED: int = -1
+
 # --- Who and what this resolution is about ---
 
 ## The player whose effect is resolving.
@@ -97,7 +100,7 @@ extends RefCounted
 @abstract func teleport_unit(unit_id: int, zone: Vector2i) -> bool
 
 ## Places a refreshed summon; not "entering" the zone (rulebook). Returns the new
-## unit's id, or -1 when it failed.
+## unit's id, or SUMMON_FAILED.
 @abstract func summon_unit(owner_player: int, definition_id: StringName, zone: Vector2i) -> int
 
 @abstract func remove_unit(unit_id: int) -> bool

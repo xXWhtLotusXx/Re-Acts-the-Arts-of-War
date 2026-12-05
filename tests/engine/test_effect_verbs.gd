@@ -55,7 +55,8 @@ func test_move_into_occupied_zone_or_off_the_board_fails() -> void:
 	], "Each failed move should be reported once.")
 
 
-# Requirement: a multi-space move stops at the first blocked zone.
+# Requirement: a multi-space move goes as far as it can and stops at the first
+# blocked zone (ruling R16).
 func test_multi_space_move_stops_before_a_blocking_unit() -> void:
 	# Given a unit at (0, 0) and a blocker at (0, 3)
 	var state: GameState = _examples.two_player_state()
@@ -170,8 +171,8 @@ func test_summon_fails_into_occupied_zone_or_with_empty_pool() -> void:
 	var from_empty_pool: int = context.summon_unit(0, &"spirit", Vector2i(4, 4))
 
 	# Then it returns -1 and nothing is added to the board
-	assert_eq(into_occupied, -1, "Summoning into an occupied zone should fail.")
-	assert_eq(from_empty_pool, -1, "Summoning with none left in the pool should fail.")
+	assert_eq(into_occupied, EffectContext.SUMMON_FAILED, "Summoning into an occupied zone should fail.")
+	assert_eq(from_empty_pool, EffectContext.SUMMON_FAILED, "Summoning with none left in the pool should fail.")
 	assert_eq(context.units().size(), 1, "No unit should be added.")
 	assert_eq(context.produced_events().size(), 0, "Failed summons should report nothing.")
 
@@ -196,6 +197,30 @@ func test_placing_tokens_is_limited_by_the_owner_pool() -> void:
 	assert_eq(_described(context.produced_events()), [
 		["TOKENS_ADDED", {"unit_id": 1, "token": &"ink", "count": 2}],
 	], "The event should report the 2 actually placed.")
+
+
+# Requirement: a removed summon and its riding tokens go back to their owners'
+# pools and can be placed again (rulebook).
+func test_removing_a_unit_refills_the_summon_and_token_pools() -> void:
+	# Given Player 1's only spirit on the board holding all 2 of Player 1's Ink
+	var catalog: InlineCardCatalog = _plain_catalog()
+	catalog.artist(&"first_artist").summon_pool[&"spirit"] = 1
+	catalog.artist(&"first_artist").token_pool[&"ink"] = 2
+	var state: GameState = _examples.two_player_state()
+	_examples.place_unit(state, 0, &"spirit", Vector2i(2, 2))
+	state.units[1].tokens[&"ink"] = 2
+	var context: EffectRunContext = _context_over(state, catalog)
+	assert_eq(context.summon_unit(0, &"spirit", Vector2i(4, 4)), EffectContext.SUMMON_FAILED, "With the spirit on the board, the pool should start empty.")
+
+	# When the spirit is removed
+	var removed: bool = context.remove_unit(1)
+
+	# Then the spirit can be summoned again and both Ink can be placed again
+	assert_true(removed, "Removing the spirit should succeed.")
+	var summoned_id: int = context.summon_unit(0, &"spirit", Vector2i(4, 4))
+	assert_ne(summoned_id, EffectContext.SUMMON_FAILED, "The removed spirit should be back in the pool.")
+	assert_true(context.add_tokens_to_unit(summoned_id, &"ink", 2), "The removed spirit's Ink should be back in the pool.")
+	assert_eq(context.unit(summoned_id).tokens, {&"ink": 2} as Dictionary[StringName, int], "Both Ink should be placed.")
 
 
 # Requirement: exhausting an exhausted unit, or refreshing a refreshed one, fails (rulebook).

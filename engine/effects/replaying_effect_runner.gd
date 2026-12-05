@@ -27,12 +27,14 @@ func run(record: ResolutionRecord) -> ResolutionOutcome:
 		behaviour.resolve(context)
 
 	var outcome: ResolutionOutcome = ResolutionOutcome.new()
-	if context.found_replay_mismatch():
-		push_error("Replay mismatch: %s asked a different question than the one a recorded answer was given to. Nothing was applied." % _describe(record))
+	var events: Array[GameEvent] = context.produced_events()
+	# Fewer events than were already reported means this re-run diverged too;
+	# carrying on would lower the count and report events twice later.
+	if context.found_replay_mismatch() or events.size() < record.reported_event_count:
+		push_error("Replay mismatch: %s did not repeat the run its recorded answers were given in. Nothing was applied." % _describe(record))
 		outcome.is_replay_mismatch = true
 		return outcome
 
-	var events: Array[GameEvent] = context.produced_events()
 	outcome.total_event_count = events.size()
 	outcome.new_events.assign(events.slice(record.reported_event_count))
 	outcome.raised_choice = context.stopped_on_choice()

@@ -17,6 +17,6 @@ extends EffectContext
 @abstract func asked_choice_fingerprints() -> Array[String]
 
 ## True when this run asked a different question than the one a recorded answer
-## was given to, or a recorded answer was out of range for its question. The run
-## stops at that point.
+## was given to, a recorded answer was out of range for its question, or (once
+## the behaviour has returned without stopping) answers were left unused.
 @abstract func found_replay_mismatch() -> bool

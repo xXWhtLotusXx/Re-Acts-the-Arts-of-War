@@ -15,8 +15,11 @@ extends EffectRunContext
 ## stops on this question.
 const NO_ANSWER: int = -1
 const NO_UNIT_IN_ZONE: int = -1
-## A trigger that keeps firing itself is a card bug; this stops it loudly.
+## A trigger that keeps firing itself is a card bug. Deeper triggers are skipped
+## with an error instead of recursing until the table crashes (asserts vanish
+## from exported builds).
 const MAXIMUM_TRIGGER_DEPTH: int = 16
+const NO_CHAIN_SLOT: int = -1
 
 var _record: ResolutionRecord
 var _working_state: GameState
@@ -33,6 +36,9 @@ var _asked_choice_fingerprints: Array[String]
 ## nested trigger, innermost last.
 var _controlling_players: Array[int]
 var _source_unit_ids: Array[int]
+var _chain_slot_indexes: Array[int]
+## Set once a trigger tried to nest deeper than MAXIMUM_TRIGGER_DEPTH.
+var _found_runaway_trigger: bool
 
 
 func _init(
@@ -50,6 +56,7 @@ func _init(
 	_masterpiece_rules = masterpiece_rules
 	_controlling_players.append(record.controlling_player)
 	_source_unit_ids.append(record.source.unit_id)
+	_chain_slot_indexes.append(record.chain_slot_index)
 
 
 # --- What the runner reads afterwards ---
@@ -66,8 +73,15 @@ func asked_choice_fingerprints() -> Array[String]:
 	return _asked_choice_fingerprints
 
 
+## Read once the behaviour has returned. A run that ends having asked fewer
+## questions than were recorded took a different path; that also covers answers
+## left unused, since every answered question has a recorded fingerprint.
 func found_replay_mismatch() -> bool:
-	return _found_replay_mismatch
+	if _found_replay_mismatch:
+		return true
+	if _stopped_on_choice != null:
+		return false
+	return _asked_choice_fingerprints.size() < _record.asked_choice_fingerprints.size()
 
 
 # --- Who and what this resolution is about ---
@@ -207,10 +221,12 @@ func random_integer_below(limit: int) -> int:
 func move_unit(unit_id: int, direction: Direction.Kind, spaces: int) -> bool:
 	if _has_stopped() or not _working_state.units.has(unit_id):
 		return false
+	assert(spaces >= 1, "A move needs at least 1 space.")
 	var starting_zone: Vector2i = _working_state.units[unit_id].zone
+	var no_skipped_zones: Array[Vector2i] = []
 	var steps_taken: int = 0
-	# The move is one step at a time so a trigger fired by entering a zone part
-	# way resolves before the next step (and may stop the run there).
+	# One space at a time, going as far as it can (ruling R16), so a trigger fired
+	# by entering a zone part way resolves before the next step.
 	while steps_taken < spaces and not _has_stopped() and _working_state.units.has(unit_id):
 		var moving: Unit = _working_state.units[unit_id]
 		var from_zone: Vector2i = moving.zone
@@ -219,7 +235,7 @@ func move_unit(unit_id: int, direction: Direction.Kind, spaces: int) -> bool:
 			break
 		moving.zone = to_zone
 		steps_taken += 1
-		_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": to_zone, "skipped_zones": []})
+		_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": to_zone, "skipped_zones": no_skipped_zones.duplicate()})
 	if steps_taken == 0:
 		_record_event(GameEvent.Kind.UNIT_MOVE_FAILED, {"unit_id": unit_id, "from": starting_zone, "direction": direction})
 	return steps_taken > 0
@@ -272,18 +288,19 @@ func teleport_unit(unit_id: int, zone: Vector2i) -> bool:
 		return false
 	var teleporting: Unit = _working_state.units[unit_id]
 	var from_zone: Vector2i = teleporting.zone
+	var no_skipped_zones: Array[Vector2i] = []
 	teleporting.zone = zone
-	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": zone, "skipped_zones": []})
+	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": zone, "skipped_zones": no_skipped_zones})
 	return true
 
 
 func summon_unit(owner_player: int, definition_id: StringName, zone: Vector2i) -> int:
 	if _has_stopped():
-		return -1
+		return SUMMON_FAILED
 	if not _working_state.board.contains_zone(zone) or unit_in_zone(zone) != NO_UNIT_IN_ZONE:
-		return -1
+		return SUMMON_FAILED
 	if _summons_left(owner_player, definition_id) <= 0:
-		return -1
+		return SUMMON_FAILED
 	var summoned: Unit = Unit.new()
 	summoned.unit_id = _working_state.next_unit_id
 	summoned.owner_player = owner_player
@@ -400,6 +417,8 @@ func draw_cards(player: int, count: int) -> int:
 	var drawing: PlayerState = _working_state.players[player]
 	var drawn: int = 0
 	while drawn < count and not _has_stopped():
+		# The hand limit comes first: a draw at 6 fails without touching the
+		# deck, even an empty one (ruling R19).
 		if drawing.hand.size() >= PlayerState.HAND_LIMIT:
 			_record_event(GameEvent.Kind.DRAW_FAILED_HAND_FULL, {"player": player})
 			break
@@ -514,14 +533,21 @@ func _ask(player: int, kind: PendingChoice.Kind, prompt: String, options: Array[
 	return answer
 
 
-## SHA-256 of the question without its choice id: who answers, the kind, the
-## prompt and every option in order.
+## SHA-256 of what gives an answer its meaning: who answers, the kind, and every
+## option's value in order. Display text (prompt, descriptions) is left out, so
+## rewording a card doesn't break saved games paused on its question.
 func _fingerprint_of(question: PendingChoice) -> String:
-	var saved_question: Dictionary = question.to_dict()
-	saved_question.erase("choice_id")
+	var option_values: Array[Dictionary] = []
+	for option: ChoiceOption in question.options:
+		option_values.append(KeyOrder.sorted_copy(option.value))
+	var meaning: Dictionary = {
+		"answering_player": question.answering_player,
+		"kind": question.kind,
+		"option_values": option_values,
+	}
 	var hashing: HashingContext = HashingContext.new()
 	hashing.start(HashingContext.HASH_SHA256)
-	hashing.update(var_to_bytes(saved_question))
+	hashing.update(var_to_bytes(meaning))
 	return hashing.finish().hex_encode()
 
 
@@ -534,7 +560,7 @@ func _option(value: Dictionary, description: String) -> ChoiceOption:
 
 ## Records an event, then resolves every passive trigger it fires before the
 ## caller's next action: the Turn Player's first, then the other player's, each
-## Artist's passives in printed order.
+## Artist's passives in printed order (ruling R17).
 func _record_event(
 		kind: GameEvent.Kind,
 		public_details: Dictionary,
@@ -556,23 +582,43 @@ func _resolve_triggers_fired_by(event: GameEvent) -> void:
 		for passive: TriggerCondition in artist.passive_triggers:
 			if _has_stopped():
 				return
-			# A copy, so a trigger condition can only look.
-			if not passive.fires_on(event, _working_state.copy(), player):
+			# Copies, so a trigger condition can only look.
+			if not passive.fires_on(_copy_of(event), _working_state.copy(), player):
 				continue
-			assert(_controlling_players.size() <= MAXIMUM_TRIGGER_DEPTH,
-					"Triggers nested more than %d deep; a passive is probably firing itself." % MAXIMUM_TRIGGER_DEPTH)
+			if _controlling_players.size() > MAXIMUM_TRIGGER_DEPTH:
+				if not _found_runaway_trigger:
+					push_error("Triggers nested more than %d deep; a passive of %s is probably firing itself. Deeper triggers are skipped." % [MAXIMUM_TRIGGER_DEPTH, artist.id])
+				_found_runaway_trigger = true
+				continue
+			# An Artist's passive belongs to no unit's Ability card and to no chain
+			# slot; card code finds its Artist through controlling_player().
 			_controlling_players.append(player)
 			_source_unit_ids.append(EffectReference.NO_UNIT)
+			_chain_slot_indexes.append(NO_CHAIN_SLOT)
 			passive.triggered_behaviour().resolve(self)
 			_controlling_players.pop_back()
 			_source_unit_ids.pop_back()
+			_chain_slot_indexes.pop_back()
 
 
+func _copy_of(event: GameEvent) -> GameEvent:
+	var copy: GameEvent = GameEvent.new()
+	copy.kind = event.kind
+	copy.public_details = event.public_details.duplicate(true)
+	copy.private_details = event.private_details.duplicate(true)
+	copy.private_viewer = event.private_viewer
+	return copy
+
+
+## The chain slot of whatever is resolving right now. A nested trigger has none,
+## even when the effect it interrupted does.
 func _resolving_chain_slot() -> ChainSlot:
+	var slot_index: int = _chain_slot_indexes.back()
+	assert(slot_index != NO_CHAIN_SLOT, "Only a chain slot's own effect can read its target zone or direction.")
 	for slot: ChainSlot in _working_state.chain.slots:
-		if slot.index == _record.chain_slot_index:
+		if slot.index == slot_index:
 			return slot
-	assert(false, "There is no chain slot %d to read." % _record.chain_slot_index)
+	assert(false, "There is no chain slot %d to read." % slot_index)
 	return null
 
 
@@ -589,7 +635,7 @@ func _summons_left(owner_player: int, definition_id: StringName) -> int:
 
 
 ## How many of `token` are still in their owner's pool: the pool size minus every
-## one on a unit or in a zone. A token name belongs to one Artist, so the pool is
+## one on a unit or in a zone. Callers place as many as remain (ruling R18). A token name belongs to one Artist, so the pool is
 ## that Artist's; a token no Artist in the match owns can't be placed.
 func _tokens_left_in_pool(token: StringName) -> int:
 	var owned: int = 0

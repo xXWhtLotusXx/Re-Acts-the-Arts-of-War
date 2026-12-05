@@ -21,7 +21,8 @@ var new_events: Array[GameEvent]
 var total_event_count: int
 ## The question that stopped the run, or null when finished.
 var raised_choice: PendingChoice
-## True when a re-run asked a different question than the one an earlier answer
-## was given to. Nothing is applied: resulting_state is null and the error names
-## the resolution.
+## True when a re-run did not repeat the run its recorded answers were given in:
+## it asked a different question, an answer was out of range or left unused, or
+## it produced fewer events than were already reported. Nothing is applied:
+## resulting_state is null and the error names the resolution.
 var is_replay_mismatch: bool

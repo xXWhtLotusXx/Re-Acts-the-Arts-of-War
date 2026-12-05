@@ -59,10 +59,10 @@ function Invoke-Godot([string[]] $godotArguments, [string] $outputFile) {
 # 1. test_abstract_classes_are_enforced.gd compiles, in memory (location
 #    "gdscript://"), a class that skips an abstract method.
 $expectedAbstractErrorPattern = 'must implement ".*" and other inherited abstract methods'
-# 2. test_effect_runner.gd replays an answer against a changed question; the
-#    runner must report it loudly. Its backtrace names that one test.
+# 2. test_effect_runner.gd's "..._reports_a_mismatch" tests replay answers that
+#    no longer fit; the runner must report it loudly. The backtrace names the test.
 $expectedReplayMismatchPattern = '^ERROR: Replay mismatch: '
-$expectedReplayMismatchSource = 'test_rerun_reaching_a_different_question_reports_a_mismatch \(res://tests/engine/test_effect_runner\.gd:'
+$expectedReplayMismatchSource = 'test_\w+_reports_a_mismatch \(res://tests/engine/test_effect_runner\.gd:'
 
 # Adds a guard failure for every unexpected error line in a Godot log.
 function Add-ErrorLinesFromLog([string] $logPath, [string] $logName) {

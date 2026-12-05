@@ -1,0 +1,20 @@
+class_name ResolutionOutcome
+extends RefCounted
+
+## What one run of a resolution produced: either it finished, or it stopped on a
+## question that must be answered before it can be run again. Either way, what
+## happened before the end or the question is kept: a re-run from the recorded
+## starting state reproduces it exactly, so the table can show the board as it
+## stands while the question is open.
+
+var is_finished: bool
+## The state after the run's last action (before the question, when stopped).
+var resulting_state: GameState
+## Only events beyond the record's reported_event_count.
+var new_events: Array[GameEvent]
+## How many events this run produced in total, counted from the start of the
+## resolution. The caller stores this as the record's reported_event_count; it is
+## never derived from new_events.
+var total_event_count: int
+## The question that stopped the run, or null when finished.
+var raised_choice: PendingChoice

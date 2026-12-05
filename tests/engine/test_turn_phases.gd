@@ -383,7 +383,7 @@ func test_effect_ending_the_turn_skips_the_rest_of_the_main_phase() -> void:
 func test_every_main_phase_answer_leads_to_the_next_question() -> void:
 	# Given the scripted match's cards: Player 1 holds a strike (its cost targets,
 	#   and it asks "strike twice?" as it resolves), Player 2 a dodge (its cost
-	#   asks a direction)
+	#   asks a direction, and it asks "one more space?" after moving)
 	var scripted: ScriptedMatch = ScriptedMatch.new()
 	var catalog: InlineCardCatalog = scripted.catalog()
 	var state: GameState = _state_at(Phase.Kind.MAIN, 0)
@@ -397,8 +397,8 @@ func test_every_main_phase_answer_leads_to_the_next_question() -> void:
 	state = _composition.build_phase_rules(catalog).advance_until_question(state, [] as Array[GameEvent])
 
 	# When each question is answered in turn (play, target, react, direction,
-	#   pass, pass, strike once)
-	var answers: Array[int] = [0, 0, 0, 3, -1, -1, 1]
+	#   pass, pass, no more dodging, strike once)
+	var answers: Array[int] = [0, 0, 0, 3, -1, -1, 1, 1]
 	var asked: Array = [[PendingChoice.Kind.keys()[state.pending_choice.kind], state.pending_choice.answering_player]]
 	for answer: int in answers:
 		var question: PendingChoice = state.pending_choice
@@ -421,6 +421,7 @@ func test_every_main_phase_answer_leads_to_the_next_question() -> void:
 		["CHOOSE_DIRECTION", 1],
 		["PLAY_OR_PASS", 0],
 		["PLAY_OR_PASS", 1],
+		["CHOOSE_YES_OR_NO", 1],
 		["CHOOSE_YES_OR_NO", 0],
 		["PLAY_OR_PASS", 0],
 	], "The Main phase should move from each answer straight to the next question.")

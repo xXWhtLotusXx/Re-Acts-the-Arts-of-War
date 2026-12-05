@@ -28,9 +28,16 @@ var rejection: Rejection
 ## and the events, all serialized together. The repeatability guards compare
 ## these, because option order and events matter to replays, not just the state.
 func fingerprint() -> String:
-	# Plain-English implementation:
-	# 1. Build {"events": [each event's to_dict()], "rejection": rejection,
-	#    "state": state.to_dict()} (the pending question is inside the state).
-	# 2. Return SHA-256 hex of var_to_bytes of that dictionary.
-	assert(false, "not implemented: step 1.6")
-	return ""
+	var saved_events: Array[Dictionary] = []
+	for event: GameEvent in events:
+		saved_events.append(event.to_dict())
+	# The pending question, options in order, is part of the saved state.
+	var everything: Dictionary = {
+		"events": saved_events,
+		"rejection": rejection,
+		"state": state.to_dict(),
+	}
+	var hashing: HashingContext = HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(var_to_bytes(everything))
+	return hashing.finish().hex_encode()

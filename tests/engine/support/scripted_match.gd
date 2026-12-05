@@ -2,12 +2,14 @@ class_name ScriptedMatch
 extends RefCounted
 
 ## A small but complete match for whole-game tests, built from inline effects (no
-## card data), that asks every kind of question: Player 1's setup asks where to
-## summon a spirit; strikes ask for a target as their cost and "strike twice?" as
-## they resolve; dodges ask a direction; Player 2's start-of-turn passive asks
-## whether to place a Block token; the Masterpiece phase and the chain ask the
-## rest. answer_for() picks every answer from the question alone, so the same
-## setup always plays out the same way.
+## card data), that asks every kind of question:
+## - Player 1's setup asks where to summon a spirit;
+## - strikes ask for a target as their cost, and "strike twice?" as they resolve;
+## - dodges ask a direction as their cost, and "one more space?" after moving;
+## - Player 2's start-of-turn passive asks whether to place a Block token;
+## - the Masterpiece phase and the chain ask the rest.
+## answer_for() picks every answer from the state alone, so the same setup always
+## plays out the same way.
 
 const FIRST_ARTIST: StringName = &"scripted_first"
 const SECOND_ARTIST: StringName = &"scripted_second"
@@ -57,7 +59,8 @@ class StrikeEffect extends CardEffect:
 		return zones
 
 
-## Reaction. Cost: choose a direction. Effect: my Artist moves 1 space that way.
+## Reaction. Cost: choose a direction. Effect: my Artist moves 1 space that way,
+## then I may move it 1 more (so this effect asks after it has already acted).
 class DodgeEffect extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
 		return true
@@ -66,9 +69,13 @@ class DodgeEffect extends CardEffect:
 		context.set_chain_direction(context.choose_direction(context.controlling_player(), "Dodge which way?"))
 
 	func resolve(context: EffectContext) -> void:
+		var my_artist: int = -1
 		for board_unit: Unit in context.units():
 			if board_unit.owner_player == context.controlling_player() and board_unit.kind == Unit.Kind.ARTIST:
-				context.move_unit(board_unit.unit_id, context.chain_direction(), 1)
+				my_artist = board_unit.unit_id
+		context.move_unit(my_artist, context.chain_direction(), 1)
+		if context.choose_yes_or_no(context.controlling_player(), "Dodge one more space?"):
+			context.move_unit(my_artist, context.chain_direction(), 1)
 
 
 ## Player 2's passive: at the start of their own turn, they may put a Block token

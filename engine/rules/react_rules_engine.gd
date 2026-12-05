@@ -54,8 +54,9 @@ func start_match(setup: MatchSetup) -> StepResult:
 func apply_answer(state: GameState, answer: Command) -> StepResult:
 	var rejection: StepResult.Rejection = _rejection_for(state, answer)
 	if rejection != StepResult.Rejection.NONE:
+		# A copy, so a caller changing the rejected result can't change its input.
 		var no_events: Array[GameEvent] = []
-		return _result(state, no_events, rejection)
+		return _result(state.copy(), no_events, rejection)
 
 	var working_state: GameState = state.copy()
 	var events: Array[GameEvent] = []
@@ -65,7 +66,7 @@ func apply_answer(state: GameState, answer: Command) -> StepResult:
 		var outcome: ResolutionOutcome = _effect_runner.run(record)
 		if outcome.is_replay_mismatch:
 			var no_events: Array[GameEvent] = []
-			return _result(state, no_events, StepResult.Rejection.REPLAY_MISMATCH)
+			return _result(state.copy(), no_events, StepResult.Rejection.REPLAY_MISMATCH)
 		events.append_array(outcome.new_events)
 		working_state = outcome.resulting_state
 		if outcome.is_finished:
@@ -83,7 +84,7 @@ func apply_answer(state: GameState, answer: Command) -> StepResult:
 	working_state = _phase_rules.advance_until_question(working_state, events)
 	if _is_stuck(working_state):
 		var no_events: Array[GameEvent] = []
-		return _result(state, no_events, StepResult.Rejection.ENGINE_FAULT)
+		return _result(state.copy(), no_events, StepResult.Rejection.ENGINE_FAULT)
 	return _result(working_state, events, StepResult.Rejection.NONE)
 
 

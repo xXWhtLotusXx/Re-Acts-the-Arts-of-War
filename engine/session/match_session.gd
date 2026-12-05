@@ -51,11 +51,15 @@ func command_log() -> Array[Dictionary]:
 
 ## Starts this (fresh) session from `setup` and applies every logged answer in
 ## order, returning the result after each one, so callers can compare every step.
+## Stops at the first rejected answer, whose result is the last one returned.
 func replay(replay_setup: MatchSetup, logged_answers: Array[Dictionary]) -> Array[StepResult]:
-	# Plain-English implementation:
-	# 1. start(replay_setup) and keep that first result.
-	# 2. For each entry, apply Command.from_dict(entry["answer"]) and keep each
-	#    result; assert none is rejected (a replayed log must apply cleanly).
-	# 3. Return every result in order.
-	assert(false, "not implemented: step 1.6")
-	return []
+	var results: Array[StepResult] = [start(replay_setup)]
+	for entry: Dictionary in logged_answers:
+		var result: StepResult = apply(Command.from_dict(entry["answer"]))
+		results.append(result)
+		if result.rejection != StepResult.Rejection.NONE:
+			# A log that no longer replays cleanly stops here, rejection included,
+			# so the caller sees exactly where it diverged.
+			push_error("A replayed log should apply cleanly; answer %d was rejected." % (results.size() - 1))
+			return results
+	return results

@@ -10,6 +10,6 @@ extends RefCounted
 @abstract func start_match(setup: MatchSetup) -> StepResult
 
 ## Applies one answer to the pending question and runs the rules until the next
-## question or the end of the game. An invalid answer is rejected and the state
-## comes back unchanged.
+## question or the end of the game. An invalid answer is rejected and an
+## unchanged copy of the state comes back.
 @abstract func apply_answer(state: GameState, answer: Command) -> StepResult

@@ -32,6 +32,10 @@ func build_chain_rules(catalog: CardCatalog, effect_runner: EffectRunner) -> Cha
 	return ReactChainRules.new(catalog, effect_runner)
 
 
+func build_masterpiece_rules() -> MasterpieceRules:
+	return ReactMasterpieceRules.new()
+
+
 ## The real effect context factory, with the real damage and Masterpiece rules.
 func build_effect_context_factory(catalog: CardCatalog) -> EffectContextFactory:
 	var damage_rules: DamageRules = ReactDamageRules.new([BlockTokenHitModifier.new()])

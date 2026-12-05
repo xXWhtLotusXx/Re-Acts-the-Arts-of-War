@@ -50,6 +50,20 @@ class DodgeEffect extends CardEffect:
 				context.move_unit(board_unit.unit_id, context.chain_direction(), 1)
 
 
+## Like the mark, but its effect deals 1 damage to the target zone.
+class StrikeEffect extends CardEffect:
+	func can_pay_cost(_context: EffectContext) -> bool:
+		return true
+
+	func pay_cost(context: EffectContext) -> void:
+		var zones: Array[Vector2i] = [Vector2i(2, 4), Vector2i(1, 1)]
+		context.set_chain_target_zone(context.choose_zone(context.controlling_player(), zones, "Strike which zone?"))
+
+	func resolve(context: EffectContext) -> void:
+		var hit_zones: Array[Vector2i] = [context.chain_target_zone()]
+		context.damage_zones(hit_zones)
+
+
 class GuardEffect extends CardEffect:
 	func can_pay_cost(context: EffectContext) -> bool:
 		return not context.unit(context.source_unit_id()).is_exhausted
@@ -259,13 +273,13 @@ func test_cost_is_paid_when_played_and_target_is_stored_on_the_slot() -> void:
 
 
 # Requirement: targets are zones, read at resolution; a target that moves away
-# is missed (rulebook). (Damage to the empty zone is added in step 1.5.)
+# is missed (rulebook).
 func test_target_that_moves_away_before_resolution_is_missed() -> void:
-	# Given Player 1's mark targets Player 2's Artist in zone (2, 4)
+	# Given Player 1's strike targets Player 2's Artist in zone (2, 4)
 	var state: GameState = _main_phase_state()
-	state.players[0].hand.assign([&"mark"])
+	state.players[0].hand.assign([&"strike"])
 	state.players[1].hand.assign([&"dodge"])
-	state = _start_with_mark(state)
+	state = _start_with(state, &"strike")
 	# And Player 2 reacts with a dodge to the right
 	var events: Array[GameEvent] = []
 	state = _play_dodge(state, events)
@@ -275,11 +289,14 @@ func test_target_that_moves_away_before_resolution_is_missed() -> void:
 	state = _answer(state, _pass_index(state), events)
 	state = _answer(state, _pass_index(state), events)
 
-	# Then the dodge resolves first, and the mark finds (2, 4) empty
+	# Then the dodge resolves first, and the strike hits the now-empty (2, 4)
 	assert_eq(state.units[2].zone, Vector2i(3, 4), "Player 2's Artist should have dodged to (3, 4).")
-	assert_false(state.units[2].is_exhausted, "The mark should miss the Artist that moved away.")
-	assert_eq(_chain_events(events).filter(func(described: Array) -> bool: return described[0] == "UNIT_EXHAUSTED"), [],
-			"Nothing should be exhausted.")
+	assert_eq(state.players[1].damage, 0, "The strike should miss the Artist that moved away.")
+	var hits: Array = []
+	for event: GameEvent in events:
+		if event.kind in [GameEvent.Kind.HIT_ON_EMPTY_ZONE, GameEvent.Kind.ARTIST_DAMAGED]:
+			hits.append([GameEvent.Kind.keys()[event.kind], event.public_details])
+	assert_eq(hits, [["HIT_ON_EMPTY_ZONE", {"zone": Vector2i(2, 4)}]], "The strike should land on the empty zone.")
 
 
 # Requirement: an effect that can't pay its cost is not offered.
@@ -435,6 +452,30 @@ func test_ability_card_on_the_chain_is_not_offered_again() -> void:
 	assert_eq(_option_values(state.pending_choice), [PASS], "The ward is on the chain, so it should not be offered.")
 
 
+# Requirement: the Artist Ability card is two-sided; while the Artist is
+# Ascended, its Ascended side is in play instead of its Normal side (rulebook).
+func test_ascended_artist_offers_the_ascended_side_instead_of_the_normal_side() -> void:
+	# Given Player 1's Artist Ability card (Normal side "brushwork", Ascended side
+	#   "masterstroke") and another Ability card, "sketch"
+	var first_artist: ArtistDefinition = _catalog.artist(&"first_artist")
+	first_artist.ability_card_ids.assign([&"brushwork", &"sketch"])
+	first_artist.artist_ability_card_id = &"brushwork"
+	first_artist.ascended_ability_card_id = &"masterstroke"
+	for card_id: StringName in [&"brushwork", &"sketch", &"masterstroke"]:
+		_catalog.add_card(_card(card_id, CardDefinition.Kind.ABILITY, EffectDefinition.Type.INTENTION, DoNothingEffect.new(), &""))
+	var state: GameState = _main_phase_state()
+
+	# When Player 1 is not Ascended, then is
+	var normal_values: Array = _option_values(_chain.play_or_pass_question(state, 0))
+	state.players[0].is_ascended = true
+	var ascended_values: Array = _option_values(_chain.play_or_pass_question(state, 0))
+
+	# Then the Normal side is offered first, and the Ascended side in its place after
+	assert_eq(normal_values, [_play(&"brushwork"), _play(&"sketch"), PASS], "Before Ascending, the Normal side should be offered.")
+	assert_eq(ascended_values, [_play(&"masterstroke"), _play(&"sketch"), PASS],
+			"While Ascended, the Ascended side should replace the Normal side, and other cards should stay.")
+
+
 # --- Helpers ---
 
 func before_each() -> void:
@@ -442,6 +483,7 @@ func before_each() -> void:
 	_catalog.add_artist(_composition.plain_artist(&"first_artist", &"mark"))
 	_catalog.add_artist(_composition.plain_artist(&"second_artist", &"mark"))
 	_catalog.add_card(_card(&"mark", CardDefinition.Kind.ACTION, EffectDefinition.Type.INTENTION, MarkEffect.new(), &""))
+	_catalog.add_card(_card(&"strike", CardDefinition.Kind.ACTION, EffectDefinition.Type.INTENTION, StrikeEffect.new(), &""))
 	_catalog.add_card(_card(&"dodge", CardDefinition.Kind.ACTION, EffectDefinition.Type.REACTION, DodgeEffect.new(), &""))
 	_catalog.add_card(_card(&"brace", CardDefinition.Kind.ACTION, EffectDefinition.Type.REACTION, DoNothingEffect.new(), &""))
 	_catalog.add_card(_card(&"guard", CardDefinition.Kind.ABILITY, EffectDefinition.Type.REACTION, GuardEffect.new(), &"second_artist"))
@@ -464,9 +506,14 @@ func _main_phase_state() -> GameState:
 
 ## Asks Player 1, who plays the mark and targets (2, 4).
 func _start_with_mark(state: GameState) -> GameState:
+	return _start_with(state, &"mark")
+
+
+## Asks Player 1, who plays `card_id` (a mark or a strike) and targets (2, 4).
+func _start_with(state: GameState, card_id: StringName) -> GameState:
 	var events: Array[GameEvent] = []
 	var asked: GameState = _chain.ask_play_or_pass(state, 0)
-	var paying: GameState = _answer(asked, _option_index(asked, &"mark"), events)
+	var paying: GameState = _answer(asked, _option_index(asked, card_id), events)
 	return _answer(paying, MARK_TARGETS.find(Vector2i(2, 4)), events)
 
 

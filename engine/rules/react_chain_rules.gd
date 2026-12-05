@@ -51,6 +51,8 @@ func resolution_finished(working_state: GameState, finished_record: ResolutionRe
 		ResolutionRecord.Kind.PAYING_COST:
 			return _after_cost_paid(working_state, finished_record.controlling_player, events)
 		ResolutionRecord.Kind.RESOLVING_CHAIN_SLOT:
+			if working_state.outcome != GameState.Outcome.IN_PROGRESS:
+				return working_state
 			return _resolve_down_the_chain(_finish_slot(working_state, finished_record.chain_slot_index, events), events)
 	assert(false, "The chain rules don't carry on after a %s resolution." % ResolutionRecord.Kind.keys()[finished_record.kind])
 	return working_state
@@ -152,7 +154,9 @@ func _resolve_down_the_chain(working_state: GameState, events: Array[GameEvent])
 			# runner has reported it. Stop rather than resolve past it.
 			return state
 		events.append_array(outcome.new_events)
-		if not outcome.is_finished:
+		# A game that ended during the effect stops at once; the slot is not
+		# finished either.
+		if not outcome.is_finished or outcome.resulting_state.outcome != GameState.Outcome.IN_PROGRESS:
 			return outcome.resulting_state
 		state = _finish_slot(outcome.resulting_state, top.index, events)
 	return state
@@ -198,10 +202,23 @@ func _playable_effects(working_state: GameState, player: int) -> Array[EffectRef
 func _is_on_the_chain(working_state: GameState, candidate: EffectReference) -> bool:
 	if _catalog.card(candidate.card_id).kind != CardDefinition.Kind.ABILITY:
 		return false
+	var same_card_ids: Array[StringName] = [candidate.card_id]
+	# Both sides of the Artist Ability card are one physical card.
+	var artist: ArtistDefinition = _artist_owning(working_state, candidate.card_id)
+	if artist != null and candidate.card_id in [artist.artist_ability_card_id, artist.ascended_ability_card_id]:
+		same_card_ids.assign([artist.artist_ability_card_id, artist.ascended_ability_card_id])
 	for slot: ChainSlot in working_state.chain.slots:
-		if slot.source.card_id == candidate.card_id and slot.source.unit_id == candidate.unit_id:
+		if same_card_ids.has(slot.source.card_id) and slot.source.unit_id == candidate.unit_id:
 			return true
 	return false
+
+
+func _artist_owning(working_state: GameState, card_id: StringName) -> ArtistDefinition:
+	for player_state: PlayerState in working_state.players:
+		var artist: ArtistDefinition = _catalog.artist(player_state.artist_id)
+		if card_id == artist.artist_ability_card_id or card_id == artist.ascended_ability_card_id:
+			return artist
+	return null
 
 
 func _candidate_effects(working_state: GameState, player: int) -> Array[EffectReference]:
@@ -220,15 +237,17 @@ func _candidate_effects(working_state: GameState, player: int) -> Array[EffectRe
 	return candidates
 
 
-## The Ability cards in front of the player. The Ascended side joins them while
-## the Artist is Ascended; which normal-side card it covers is settled with
-## Ascension in step 1.5.
+## The Ability cards in front of the player. While the Artist is Ascended, the
+## Artist Ability card shows its Ascended side instead of its Normal side.
 func _ability_card_ids(working_state: GameState, player: int) -> Array[StringName]:
 	var player_state: PlayerState = working_state.players[player]
 	var artist: ArtistDefinition = _catalog.artist(player_state.artist_id)
-	var card_ids: Array[StringName] = artist.ability_card_ids.duplicate()
-	if player_state.is_ascended and artist.ascended_ability_card_id != &"":
-		card_ids.append(artist.ascended_ability_card_id)
+	assert(not player_state.is_ascended or artist.ascended_ability_card_id != &"",
+			"%s is Ascended but has no Ascended Ability card." % artist.id)
+	var card_ids: Array[StringName] = []
+	for card_id: StringName in artist.ability_card_ids:
+		var is_flipped: bool = player_state.is_ascended and card_id == artist.artist_ability_card_id
+		card_ids.append(artist.ascended_ability_card_id if is_flipped else card_id)
 	return card_ids
 
 

@@ -338,13 +338,25 @@ func remove_unit(unit_id: int) -> bool:
 
 
 func damage_zones(zones: Array[Vector2i]) -> void:
-	# Plain-English implementation:
-	# 1. Do nothing if stopped.
-	# 2. For each zone in order, hand one DamageHit (attacking player = the
-	#    controlling player) to the damage rules, collecting their events.
-	# 3. The damage rules check for the end of the game only after this whole
-	#    call, so hits that finish both Artists produce a tie.
-	assert(false, "not implemented: step 1.5")
+	if _has_stopped():
+		return
+	# Damage from one effect is simultaneous (rulebook): every hit lands, then
+	# the game-end check, and only then the triggers the hits fired, which don't
+	# resolve once the game is over (ruling R20).
+	var hit_events: Array[GameEvent] = []
+	for zone: Vector2i in zones:
+		if not _working_state.board.contains_zone(zone):
+			continue
+		var hit: DamageHit = DamageHit.new()
+		hit.zone = zone
+		hit.attacking_player = controlling_player()
+		hit.is_unblockable = false
+		hit.is_prevented = false
+		_damage_rules.resolve_hit(hit, _working_state, hit_events)
+	_damage_rules.settle_game_end(_working_state, hit_events)
+	_events.append_array(hit_events)
+	for event: GameEvent in hit_events:
+		_resolve_triggers_fired_by(event)
 
 
 func add_tokens_to_unit(unit_id: int, token: StringName, count: int) -> bool:
@@ -472,12 +484,17 @@ func refresh_unit(unit_id: int) -> bool:
 
 
 func progress_masterpiece(player: int) -> void:
-	# Plain-English implementation:
-	# 1. Do nothing if stopped.
-	# 2. Ask the Masterpiece rules for the progress question for `player`, answer
-	#    it through the same recorded-answer pattern as the choose_* functions,
-	#    and apply the chosen progress.
-	assert(false, "not implemented: step 1.5")
+	if _has_stopped():
+		return
+	var question: PendingChoice = _masterpiece_rules.progress_question(_working_state, player)
+	if question == null:
+		return
+	var picked: int = _ask(player, question.kind, question.prompt, question.options)
+	if picked == NO_ANSWER:
+		return
+	var progress_events: Array[GameEvent] = []
+	_masterpiece_rules.apply_progress(_working_state, question.options[picked], player, progress_events)
+	_record_events(progress_events)
 
 
 func end_turn() -> void:
@@ -573,8 +590,16 @@ func _record_event(
 	event.public_details = public_details
 	event.private_details = private_details
 	event.private_viewer = private_viewer
-	_events.append(event)
-	_resolve_triggers_fired_by(event)
+	var recorded: Array[GameEvent] = [event]
+	_record_events(recorded)
+
+
+## Records events another rule produced (damage, Masterpiece), in order, each
+## followed by the triggers it fires.
+func _record_events(produced: Array[GameEvent]) -> void:
+	for event: GameEvent in produced:
+		_events.append(event)
+		_resolve_triggers_fired_by(event)
 
 
 func _resolve_triggers_fired_by(event: GameEvent) -> void:
@@ -650,8 +675,6 @@ func _tokens_left_in_pool(token: StringName) -> int:
 
 
 func _lose_the_game(losing_player: int) -> void:
-	if losing_player == 0:
-		_working_state.outcome = GameState.Outcome.PLAYER_TWO_WINS
-	else:
-		_working_state.outcome = GameState.Outcome.PLAYER_ONE_WINS
-	_record_event(GameEvent.Kind.GAME_ENDED, {"outcome": _working_state.outcome, "losing_player": losing_player})
+	var ending_events: Array[GameEvent] = []
+	_damage_rules.declare_loss(_working_state, losing_player, ending_events)
+	_record_events(ending_events)

@@ -105,7 +105,10 @@ const SUMMON_FAILED: int = -1
 
 @abstract func remove_unit(unit_id: int) -> bool
 
-## Deals one hit to each zone in order; each hit is handled separately (ruling R7).
+## Deals one hit to each zone in order (zones off the board are skipped). Each
+## hit is separate (ruling R7), but one call is one effect's damage: all its hits
+## land before the game-end check and before the passives they trigger (R20).
+## Hits meant to be simultaneous, such as a possible tie, belong in one call.
 @abstract func damage_zones(zones: Array[Vector2i]) -> void
 
 @abstract func add_tokens_to_unit(unit_id: int, token: StringName, count: int) -> bool

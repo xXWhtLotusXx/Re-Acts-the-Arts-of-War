@@ -11,9 +11,13 @@ extends Resource
 ## stated only on the CardDefinition (one source of truth); the card catalog
 ## validator (pull request 2) checks the copies add up to 30.
 @export var deck_card_ids: Array[StringName]
-## Ability cards in front of the player from the start, including the Artist's
-## own Ability card. The Ascended side is a separate entry in this list.
+## Ability cards in front of the player from the start, including the Normal
+## side of the Artist Ability card.
 @export var ability_card_ids: Array[StringName]
+## The Artist Ability card is two-sided (rulebook): this is its Normal side, one
+## of ability_card_ids. While the Artist is Ascended, the Ascended side is in
+## play in its place.
+@export var artist_ability_card_id: StringName
 @export var ascended_ability_card_id: StringName
 ## Summon definition ids this Artist can put on the board, with how many of each.
 @export var summon_pool: Dictionary[StringName, int]

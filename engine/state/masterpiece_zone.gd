@@ -16,19 +16,29 @@ var slot_card_position: Array[int]
 ## True when the player's three cards sit in three adjacent slots in mural
 ## order 0, 1, 2 from left to right (rulebook: "connected in the correct order").
 func is_complete_for(player: int) -> bool:
-	# Plain-English implementation:
-	# 1. For each starting slot 0..SLOT_COUNT-3, check that slots s, s+1, s+2
-	#    are owned by `player` and hold positions 0, 1, 2 respectively.
-	# 2. Return true on the first match, otherwise false.
-	assert(false, "not implemented: step 1.5")
-	return false
+	return completed_slots_for(player).size() == 3
+
+
+## The three slots holding the player's completed mural, left to right, or an
+## empty list when it isn't complete.
+func completed_slots_for(player: int) -> Array[int]:
+	for first_slot: int in range(SLOT_COUNT - 2):
+		var is_in_order: bool = true
+		for offset: int in range(3):
+			var slot: int = first_slot + offset
+			if slot_owner[slot] != player or slot_card_position[slot] != offset:
+				is_in_order = false
+		if is_in_order:
+			return [first_slot, first_slot + 1, first_slot + 2]
+	return []
 
 
 func empty_slots() -> Array[int]:
-	# Plain-English implementation:
-	# 1. Return the indexes whose owner is EMPTY, in ascending order.
-	assert(false, "not implemented: step 1.5")
-	return []
+	var empty: Array[int] = []
+	for slot: int in range(SLOT_COUNT):
+		if slot_owner[slot] == EMPTY:
+			empty.append(slot)
+	return empty
 
 
 func to_dict() -> Dictionary:

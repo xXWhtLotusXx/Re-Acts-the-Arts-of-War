@@ -67,11 +67,11 @@ class EntersWatchedZone extends TriggerCondition:
 		return event.entered_zones().values().has(WATCHED_ZONE)
 
 	func triggered_behaviour() -> CardEffect:
-		return MaybeExhaustTheWatchedUnit.new()
+		return MaybeDamageTheWatchedZone.new()
 
 
-## "I choose yes or no; on yes, the unit in (2, 2) is exhausted."
-class MaybeExhaustTheWatchedUnit extends CardEffect:
+## "I choose yes or no; on yes, I deal 1 damage to (2, 2)."
+class MaybeDamageTheWatchedZone extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
 		return true
 
@@ -79,8 +79,9 @@ class MaybeExhaustTheWatchedUnit extends CardEffect:
 		pass
 
 	func resolve(context: EffectContext) -> void:
-		if context.choose_yes_or_no(context.controlling_player(), "Exhaust the unit in (2, 2)?"):
-			context.exhaust_unit(context.unit_in_zone(Vector2i(2, 2)))
+		if context.choose_yes_or_no(context.controlling_player(), "Deal 1 damage to (2, 2)?"):
+			var zones: Array[Vector2i] = [Vector2i(2, 2)]
+			context.damage_zones(zones)
 
 
 class MoveAskMoveAskMove extends CardEffect:
@@ -119,8 +120,8 @@ class RemoveScalesOneZoneAtATime extends CardEffect:
 
 
 ## Moves unit 1 from (1, 1) to (1, 2), chooses a zone, then adds Ink to the unit
-## and a Scale to the chosen zone.
-class MoveChooseThenAddTokens extends CardEffect:
+## and deals damage to the chosen zone.
+class MoveChooseThenInkAndHit extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
 		return true
 
@@ -130,9 +131,10 @@ class MoveChooseThenAddTokens extends CardEffect:
 	func resolve(context: EffectContext) -> void:
 		context.move_unit(1, Direction.Kind.TOWARD_PLAYER_TWO, 1)
 		var zones: Array[Vector2i] = [Vector2i(0, 0), Vector2i(4, 5)]
-		var chosen: Vector2i = context.choose_zone(context.controlling_player(), zones, "Where does the Scale go?")
+		var chosen: Vector2i = context.choose_zone(context.controlling_player(), zones, "Which zone is hit?")
 		context.add_tokens_to_unit(1, &"ink", 1)
-		context.add_tokens_to_zone(chosen, &"scale", 1)
+		var hit_zones: Array[Vector2i] = [chosen]
+		context.damage_zones(hit_zones)
 
 
 ## Moves unit 1 into (2, 2) (watched by Player 2), asks Player 1 a direction,
@@ -177,6 +179,8 @@ class ChooseThenUseEveryVerb extends CardEffect:
 		context.refresh_unit(2)
 		context.draw_cards(0, 1)
 		context.discard_card(0, &"first_card")
+		var hit_zones: Array[Vector2i] = [context.unit(chosen).zone]
+		context.damage_zones(hit_zones)
 		context.remove_unit(chosen)
 		var zones: Array[Vector2i] = [Vector2i(0, 0)]
 		context.choose_zone(context.controlling_player(), zones, "A later question")
@@ -335,14 +339,13 @@ func test_branching_effect_asks_the_second_question_only_on_yes() -> void:
 # opponent; its question comes in order (rulebook: passives interrupt).
 func test_nested_trigger_asks_the_opponent_mid_resolution() -> void:
 	# Given Player 2's Artist has an inline passive: "when a unit enters (2, 2),
-	#   I choose yes or no; on yes, the unit in (2, 2) is exhausted"
-	#   (damage arrives in step 1.5; exhausting shows the same ordering)
+	#   I choose yes or no; on yes, I deal 1 damage to (2, 2)"
 	var catalog: InlineCardCatalog = _catalog_for(MoveIntoWatchedZoneThenInk.new())
 	catalog.artist(&"second_artist").passive_triggers.assign([EntersWatchedZone.new()])
 	catalog.artist(&"first_artist").token_pool[&"ink"] = 20
-	# And Player 1's effect moves a unit into (2, 2) and then adds 1 Ink to it
-	var start: GameState = _examples.two_player_state()
-	_examples.place_unit(start, 0, &"brush", Vector2i(2, 1))
+	# And Player 1's effect moves Player 1's Artist into (2, 2) and then adds 1
+	#   Ink to it
+	var start: GameState = _artist_at(Vector2i(2, 1))
 	var runner: EffectRunner = _composition.build_effect_runner(catalog)
 
 	# When Player 1's effect resolves
@@ -355,12 +358,12 @@ func test_nested_trigger_asks_the_opponent_mid_resolution() -> void:
 	assert_eq(_described(outcomes[0].new_events), [
 		["UNIT_MOVED", {"unit_id": 1, "from": Vector2i(2, 1), "to": Vector2i(2, 2), "skipped_zones": []}],
 	], "Only the move should have happened while Player 2 decides.")
-	# And after Player 2 answers yes, the exhaust lands before the Ink is added
+	# And after Player 2 answers yes, the hit lands before the Ink is added
 	assert_true(outcomes[1].is_finished, "After the trigger's answer the effect should finish.")
 	assert_eq(_described(outcomes[1].new_events), [
-		["UNIT_EXHAUSTED", {"unit_id": 1}],
+		["ARTIST_DAMAGED", {"player": 0, "damage": 1, "zone": Vector2i(2, 2)}],
 		["TOKENS_ADDED", {"unit_id": 1, "token": &"ink", "count": 1}],
-	], "The trigger's exhaust should come before the outer effect's Ink.")
+	], "The trigger's hit should come before the outer effect's Ink.")
 
 
 # Requirement: across a resolution stopped and restarted several times, each
@@ -427,14 +430,12 @@ func test_pick_one_or_done_repeats_until_done() -> void:
 # Requirement: when a run stops on a question, what happened before it stays and
 # is reported once; nothing after it happens.
 func test_actions_before_a_question_stay_and_actions_after_it_do_nothing() -> void:
-	# Given an inline effect: move a unit from (1, 1) to (1, 2), choose a zone,
-	#   then add Ink to the unit and a Scale to the chosen zone (damage to the
-	#   chosen zone is added to this story in step 1.5)
-	var catalog: InlineCardCatalog = _catalog_for(MoveChooseThenAddTokens.new())
+	# Given an inline effect: move Player 1's Artist from (1, 1) to (1, 2),
+	#   choose a zone, then add Ink to the Artist and deal damage to the chosen
+	#   zone
+	var catalog: InlineCardCatalog = _catalog_for(MoveChooseThenInkAndHit.new())
 	catalog.artist(&"first_artist").token_pool[&"ink"] = 20
-	catalog.artist(&"first_artist").token_pool[&"scale"] = 20
-	var start: GameState = _examples.two_player_state()
-	_examples.place_unit(start, 0, &"brush", Vector2i(1, 1))
+	var start: GameState = _artist_at(Vector2i(1, 1))
 	var runner: EffectRunner = _composition.build_effect_runner(catalog)
 
 	# When it runs with no answers
@@ -443,21 +444,22 @@ func test_actions_before_a_question_stay_and_actions_after_it_do_nothing() -> vo
 	# Then the outcome is not finished and its question is the zone question
 	assert_false(stopped.is_finished, "The run should stop on the zone question.")
 	assert_eq(stopped.raised_choice.kind, PendingChoice.Kind.CHOOSE_ZONE, "The question should ask for a zone.")
-	# And the unit is at (1, 2) with no Ink, and no Scale was placed
+	# And the unit is at (1, 2) with no Ink, and nobody took damage
 	assert_eq(stopped.resulting_state.units[1].zone, Vector2i(1, 2), "The move before the question should stay.")
 	assert_eq(stopped.resulting_state.units[1].tokens, {}, "No Ink should be added before the answer.")
-	assert_eq(stopped.resulting_state.board.zone_tokens, {}, "No Scale should be placed before the answer.")
+	assert_eq([stopped.resulting_state.players[0].damage, stopped.resulting_state.players[1].damage], [0, 0],
+			"Nobody should take damage before the answer.")
 	# And the only event is UNIT_MOVED (1, 1) -> (1, 2)
 	assert_eq(_described(stopped.new_events), [
 		["UNIT_MOVED", {"unit_id": 1, "from": Vector2i(1, 1), "to": Vector2i(1, 2), "skipped_zones": []}],
 	], "Only the move should be reported.")
 
 	# And when the zone is answered and the run repeats, the events reported are
-	#   only the two TOKENS_ADDED, never UNIT_MOVED again
+	#   only the Ink and the hit, never UNIT_MOVED again
 	var finished: ResolutionOutcome = runner.run(_examples.with_answer(stopped.resulting_state.open_resolution, 1))
 	assert_eq(_described(finished.new_events), [
 		["TOKENS_ADDED", {"unit_id": 1, "token": &"ink", "count": 1}],
-		["TOKENS_ADDED", {"zone": Vector2i(4, 5), "token": &"scale", "count": 1}],
+		["HIT_ON_EMPTY_ZONE", {"zone": Vector2i(4, 5)}],
 	], "The re-run should report only what happened after the question.")
 
 
@@ -471,8 +473,7 @@ func test_each_rerun_reproduces_the_previous_run_events_exactly() -> void:
 	#   then moves again
 	var catalog: InlineCardCatalog = _catalog_for(MoveIntoWatchedZoneAskDirectionMove.new())
 	catalog.artist(&"second_artist").passive_triggers.assign([EntersWatchedZone.new()])
-	var start: GameState = _examples.two_player_state()
-	_examples.place_unit(start, 0, &"brush", Vector2i(2, 1))
+	var start: GameState = _artist_at(Vector2i(2, 1))
 	var runner: EffectRunner = _composition.build_effect_runner(catalog)
 
 	# When it starts, Player 2 answers yes, then Player 1 answers RIGHT
@@ -504,8 +505,7 @@ func test_each_rerun_reproduces_the_previous_run_events_exactly() -> void:
 # a stand-in value and calls them anyway.
 func test_verbs_after_a_stop_change_nothing_even_when_code_uses_stand_ins() -> void:
 	# Given an inline effect that chooses a unit, then (using whatever unit it got
-	#   back) calls every action and asks a later question (damage is added to
-	#   this story in step 1.5)
+	#   back) calls every action, damage included, and asks a later question
 	var catalog: InlineCardCatalog = _catalog_for(ChooseThenUseEveryVerb.new())
 	catalog.artist(&"first_artist").token_pool[&"ink"] = 20
 	catalog.artist(&"first_artist").summon_pool[&"spirit"] = 2
@@ -523,8 +523,8 @@ func test_verbs_after_a_stop_change_nothing_even_when_code_uses_stand_ins() -> v
 
 	# Then the question raised is the unit question, not the later one
 	assert_eq(stopped.raised_choice.kind, PendingChoice.Kind.CHOOSE_UNIT, "The first question should be the one pending.")
-	# And nothing changed: no unit moved, was removed or summoned, no tokens or
-	#   tiles were placed, no card moved and no random number was drawn
+	# And nothing changed: no unit moved, was hit, removed or summoned, no tokens
+	#   or tiles were placed, no card moved and no random number was drawn
 	var expected: Dictionary = start.to_dict()
 	var actual: Dictionary = stopped.resulting_state.to_dict()
 	for bookkeeping_key: String in ["choices_asked", "open_resolution", "pending_choice"]:
@@ -748,6 +748,14 @@ func test_rerun_with_fewer_events_than_reported_reports_a_mismatch() -> void:
 
 
 # --- Helpers ---
+
+## A plain start with Player 1's Artist as unit 1 in `zone`.
+func _artist_at(zone: Vector2i) -> GameState:
+	var start: GameState = _examples.two_player_state()
+	start.units[1] = _examples.unit(1, 0, &"first_artist", Unit.Kind.ARTIST, zone, false, {})
+	start.next_unit_id = 2
+	return start
+
 
 func _catalog_for(behaviour: CardEffect) -> InlineCardCatalog:
 	var catalog: InlineCardCatalog = InlineCardCatalog.new()

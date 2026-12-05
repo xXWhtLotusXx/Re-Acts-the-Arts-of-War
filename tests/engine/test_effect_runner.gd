@@ -39,14 +39,16 @@ func test_nested_trigger_asks_the_opponent_mid_resolution() -> void:
 	fail_test("not implemented: step 1.4")
 
 
-# Requirement: across a resolution answered in several steps, each event is
-# reported exactly once.
+# Requirement: across a resolution stopped and restarted several times, each
+# event is reported exactly once and the count stays in step.
 func test_each_event_is_reported_exactly_once_across_answers() -> void:
-	# Given an inline effect that moves a unit, asks a question, moves it again,
-	#   asks again, and moves it a third time
-	# When the two answers are given one step at a time
-	# Then the three StepResults together contain exactly three UNIT_MOVED
-	#   events, in order, with no repeats
+	# Given an inline effect that moves a unit, asks a first question, moves it
+	#   again, asks a second question, and moves it a third time
+	# When it starts, then the first answer is given, then the second
+	# Then the three StepResults report exactly one UNIT_MOVED each, in order,
+	#   with no repeats
+	# And after the first two steps the open record's reported_event_count is
+	#   1 and then 2, and after the third the record is closed
 	fail_test("not implemented: step 1.4")
 
 
@@ -71,6 +73,17 @@ func test_actions_before_a_question_stay_and_actions_after_it_do_nothing() -> vo
 	# And the only event is UNIT_MOVED (1, 1) -> (1, 2)
 	# And when the zone is answered and the run repeats, the events reported
 	#   are only TOKENS_ADDED and the hit, never UNIT_MOVED again
+	fail_test("not implemented: step 1.4")
+
+
+# Requirement: after a stop, verbs change nothing even when card code branches on
+# a stand-in value and calls them anyway.
+func test_verbs_after_a_stop_change_nothing_even_when_code_uses_stand_ins() -> void:
+	# Given an inline effect that chooses a unit, then (using whatever unit it
+	#   got back) removes it, damages its zone and adds tokens to it
+	# When it runs with no answers
+	# Then no unit was removed, no hit landed and no tokens were added
+	# And no event after the question was recorded
 	fail_test("not implemented: step 1.4")
 
 

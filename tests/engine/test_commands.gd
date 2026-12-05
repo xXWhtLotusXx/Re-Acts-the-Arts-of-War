@@ -12,6 +12,17 @@ func test_answer_from_the_wrong_player_is_rejected() -> void:
 	fail_test("not implemented: step 1.2")
 
 
+# Requirement: a rejected answer in the middle of a resolution leaves the open
+# record, the pending question and the event count exactly as they were.
+func test_rejected_answer_mid_resolution_changes_nothing() -> void:
+	# Given a resolution paused on its second question
+	# When an out-of-range answer arrives
+	# Then it is rejected, and the returned state's open resolution (answers and
+	#   reported_event_count included), pending question and fingerprint equal
+	#   the original's
+	fail_test("not implemented: step 1.2")
+
+
 # Requirement: an answer to an old question is rejected.
 func test_answer_to_a_stale_question_is_rejected() -> void:
 	# Given a question with choice_id N

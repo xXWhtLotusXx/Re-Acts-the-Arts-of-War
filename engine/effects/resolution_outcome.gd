@@ -12,5 +12,9 @@ var is_finished: bool
 var resulting_state: GameState
 ## Only events beyond the record's reported_event_count.
 var new_events: Array[GameEvent]
+## How many events this run produced in total, counted from the start of the
+## resolution. The caller stores this as the record's reported_event_count; it is
+## never derived from new_events.
+var total_event_count: int
 ## The question that stopped the run, or null when finished.
 var raised_choice: PendingChoice

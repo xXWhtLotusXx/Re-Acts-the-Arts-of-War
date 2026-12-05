@@ -31,10 +31,11 @@ func run(record: ResolutionRecord) -> ResolutionOutcome:
 	#    the last action that happened (before the question, when stopped): the
 	#    re-run reproduces it exactly, so keeping it is safe and lets the table
 	#    show the board while a question is open.
-	# 6. The outcome's events are only those after the first
-	#    record.reported_event_count of this run's events (the re-run produces
-	#    the earlier ones again; they were already reported). The caller then
-	#    raises the record's reported_event_count to this run's event total.
+	# 6. The outcome's new_events are only this run's events at positions from
+	#    record.reported_event_count onward (the re-run produces the earlier ones
+	#    again; they were already reported). total_event_count is the number of
+	#    events this run produced in all; the caller stores it as the record's
+	#    reported_event_count.
 	# 7. If the context stopped on a question, the outcome is not finished and
 	#    carries that question; otherwise it is finished.
 	assert(false, "not implemented: step 1.4")

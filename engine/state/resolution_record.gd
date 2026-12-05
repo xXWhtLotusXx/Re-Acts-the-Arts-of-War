@@ -28,9 +28,12 @@ var controlling_player: int
 var starting_state: Dictionary
 ## Option indexes chosen so far, in the order the questions were asked.
 var answers: Array[int]
-## How many of this resolution's events have already been reported, counted from
-## its start. Every run (stopped or finished) reports only the events after this
-## count and then raises it, so each event reaches the table exactly once.
+## How many of this resolution's events have already been reported. Every run
+## re-plays the resolution from its starting state and so produces the identical
+## event sequence up to where the previous run stopped; this count is an index
+## into that sequence. Each run reports only events at positions from this count
+## onward, and the new state the rules return carries the count raised to the
+## run's total_event_count, so each event reaches the table exactly once.
 var reported_event_count: int
 
 

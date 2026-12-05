@@ -39,12 +39,15 @@ func test_face_down_chain_card_is_hidden_from_everyone_but_its_owner() -> void:
 	fail_test("not implemented: step 1.1")
 
 
-# Requirement: a paused resolution's saved starting state (a full copy of the
-# game) never reaches a view.
-func test_views_never_include_a_paused_resolution_starting_state() -> void:
-	# Given a state with an open resolution waiting on a question
+# Requirement: a paused resolution reaches views only as public metadata: never
+# its starting state (a full copy of the game), its recorded answers (which can
+# reveal private choices) or its event bookkeeping.
+func test_views_show_only_public_metadata_of_a_paused_resolution() -> void:
+	# Given a state with an open resolution waiting on a question, holding two
+	#   recorded answers
 	# When each player's view and the table view are built
-	# Then none contains the record's starting_state
+	# Then each shows the resolution's kind, controlling player and chain slot
+	# And none contains its starting_state, answers or reported_event_count
 	fail_test("not implemented: step 1.1")
 
 

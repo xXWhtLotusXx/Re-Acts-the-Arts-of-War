@@ -89,8 +89,12 @@ func view_for(viewer: int) -> GameView:
 	#    owner).
 	# 4. For every face-down chain slot the viewer does not own, blank the card id
 	#    but keep the slot number and owner.
-	# 5. Remove `starting_state` from the open resolution, if any: it holds a full
-	#    copy of the hidden information above.
+	# 5. Reduce the open resolution, if any, to public metadata: its kind,
+	#    controlling_player, chain_slot_index, and its source only when that is
+	#    public (a card effect on the chain, an Artist's setup or passive). Drop
+	#    starting_state (a full copy of the hidden information above), answers
+	#    (they can reveal private choices, such as which hand card was picked)
+	#    and reported_event_count (engine bookkeeping).
 	# 6. Keep everything public: board, tokens, discard piles, Masterpiece zone,
 	#    damage, exhausted units, the pending question.
 	# 7. Wrap the result in a GameView for `viewer`.

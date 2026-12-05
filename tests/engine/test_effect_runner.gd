@@ -60,15 +60,17 @@ func test_pick_one_or_done_repeats_until_done() -> void:
 	fail_test("not implemented: step 1.4")
 
 
-# Requirement: once a run stops on a question, nothing after that point happens:
-# no state change and no event, and the run's working state is thrown away.
-func test_actions_after_an_unanswered_question_do_nothing() -> void:
-	# Given an inline effect: move a unit, choose a zone, then add Ink and deal
-	#   damage
+# Requirement: when a run stops on a question, what happened before it stays and
+# is reported once; nothing after it happens.
+func test_actions_before_a_question_stay_and_actions_after_it_do_nothing() -> void:
+	# Given an inline effect: move a unit from (1, 1) to (1, 2), choose a zone,
+	#   then add Ink to the unit and deal damage to the chosen zone
 	# When it runs with no answers
-	# Then the outcome is not finished, its question is the zone question
-	# And the returned state equals the starting state exactly (even the move
-	#   before the question is not kept), with no events reported
+	# Then the outcome is not finished and its question is the zone question
+	# And the unit is at (1, 2) with no Ink, nobody took damage
+	# And the only event is UNIT_MOVED (1, 1) -> (1, 2)
+	# And when the zone is answered and the run repeats, the events reported
+	#   are only TOKENS_ADDED and the hit, never UNIT_MOVED again
 	fail_test("not implemented: step 1.4")
 
 
@@ -89,8 +91,24 @@ func test_artist_setup_can_pause_on_a_question_and_resume() -> void:
 	# Given Player 1's Artist setup asks "where do I summon my spirit?"
 	# When the match starts
 	# Then the first question is that zone question for Player 1, with no hands
-	#   dealt yet
+	#   dealt yet, and the open resolution names Player 1 as its controller
 	# And after it is answered, Player 2's setup runs, then hands are dealt
+	# And replaying the same setup and answer in a fresh session gives the same
+	#   fingerprint at every step
+	fail_test("not implemented: step 1.4")
+
+
+# Requirement: an open resolution exists exactly when the pending question was
+# raised by one, and is closed before any other question is asked.
+func test_open_resolution_exists_exactly_while_its_question_is_pending() -> void:
+	# Given a scripted match covering setup questions, cost questions,
+	#   mid-effect questions, trigger questions, Masterpiece questions and
+	#   play-or-pass questions
+	# When the state is checked after every answer
+	# Then whenever the pending question came from a resolution, open_resolution
+	#   is set and names that resolution
+	# And whenever it is a Masterpiece or play-or-pass question, open_resolution
+	#   is null
 	fail_test("not implemented: step 1.4")
 
 

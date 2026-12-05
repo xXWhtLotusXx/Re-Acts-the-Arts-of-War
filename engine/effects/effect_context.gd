@@ -14,9 +14,13 @@ extends RefCounted
 ## then re-run from its start once the player answers.
 ##
 ## Rules every implementation keeps:
-## - After a run stops, no action changes the working state or records an event,
-##   and the whole run's working state is thrown away; only the next run, from
-##   the recorded starting state, continues.
+## - Everything that happened before the question stays: the re-run from the
+##   recorded starting state reproduces it exactly. After the question, no action
+##   changes the working state or records an event.
+## - Reads after a stop (unit, units, board, zone_token_count) see the board as it
+##   stood at the question. Effect code must not act on anything it reads after a
+##   stop, because choices then return stand-ins; the run's remaining work only
+##   happens in the next run, once the answer exists.
 ## - There is one question at a time: the first unanswered choice in run order,
 ##   whether the effect's own or a trigger's nested inside it.
 ## - Events are recorded in the order actions happen. A trigger's events come

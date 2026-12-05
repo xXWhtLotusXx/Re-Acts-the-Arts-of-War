@@ -20,17 +20,22 @@ func run(record: ResolutionRecord) -> ResolutionOutcome:
 	#    (GameState.from_dict), so earlier runs leave no trace.
 	# 2. Ask the context factory for a context over that working state and a copy
 	#    of record.answers.
-	# 3. Look up the behaviour named by record.source in the catalog: for setup,
-	#    the Artist's setup behaviour; otherwise the effect box at
-	#    record.source.effect_index on the card record.source.card_id.
-	# 4. Depending on record.kind: RUNNING_SETUP and the resolving kinds call
-	#    resolve(context); PAYING_COST calls pay_cost(context).
-	#    Triggers nested inside run in the same context (see the context's verbs).
-	# 5. If the context stopped on a question: return an outcome that is not
-	#    finished, carries that question, keeps the starting state, and reports
-	#    no events.
-	# 6. Otherwise return a finished outcome with the working state and only the
-	#    events after the first record.reported_event_count events, so each event
-	#    is reported exactly once across all runs.
+	# 3. Look up the behaviour by record.source.kind:
+	#    CARD_EFFECT    -> the effect box at effect_index on card card_id;
+	#    ARTIST_SETUP   -> the setup behaviour of artist artist_id;
+	#    ARTIST_PASSIVE -> the triggered behaviour of passive passive_index of
+	#                      artist artist_id.
+	# 4. PAYING_COST calls pay_cost(context); every other kind calls
+	#    resolve(context). Triggers nested inside run in the same context.
+	# 5. Either way, the outcome's state is the working state as it stands after
+	#    the last action that happened (before the question, when stopped): the
+	#    re-run reproduces it exactly, so keeping it is safe and lets the table
+	#    show the board while a question is open.
+	# 6. The outcome's events are only those after the first
+	#    record.reported_event_count of this run's events (the re-run produces
+	#    the earlier ones again; they were already reported). The caller then
+	#    raises the record's reported_event_count to this run's event total.
+	# 7. If the context stopped on a question, the outcome is not finished and
+	#    carries that question; otherwise it is finished.
 	assert(false, "not implemented: step 1.4")
 	return null

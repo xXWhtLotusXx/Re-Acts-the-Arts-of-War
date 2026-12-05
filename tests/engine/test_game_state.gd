@@ -20,7 +20,7 @@ func test_state_round_trips_through_to_dict() -> void:
 func test_every_script_variable_appears_in_to_dict() -> void:
 	# Given every class that is saved inside GameState: the engine/state
 	#   classes (GameState, PlayerState, Unit, Board, Chain, ChainSlot,
-	#   MasterpieceZone, ResolutionRecord, EffectReference,
+	#   MasterpieceZone, ResolutionRecord, EffectReference, BehaviourReference,
 	#   SeededRandomNumberGenerator) and the two flow classes stored in it
 	#   (PendingChoice, ChoiceOption, saved as the pending question)
 	# When its script variables (get_property_list, script variables only) are

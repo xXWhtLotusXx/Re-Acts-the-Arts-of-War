@@ -2,10 +2,11 @@ class_name RecordedEffectContext
 extends EffectContext
 
 ## The EffectContext used for one run of one resolution. Choices replay recorded
-## answers in order; the first unanswered choice stops the run (after which every
-## action does nothing and choices return stand-ins). Actions change only the
-## private working state and record events. After each action that changes the
-## board, passive triggers it fires resolve immediately, nested in this same run.
+## answers in order; the first unanswered choice stops the run. What happened
+## before it stays; after it every action does nothing and choices return
+## stand-ins. Actions change only the private working state and record events.
+## After each action that changes the board, passive triggers it fires resolve
+## immediately, nested in this same run.
 
 var _record: ResolutionRecord
 var _working_state: GameState

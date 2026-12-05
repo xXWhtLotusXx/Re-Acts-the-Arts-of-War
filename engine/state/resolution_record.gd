@@ -15,19 +15,22 @@ enum Kind {
 }
 
 var kind: Kind
-## The effect being run. For setup, card_id names the Artist and effect_index is -1.
-var source: EffectReference
+## The behaviour being run, with its kind stated explicitly.
+var source: BehaviourReference
 ## Index of the chain slot being paid for or resolved; -1 for setup and triggers.
 var chain_slot_index: int
 ## The player whose setup or trigger this is (for chain slots, the slot's owner).
+## For setup this also says which Artist's setup an answer belongs to; setups run
+## first player first, so it always matches the artists_set_up count.
 var controlling_player: int
 ## A full GameState.to_dict() taken just before this resolution began. Holds
 ## hidden information, so views strip it (step 1.1).
 var starting_state: Dictionary
 ## Option indexes chosen so far, in the order the questions were asked.
 var answers: Array[int]
-## How many events earlier runs already reported, so a re-run reports only the
-## events after them and each event reaches the table exactly once.
+## How many of this resolution's events have already been reported, counted from
+## its start. Every run (stopped or finished) reports only the events after this
+## count and then raises it, so each event reaches the table exactly once.
 var reported_event_count: int
 
 

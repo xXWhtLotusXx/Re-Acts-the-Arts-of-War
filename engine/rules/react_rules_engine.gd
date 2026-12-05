@@ -47,9 +47,12 @@ func apply_answer(state: GameState, answer: Command) -> StepResult:
 	#    or a trigger), append the answer to its record and run it again with the
 	#    effect runner (there is only ever one open resolution; triggers fired
 	#    inside it run in the same re-run):
-	#    - stopped on a new question: store it as pending and return;
-	#    - finished: keep its state and new events, close the record, and carry
-	#      on with the chain (next slot down, or chain cleared).
+	#    - stopped on a new question: keep its state (what happened before the
+	#      question) and new events, raise the record's reported_event_count,
+	#      store the record as open_resolution and the question as pending, and
+	#      return;
+	#    - finished: keep its state and new events, set open_resolution to null,
+	#      and carry on (next chain slot down, chain cleared, next setup, ...).
 	# 4. Otherwise route by question kind: PLAY_OR_PASS to the chain rules,
 	#    PROGRESS_MASTERPIECE to the Masterpiece rules.
 	# 5. Ask the phase rules to advance until the next question.

@@ -60,6 +60,40 @@ func test_pick_one_or_done_repeats_until_done() -> void:
 	fail_test("not implemented: step 1.4")
 
 
+# Requirement: once a run stops on a question, nothing after that point happens:
+# no state change and no event, and the run's working state is thrown away.
+func test_actions_after_an_unanswered_question_do_nothing() -> void:
+	# Given an inline effect: move a unit, choose a zone, then add Ink and deal
+	#   damage
+	# When it runs with no answers
+	# Then the outcome is not finished, its question is the zone question
+	# And the returned state equals the starting state exactly (even the move
+	#   before the question is not kept), with no events reported
+	fail_test("not implemented: step 1.4")
+
+
+# Requirement: events keep one deterministic order: a trigger's events come right
+# after the event that fired it, before the outer effect's next action.
+func test_trigger_events_come_right_after_the_event_that_fired_them() -> void:
+	# Given a passive: "when a unit enters (1, 1), add 1 Scale to (1, 1)"
+	# And an effect that moves a unit into (1, 1), then exhausts it
+	# When the effect resolves
+	# Then the events are exactly: UNIT_MOVED into (1, 1), TOKENS_ADDED (Scale,
+	#   (1, 1)), UNIT_EXHAUSTED, in that order
+	fail_test("not implemented: step 1.4")
+
+
+# Requirement: a setup behaviour may ask a question; setup pauses and continues
+# after the answer.
+func test_artist_setup_can_pause_on_a_question_and_resume() -> void:
+	# Given Player 1's Artist setup asks "where do I summon my spirit?"
+	# When the match starts
+	# Then the first question is that zone question for Player 1, with no hands
+	#   dealt yet
+	# And after it is answered, Player 2's setup runs, then hands are dealt
+	fail_test("not implemented: step 1.4")
+
+
 # Requirement: running a resolution never changes the record it was given.
 func test_runner_leaves_the_record_unchanged() -> void:
 	# Given a resolution record and its to_dict()

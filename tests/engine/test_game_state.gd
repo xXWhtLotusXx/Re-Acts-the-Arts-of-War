@@ -18,9 +18,11 @@ func test_state_round_trips_through_to_dict() -> void:
 # Requirement: every field of every state class is saved; a field added later
 # but forgotten in to_dict() is caught here, not as a silent desync.
 func test_every_script_variable_appears_in_to_dict() -> void:
-	# Given each state class (GameState, PlayerState, Unit, Board, Chain,
-	#   ChainSlot, MasterpieceZone, ResolutionRecord, EffectReference,
-	#   SeededRandomNumberGenerator, PendingChoice, ChoiceOption)
+	# Given every class that is saved inside GameState: the engine/state
+	#   classes (GameState, PlayerState, Unit, Board, Chain, ChainSlot,
+	#   MasterpieceZone, ResolutionRecord, EffectReference,
+	#   SeededRandomNumberGenerator) and the two flow classes stored in it
+	#   (PendingChoice, ChoiceOption, saved as the pending question)
 	# When its script variables (get_property_list, script variables only) are
 	#   compared with the keys of its to_dict()
 	# Then every variable appears as a key, except an explicit, commented
@@ -52,6 +54,17 @@ func test_serialized_state_contains_no_floats() -> void:
 	# When every value in its to_dict() is visited recursively
 	# Then none is of type float
 	fail_test("not implemented: step 1.1")
+
+
+# Requirement: a match in progress always has exactly one pending question and
+# no more; a finished match has none and nothing left open.
+func test_pending_question_exists_exactly_while_the_match_is_in_progress() -> void:
+	# Given a match driven through a scripted game until it ends
+	# When the state is checked after every answer
+	# Then while the outcome is IN_PROGRESS a pending question exists
+	# And once the outcome is decided: the phase is GAME_OVER, there is no
+	#   pending question and no open resolution
+	fail_test("not implemented: step 1.2")
 
 
 # Requirement: copy() is deep: changing the copy never changes the original.

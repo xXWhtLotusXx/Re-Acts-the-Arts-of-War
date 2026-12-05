@@ -5,12 +5,14 @@ extends GutTest
 
 # Requirement: a given seed always produces the same values, on every machine,
 # so a recorded match replays identically on the table and on phones.
-func test_seed_12345_produces_the_known_first_ten_values() -> void:
-	# Given a generator seeded with 12345
-	# When ten 32-bit values are drawn
-	# Then they equal the ten values hard-coded in this test (taken from the
-	#   PCG32 reference implementation with the same seeding), so any change in
-	#   the algorithm or in integer handling is caught
+func test_seed_42_matches_the_published_pcg32_reference_values() -> void:
+	# Given a generator seeded with 42 (stream sequence 54, as in the PCG
+	#   reference demo, https://www.pcg-random.org/)
+	# When six 32-bit values are drawn
+	# Then they are 0xa15c02b7, 0x7b47f409, 0xba1d3330, 0x83d2f293, 0xbfa4784b,
+	#   0xcbed606e: the reference demo's published output, so any slip in
+	#   masking, logical shifts or wrapping multiplication is caught
+	# (The same test runs on the Android phone in step 5.5.)
 	fail_test("not implemented: step 1.1")
 
 

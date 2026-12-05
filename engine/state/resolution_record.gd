@@ -8,15 +8,19 @@ extends RefCounted
 ## no paused function ever has to be saved (decision for step 1.4).
 
 enum Kind {
+	RUNNING_SETUP,
 	PAYING_COST,
 	RESOLVING_CHAIN_SLOT,
 	RESOLVING_TRIGGER,
 }
 
 var kind: Kind
+## The effect being run. For setup, card_id names the Artist and effect_index is -1.
 var source: EffectReference
-## Index of the chain slot being paid for or resolved; -1 for a trigger.
+## Index of the chain slot being paid for or resolved; -1 for setup and triggers.
 var chain_slot_index: int
+## The player whose setup or trigger this is (for chain slots, the slot's owner).
+var controlling_player: int
 ## A full GameState.to_dict() taken just before this resolution began. Holds
 ## hidden information, so views strip it (step 1.1).
 var starting_state: Dictionary

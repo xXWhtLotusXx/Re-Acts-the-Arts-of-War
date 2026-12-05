@@ -7,7 +7,9 @@ extends Resource
 @export var name: String
 ## False for the Painter and the Animator, who have no deck (ruling R4).
 @export var has_deck: bool
-## Action card ids making up the 30-card deck (each CardDefinition says its copies).
+## Each distinct Action card in the deck, listed once. How many copies of each is
+## stated only on the CardDefinition (one source of truth); the card catalog
+## validator (pull request 2) checks the copies add up to 30.
 @export var deck_card_ids: Array[StringName]
 ## Ability cards in front of the player from the start, including the Artist's
 ## own Ability card. The Ascended side is a separate entry in this list.

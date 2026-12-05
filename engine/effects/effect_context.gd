@@ -12,6 +12,16 @@ extends RefCounted
 ## stops: the question is raised, every later action does nothing, and choices
 ## return a stand-in value until the effect function returns. The resolution is
 ## then re-run from its start once the player answers.
+##
+## Rules every implementation keeps:
+## - After a run stops, no action changes the working state or records an event,
+##   and the whole run's working state is thrown away; only the next run, from
+##   the recorded starting state, continues.
+## - There is one question at a time: the first unanswered choice in run order,
+##   whether the effect's own or a trigger's nested inside it.
+## - Events are recorded in the order actions happen. A trigger's events come
+##   right after the event that fired it, before the outer effect's next action.
+##   A private part never changes an event's position.
 
 # --- Who and what this resolution is about ---
 

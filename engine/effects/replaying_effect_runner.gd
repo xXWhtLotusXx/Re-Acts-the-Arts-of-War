@@ -20,9 +20,11 @@ func run(record: ResolutionRecord) -> ResolutionOutcome:
 	#    (GameState.from_dict), so earlier runs leave no trace.
 	# 2. Ask the context factory for a context over that working state and a copy
 	#    of record.answers.
-	# 3. Look up the behaviour named by record.source in the catalog (the effect
-	#    box at record.source.effect_index on the card record.source.card_id).
-	# 4. Depending on record.kind, call pay_cost(context) or resolve(context).
+	# 3. Look up the behaviour named by record.source in the catalog: for setup,
+	#    the Artist's setup behaviour; otherwise the effect box at
+	#    record.source.effect_index on the card record.source.card_id.
+	# 4. Depending on record.kind: RUNNING_SETUP and the resolving kinds call
+	#    resolve(context); PAYING_COST calls pay_cost(context).
 	#    Triggers nested inside run in the same context (see the context's verbs).
 	# 5. If the context stopped on a question: return an outcome that is not
 	#    finished, carries that question, keeps the starting state, and reports

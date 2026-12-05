@@ -29,8 +29,15 @@ var pending_choice: PendingChoice
 ## Counts every question ever asked, so each gets a unique choice_id and a stale
 ## answer to an old question is rejected.
 var choices_asked: int
-## Resolutions in progress, innermost last (a trigger can interrupt a chain slot).
-var open_resolutions: Array[ResolutionRecord]
+## The one resolution in progress, or null. Only one can be open at a time:
+## triggers that fire during a resolution run inside that same re-run (same
+## record, same answer list), so the first unanswered question in run order is
+## always the single pending question.
+var open_resolution: ResolutionRecord
+## How far setup has got, so setup can pause on a question (for example where to
+## summon) and continue after the answer: the number of Artists whose setup has
+## finished (0, 1 or 2); opening hands are dealt once it reaches 2.
+var artists_set_up: int
 var outcome: Outcome
 
 
@@ -82,8 +89,8 @@ func view_for(viewer: int) -> GameView:
 	#    owner).
 	# 4. For every face-down chain slot the viewer does not own, blank the card id
 	#    but keep the slot number and owner.
-	# 5. Remove `starting_state` from every open resolution: it holds a full copy
-	#    of the hidden information above.
+	# 5. Remove `starting_state` from the open resolution, if any: it holds a full
+	#    copy of the hidden information above.
 	# 6. Keep everything public: board, tokens, discard piles, Masterpiece zone,
 	#    damage, exhausted units, the pending question.
 	# 7. Wrap the result in a GameView for `viewer`.

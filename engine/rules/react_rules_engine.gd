@@ -43,8 +43,10 @@ func apply_answer(state: GameState, answer: Command) -> StepResult:
 	#    question's id; or option_index is outside its options. The result
 	#    carries the original state, no events, and the rejection reason.
 	# 2. Otherwise copy the state and work only on the copy.
-	# 3. If a resolution is open (paying a cost or resolving an effect), append
-	#    the answer to the innermost record and run it with the effect runner:
+	# 3. If a resolution is open (paying a cost, resolving an effect or a setup,
+	#    or a trigger), append the answer to its record and run it again with the
+	#    effect runner (there is only ever one open resolution; triggers fired
+	#    inside it run in the same re-run):
 	#    - stopped on a new question: store it as pending and return;
 	#    - finished: keep its state and new events, close the record, and carry
 	#      on with the chain (next slot down, or chain cleared).

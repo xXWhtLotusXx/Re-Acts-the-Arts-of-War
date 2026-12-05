@@ -45,9 +45,8 @@ func produced_events() -> Array[GameEvent]:
 
 func controlling_player() -> int:
 	# Plain-English implementation:
-	# 1. For a chain slot or its cost: the owner of the chain slot at
-	#    _record.chain_slot_index. For a trigger: the owner of the triggering
-	#    Artist, stored in the record's source unit.
+	# 1. Return _record.controlling_player (set when the record was opened: the
+	#    chain slot's owner, or the Artist whose setup or trigger this is).
 	assert(false, "not implemented: step 1.4")
 	return 0
 

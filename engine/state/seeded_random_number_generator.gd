@@ -5,17 +5,26 @@ extends RefCounted
 ## whole position is two integers kept inside GameState, so saving, restoring and
 ## replaying a match reproduces every random result exactly. Uses the PCG32
 ## algorithm (https://www.pcg-random.org/), which is small and well specified.
+##
+## Integer handling: GDScript integers are signed 64-bit. Every operation masks to
+## its width (64 bits for the state, 32 for outputs); right shifts mask first so
+## they behave as logical (unsigned) shifts; 64-bit multiplication wraps, which
+## matches the reference implementation's unsigned arithmetic once masked.
+
+## The stream every match uses (the reference demo's sequence), so only the seed
+## varies between matches.
+const STREAM_SEQUENCE: int = 54
 
 var generator_state: int
 var stream_increment: int
 
 
 static func from_seed(seed_value: int) -> SeededRandomNumberGenerator:
-	# Plain-English implementation:
+	# Plain-English implementation (the reference pcg32_srandom(seed, sequence)):
 	# 1. Create a new generator with generator_state = 0 and
-	#    stream_increment = (seed_value << 1) | 1 (PCG32 requires an odd increment).
-	# 2. Advance once, add seed_value to generator_state, advance once more
-	#    (the standard PCG32 seeding sequence).
+	#    stream_increment = (STREAM_SEQUENCE << 1) | 1 (PCG32 needs an odd increment).
+	# 2. Advance once, add seed_value to generator_state (masked to 64 bits),
+	#    advance once more.
 	# 3. Return it.
 	assert(false, "not implemented: step 1.1")
 	return null

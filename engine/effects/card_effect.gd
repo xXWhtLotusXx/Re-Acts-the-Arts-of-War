@@ -4,7 +4,8 @@ extends Resource
 
 ## The behaviour behind one printed effect box. A small code-only Resource that
 ## holds no data of its own: loaded Resources are shared, so it must keep nothing
-## between calls. It reaches the game only through the EffectContext it is given,
+## between calls. Subclasses declare no variables at all, exported or not (only
+## constants); pull request 2 adds a scan guard that enforces this. It reaches the game only through the EffectContext it is given,
 ## and must be deterministic: the same starting state and answers always produce
 ## the same result, because resolutions are re-run with recorded answers.
 

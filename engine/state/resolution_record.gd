@@ -40,14 +40,24 @@ var reported_event_count: int
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return every field, keys sorted, `source` as its to_dict().
-	assert(false, "not implemented: step 1.1")
-	return {}
+	return {
+		"answers": answers.duplicate(),
+		"chain_slot_index": chain_slot_index,
+		"controlling_player": controlling_player,
+		"kind": kind,
+		"reported_event_count": reported_event_count,
+		"source": source.to_dict(),
+		"starting_state": starting_state.duplicate(true),
+	}
 
 
 static func from_dict(data: Dictionary) -> ResolutionRecord:
-	# Plain-English implementation:
-	# 1. Copy every field; assert on a missing key.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var record: ResolutionRecord = ResolutionRecord.new()
+	record.answers.assign(data["answers"])
+	record.chain_slot_index = data["chain_slot_index"]
+	record.controlling_player = data["controlling_player"]
+	record.kind = data["kind"]
+	record.reported_event_count = data["reported_event_count"]
+	record.source = BehaviourReference.from_dict(data["source"])
+	record.starting_state = (data["starting_state"] as Dictionary).duplicate(true)
+	return record

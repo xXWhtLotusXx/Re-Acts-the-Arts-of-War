@@ -40,15 +40,24 @@ func is_full() -> bool:
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return capacity, consecutive_passes, is_resolving, and slots (each as
-	#    to_dict(), sorted by slot index), keys sorted.
-	assert(false, "not implemented: step 1.1")
-	return {}
+	var slots_by_index: Array[ChainSlot] = slots.duplicate()
+	slots_by_index.sort_custom(func(first: ChainSlot, second: ChainSlot) -> bool: return first.index < second.index)
+	var saved_slots: Array[Dictionary] = []
+	for slot: ChainSlot in slots_by_index:
+		saved_slots.append(slot.to_dict())
+	return {
+		"capacity": capacity,
+		"consecutive_passes": consecutive_passes,
+		"is_resolving": is_resolving,
+		"slots": saved_slots,
+	}
 
 
 static func from_dict(data: Dictionary) -> Chain:
-	# Plain-English implementation:
-	# 1. Copy every field, rebuilding each slot with ChainSlot.from_dict.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var chain: Chain = Chain.new()
+	chain.capacity = data["capacity"]
+	chain.consecutive_passes = data["consecutive_passes"]
+	chain.is_resolving = data["is_resolving"]
+	for saved_slot: Dictionary in data["slots"]:
+		chain.slots.append(ChainSlot.from_dict(saved_slot))
+	return chain

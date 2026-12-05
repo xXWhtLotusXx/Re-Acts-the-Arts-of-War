@@ -42,64 +42,139 @@ var outcome: Outcome
 
 
 ## A deep, independent copy. Rules call this first and only ever change the copy.
+## Simple and obviously correct; optimize only if a measurement says so (step 6.6
+## records timings).
 func copy() -> GameState:
-	# Plain-English implementation:
-	# 1. Return GameState.from_dict(to_dict()). Simple and obviously correct;
-	#    optimize only if a measurement says so (step 6.6 records timings).
-	assert(false, "not implemented: step 1.1")
-	return null
+	return GameState.from_dict(to_dict())
 
 
 ## Every field under its own name with keys sorted at every level, so two equal
-## states always produce identical bytes. No floats are stored anywhere in state.
+## states always produce identical bytes (var_to_bytes keeps insertion order). No
+## floats are stored anywhere in state.
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Build a dictionary of every field above; nested objects use their own
-	#    to_dict(); `units` is keyed by unit id in ascending order.
-	# 2. Insert keys in sorted order at every level (var_to_bytes keeps
-	#    insertion order, so this is what makes the fingerprint stable).
-	assert(false, "not implemented: step 1.1")
-	return {}
+	var saved_players: Array[Dictionary] = []
+	for player: PlayerState in players:
+		saved_players.append(player.to_dict())
+	var unit_ids: Array = units.keys()
+	unit_ids.sort()
+	var saved_units: Dictionary = {}
+	for unit_id: int in unit_ids:
+		saved_units[unit_id] = units[unit_id].to_dict()
+	return {
+		"artists_set_up": artists_set_up,
+		"board": board.to_dict(),
+		"chain": chain.to_dict(),
+		"choices_asked": choices_asked,
+		"first_player": first_player,
+		"masterpiece": masterpiece.to_dict(),
+		"next_unit_id": next_unit_id,
+		"open_resolution": null if open_resolution == null else open_resolution.to_dict(),
+		"outcome": outcome,
+		"pending_choice": null if pending_choice == null else pending_choice.to_dict(),
+		"phase": phase,
+		"players": saved_players,
+		"random_number_generator": random_number_generator.to_dict(),
+		"turn_number": turn_number,
+		"turn_player": turn_player,
+		"units": saved_units,
+	}
 
 
 static func from_dict(data: Dictionary) -> GameState:
-	# Plain-English implementation:
-	# 1. Rebuild every field with the matching from_dict; assert on missing keys.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var state: GameState = GameState.new()
+	state.artists_set_up = data["artists_set_up"]
+	state.board = Board.from_dict(data["board"])
+	state.chain = Chain.from_dict(data["chain"])
+	state.choices_asked = data["choices_asked"]
+	state.first_player = data["first_player"]
+	state.masterpiece = MasterpieceZone.from_dict(data["masterpiece"])
+	state.next_unit_id = data["next_unit_id"]
+	var saved_resolution: Variant = data["open_resolution"]
+	state.open_resolution = null if saved_resolution == null else ResolutionRecord.from_dict(saved_resolution)
+	state.outcome = data["outcome"]
+	var saved_choice: Variant = data["pending_choice"]
+	state.pending_choice = null if saved_choice == null else PendingChoice.from_dict(saved_choice)
+	state.phase = data["phase"]
+	for saved_player: Dictionary in data["players"]:
+		state.players.append(PlayerState.from_dict(saved_player))
+	state.random_number_generator = SeededRandomNumberGenerator.from_dict(data["random_number_generator"])
+	state.turn_number = data["turn_number"]
+	state.turn_player = data["turn_player"]
+	var saved_units: Dictionary = data["units"]
+	for unit_id: int in saved_units:
+		state.units[unit_id] = Unit.from_dict(saved_units[unit_id])
+	return state
 
 
 ## SHA-256 (hex) of var_to_bytes(to_dict()).
 func fingerprint() -> String:
-	# Plain-English implementation:
-	# 1. Feed var_to_bytes(to_dict()) to a HashingContext set to SHA-256.
-	# 2. Return the digest as lowercase hex.
-	assert(false, "not implemented: step 1.1")
-	return ""
+	var hashing: HashingContext = HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(var_to_bytes(to_dict()))
+	return hashing.finish().hex_encode()
 
 
 ## What `viewer` may see. `viewer` is a player index, or GameView.TABLE for the
-## shared table screen, which sees only public information.
+## shared table screen, which sees only public information. Hidden:
+## - the random number generator's position (PCG32 can be run backwards, which
+##   would reveal past shuffles and predict future ones);
+## - hands, except their owner's; deck order, from everyone (sizes stay visible);
+## - the pending question's options, except to the player answering it (a
+##   play-or-pass question lists that player's hand cards);
+## - a face-down chain card's identity, except to its owner (ruling R6);
+## - a paused resolution's starting state, answers and event bookkeeping.
+## Everything else is public: board, tokens, discard piles, Masterpiece zone,
+## damage, exhausted units.
 func view_for(viewer: int) -> GameView:
-	# Plain-English implementation:
-	# 1. Start from to_dict().
-	# 2. Replace every hand the viewer does not own with its card count only
-	#    (the table owns no hand, so it sees counts for both).
-	# 3. Replace both decks with their sizes (deck order is secret even from the
-	#    owner).
-	# 4. For every face-down chain slot the viewer does not own, blank the card id
-	#    but keep the slot number and owner.
-	# 5. Reduce the open resolution, if any, to exactly these keys:
-	#    "kind", "controlling_player", "chain_slot_index", "source".
-	#    "source" is the BehaviourReference's to_dict(): every field is public
-	#    (played cards, Artists, passives and units are all on view), except that
-	#    card_id is blanked for viewers who don't own the chain slot when that
-	#    slot is face down (Fortune Teller, ruling R6).
-	#    Dropped: starting_state (a full copy of the hidden information above),
-	#    answers (they can reveal private choices, such as which hand card was
-	#    picked) and reported_event_count (engine bookkeeping).
-	# 6. Keep everything public: board, tokens, discard piles, Masterpiece zone,
-	#    damage, exhausted units, the pending question.
-	# 7. Wrap the result in a GameView for `viewer`.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var visible_state: Dictionary = to_dict()
+	visible_state.erase("random_number_generator")
+
+	var visible_players: Array[Dictionary] = []
+	for player: PlayerState in players:
+		var visible_player: Dictionary = player.to_dict()
+		visible_player.erase("deck")
+		visible_player["deck_size"] = player.deck.size()
+		if player.player_index != viewer:
+			visible_player.erase("hand")
+		visible_player["hand_size"] = player.hand.size()
+		visible_players.append(visible_player)
+	visible_state["players"] = visible_players
+
+	if pending_choice != null and pending_choice.answering_player != viewer:
+		visible_state["pending_choice"] = {
+			"answering_player": pending_choice.answering_player,
+			"choice_id": pending_choice.choice_id,
+			"kind": pending_choice.kind,
+			"option_count": pending_choice.options.size(),
+			"prompt": pending_choice.prompt,
+		}
+
+	var hidden_slot_indexes: Array[int] = []
+	for saved_slot: Dictionary in visible_state["chain"]["slots"]:
+		if saved_slot["is_face_down"] and saved_slot["owner_player"] != viewer:
+			hidden_slot_indexes.append(saved_slot["index"])
+			_hide_card_identity(saved_slot["source"])
+
+	if open_resolution != null:
+		var visible_source: Dictionary = open_resolution.source.to_dict()
+		if hidden_slot_indexes.has(open_resolution.chain_slot_index):
+			_hide_card_identity(visible_source)
+		visible_state["open_resolution"] = {
+			"chain_slot_index": open_resolution.chain_slot_index,
+			"controlling_player": open_resolution.controlling_player,
+			"kind": open_resolution.kind,
+			"source": visible_source,
+		}
+
+	var view: GameView = GameView.new()
+	view.viewer = viewer
+	view.visible_state = KeyOrder.sorted_copy(visible_state)
+	return view
+
+
+## Blanks every field of a saved card reference that could identify the card:
+## its id, which effect box, and which unit's Ability card it is.
+func _hide_card_identity(saved_reference: Dictionary) -> void:
+	saved_reference["card_id"] = &""
+	saved_reference["effect_index"] = -1
+	saved_reference["unit_id"] = -1

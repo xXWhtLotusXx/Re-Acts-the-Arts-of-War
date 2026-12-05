@@ -24,15 +24,28 @@ var is_ascended: bool
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return every field above under its own name, keys sorted.
-	# 2. Keep array order as-is: hand, deck and discard order are game state.
-	assert(false, "not implemented: step 1.1")
-	return {}
+	return {
+		"artist_id": artist_id,
+		"damage": damage,
+		"deck": deck.duplicate(),
+		"discard_pile": discard_pile.duplicate(),
+		"hand": hand.duplicate(),
+		"has_deck": has_deck,
+		"is_ascended": is_ascended,
+		"masterpiece_supply": masterpiece_supply.duplicate(),
+		"player_index": player_index,
+	}
 
 
 static func from_dict(data: Dictionary) -> PlayerState:
-	# Plain-English implementation:
-	# 1. Create a PlayerState and copy every field; assert on a missing key.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var player: PlayerState = PlayerState.new()
+	player.artist_id = data["artist_id"]
+	player.damage = data["damage"]
+	player.deck.assign(data["deck"])
+	player.discard_pile.assign(data["discard_pile"])
+	player.hand.assign(data["hand"])
+	player.has_deck = data["has_deck"]
+	player.is_ascended = data["is_ascended"]
+	player.masterpiece_supply.assign(data["masterpiece_supply"])
+	player.player_index = data["player_index"]
+	return player

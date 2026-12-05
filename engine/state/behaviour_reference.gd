@@ -27,14 +27,22 @@ var passive_index: int
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return every field, keys sorted (the kind decides which are meaningful).
-	assert(false, "not implemented: step 1.1")
-	return {}
+	return {
+		"artist_id": artist_id,
+		"card_id": card_id,
+		"effect_index": effect_index,
+		"kind": kind,
+		"passive_index": passive_index,
+		"unit_id": unit_id,
+	}
 
 
 static func from_dict(data: Dictionary) -> BehaviourReference:
-	# Plain-English implementation:
-	# 1. Copy every field; assert on a missing key.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var reference: BehaviourReference = BehaviourReference.new()
+	reference.artist_id = data["artist_id"]
+	reference.card_id = data["card_id"]
+	reference.effect_index = data["effect_index"]
+	reference.kind = data["kind"]
+	reference.passive_index = data["passive_index"]
+	reference.unit_id = data["unit_id"]
+	return reference

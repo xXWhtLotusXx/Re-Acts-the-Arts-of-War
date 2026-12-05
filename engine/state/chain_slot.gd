@@ -18,14 +18,26 @@ var is_face_down: bool
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return every field, keys sorted, with `source` as its own to_dict().
-	assert(false, "not implemented: step 1.1")
-	return {}
+	return {
+		"direction": direction,
+		"has_direction": has_direction,
+		"has_target_zone": has_target_zone,
+		"index": index,
+		"is_face_down": is_face_down,
+		"owner_player": owner_player,
+		"source": source.to_dict(),
+		"target_zone": target_zone,
+	}
 
 
 static func from_dict(data: Dictionary) -> ChainSlot:
-	# Plain-English implementation:
-	# 1. Copy every field, rebuilding `source` with EffectReference.from_dict.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var slot: ChainSlot = ChainSlot.new()
+	slot.direction = data["direction"]
+	slot.has_direction = data["has_direction"]
+	slot.has_target_zone = data["has_target_zone"]
+	slot.index = data["index"]
+	slot.is_face_down = data["is_face_down"]
+	slot.owner_player = data["owner_player"]
+	slot.source = EffectReference.from_dict(data["source"])
+	slot.target_zone = data["target_zone"]
+	return slot

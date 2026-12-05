@@ -16,7 +16,7 @@ var visible_state: Dictionary
 
 ## SHA-256 (hex) of var_to_bytes(visible_state); the non-interference tests compare these.
 func fingerprint() -> String:
-	# Plain-English implementation:
-	# 1. Same as GameState.fingerprint, over visible_state.
-	assert(false, "not implemented: step 1.1")
-	return ""
+	var hashing: HashingContext = HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(var_to_bytes(visible_state))
+	return hashing.finish().hex_encode()

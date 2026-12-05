@@ -13,14 +13,16 @@ var unit_id: int
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return {"card_id", "effect_index", "unit_id"}, keys sorted.
-	assert(false, "not implemented: step 1.1")
-	return {}
+	return {
+		"card_id": card_id,
+		"effect_index": effect_index,
+		"unit_id": unit_id,
+	}
 
 
 static func from_dict(data: Dictionary) -> EffectReference:
-	# Plain-English implementation:
-	# 1. Copy the three fields; assert on a missing key.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var reference: EffectReference = EffectReference.new()
+	reference.card_id = data["card_id"]
+	reference.effect_index = data["effect_index"]
+	reference.unit_id = data["unit_id"]
+	return reference

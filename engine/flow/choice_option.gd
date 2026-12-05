@@ -12,14 +12,14 @@ var description: String
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return {"description", "value"} with value's keys sorted.
-	assert(false, "not implemented: step 1.2")
-	return {}
+	return {
+		"description": description,
+		"value": KeyOrder.sorted_copy(value),
+	}
 
 
 static func from_dict(data: Dictionary) -> ChoiceOption:
-	# Plain-English implementation:
-	# 1. Copy both fields; assert on a missing key.
-	assert(false, "not implemented: step 1.2")
-	return null
+	var option: ChoiceOption = ChoiceOption.new()
+	option.description = data["description"]
+	option.value = (data["value"] as Dictionary).duplicate(true)
+	return option

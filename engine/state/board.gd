@@ -8,63 +8,74 @@ extends RefCounted
 const WIDTH: int = 5
 const DEPTH: int = 6
 
-## Tokens lying in zones: zone -> (token name -> count).
+## Tokens lying in zones: zone -> (token name -> count). A missing zone or name
+## means 0; zero counts are not saved.
 var zone_tokens: Dictionary[Vector2i, Dictionary]
 ## At most one zone tile per zone (rulebook): zone -> tile name.
 var zone_tiles: Dictionary[Vector2i, StringName]
 
 
 func contains_zone(zone: Vector2i) -> bool:
-	# Plain-English implementation:
-	# 1. True when 0 <= x < WIDTH and 0 <= y < DEPTH.
-	assert(false, "not implemented: step 1.1")
-	return false
+	return zone.x >= 0 and zone.x < WIDTH and zone.y >= 0 and zone.y < DEPTH
 
 
 ## The zone one step away in `direction`, which may be off the board.
 func zone_beyond(zone: Vector2i, direction: Direction.Kind) -> Vector2i:
-	# Plain-English implementation:
-	# 1. Return zone + Direction.offset(direction).
-	assert(false, "not implemented: step 1.1")
-	return Vector2i.ZERO
+	return zone + Direction.offset(direction)
 
 
 ## The orthogonally touching zones that are on the board, in Direction order.
 func adjacent_zones(zone: Vector2i) -> Array[Vector2i]:
-	# Plain-English implementation:
-	# 1. For each direction in Direction.all_in_order(), compute zone_beyond.
-	# 2. Keep the ones contains_zone accepts; never include diagonals.
-	assert(false, "not implemented: step 1.1")
-	return []
+	var adjacent: Array[Vector2i] = []
+	for direction: Direction.Kind in Direction.all_in_order():
+		var neighbour: Vector2i = zone_beyond(zone, direction)
+		if contains_zone(neighbour):
+			adjacent.append(neighbour)
+	return adjacent
 
 
 ## The starting zone marked with a star: middle column of the player's back row.
 func start_zone_for(player: int) -> Vector2i:
-	# Plain-English implementation:
-	# 1. Player 0 (Player 1) starts at (2, 0); player 1 (Player 2) at (2, DEPTH - 1).
-	assert(false, "not implemented: step 1.1")
-	return Vector2i.ZERO
+	assert(player == 0 or player == 1, "Players are 0 (Player 1) and 1 (Player 2).")
+	return Vector2i(2, 0) if player == 0 else Vector2i(2, DEPTH - 1)
 
 
 ## Every zone on the board in reading order (row 0 left to right, then row 1...).
 ## Used wherever the engine offers a zone question, so option order is fixed.
 func all_zones_in_order() -> Array[Vector2i]:
-	# Plain-English implementation:
-	# 1. For y in 0..DEPTH-1, for x in 0..WIDTH-1, append Vector2i(x, y).
-	assert(false, "not implemented: step 1.1")
-	return []
+	var zones: Array[Vector2i] = []
+	for row: int in range(DEPTH):
+		for column: int in range(WIDTH):
+			zones.append(Vector2i(column, row))
+	return zones
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Serialize zone_tokens and zone_tiles with zones sorted in reading order
-	#    and token names sorted, dropping zones whose token counts are all zero.
-	assert(false, "not implemented: step 1.1")
-	return {}
+	var saved_tokens: Dictionary = {}
+	var saved_tiles: Dictionary = {}
+	for zone: Vector2i in all_zones_in_order():
+		if zone_tokens.has(zone):
+			var tokens_in_zone: Dictionary = zone_tokens[zone]
+			var sorted_counts: Dictionary = {}
+			for token_name: StringName in KeyOrder.sorted_keys(tokens_in_zone):
+				if tokens_in_zone[token_name] != 0:
+					sorted_counts[token_name] = tokens_in_zone[token_name]
+			if not sorted_counts.is_empty():
+				saved_tokens[zone] = sorted_counts
+		if zone_tiles.has(zone):
+			saved_tiles[zone] = zone_tiles[zone]
+	return {
+		"zone_tiles": saved_tiles,
+		"zone_tokens": saved_tokens,
+	}
 
 
 static func from_dict(data: Dictionary) -> Board:
-	# Plain-English implementation:
-	# 1. Rebuild both dictionaries from `data`; assert on a missing key.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var board: Board = Board.new()
+	var saved_tokens: Dictionary = data["zone_tokens"]
+	for zone: Vector2i in saved_tokens:
+		board.zone_tokens[zone] = (saved_tokens[zone] as Dictionary).duplicate()
+	var saved_tiles: Dictionary = data["zone_tiles"]
+	for zone: Vector2i in saved_tiles:
+		board.zone_tiles[zone] = saved_tiles[zone]
+	return board

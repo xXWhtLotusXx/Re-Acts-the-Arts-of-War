@@ -51,14 +51,14 @@ var private_viewer: int
 
 ## This event as `viewer` (a player index or GameView.TABLE) may see it.
 func as_seen_by(viewer: int) -> GameEvent:
-	# Plain-English implementation:
-	# 1. Copy the event.
-	# 2. If viewer equals private_viewer, merge private_details over
-	#    public_details in the copy.
-	# 3. In every case clear the copy's private_details and set private_viewer
-	#    to NO_PRIVATE_VIEWER, so the copy can't leak further.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var seen_event: GameEvent = GameEvent.new()
+	seen_event.kind = kind
+	seen_event.public_details = public_details.duplicate(true)
+	if viewer == private_viewer:
+		seen_event.public_details.merge(private_details.duplicate(true), true)
+	seen_event.private_details = {}
+	seen_event.private_viewer = NO_PRIVATE_VIEWER
+	return seen_event
 
 
 func to_dict() -> Dictionary:

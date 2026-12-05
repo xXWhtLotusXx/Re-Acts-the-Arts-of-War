@@ -30,14 +30,24 @@ var options: Array[ChoiceOption]
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return every field, keys sorted, options as their to_dict() in order.
-	assert(false, "not implemented: step 1.2")
-	return {}
+	var saved_options: Array[Dictionary] = []
+	for option: ChoiceOption in options:
+		saved_options.append(option.to_dict())
+	return {
+		"answering_player": answering_player,
+		"choice_id": choice_id,
+		"kind": kind,
+		"options": saved_options,
+		"prompt": prompt,
+	}
 
 
 static func from_dict(data: Dictionary) -> PendingChoice:
-	# Plain-English implementation:
-	# 1. Copy every field, rebuilding options; assert on a missing key.
-	assert(false, "not implemented: step 1.2")
-	return null
+	var choice: PendingChoice = PendingChoice.new()
+	choice.answering_player = data["answering_player"]
+	choice.choice_id = data["choice_id"]
+	choice.kind = data["kind"]
+	for saved_option: Dictionary in data["options"]:
+		choice.options.append(ChoiceOption.from_dict(saved_option))
+	choice.prompt = data["prompt"]
+	return choice

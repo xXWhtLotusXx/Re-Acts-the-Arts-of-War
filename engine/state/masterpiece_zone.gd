@@ -32,14 +32,16 @@ func empty_slots() -> Array[int]:
 
 
 func to_dict() -> Dictionary:
-	# Plain-English implementation:
-	# 1. Return {"slot_card_position": [...], "slot_owner": [...]}.
-	assert(false, "not implemented: step 1.1")
-	return {}
+	return {
+		"slot_card_position": slot_card_position.duplicate(),
+		"slot_owner": slot_owner.duplicate(),
+	}
 
 
 static func from_dict(data: Dictionary) -> MasterpieceZone:
-	# Plain-English implementation:
-	# 1. Copy both arrays; assert each has SLOT_COUNT entries.
-	assert(false, "not implemented: step 1.1")
-	return null
+	var zone: MasterpieceZone = MasterpieceZone.new()
+	zone.slot_card_position.assign(data["slot_card_position"])
+	zone.slot_owner.assign(data["slot_owner"])
+	assert(zone.slot_owner.size() == SLOT_COUNT and zone.slot_card_position.size() == SLOT_COUNT,
+			"A saved Masterpiece zone must have %d slots." % SLOT_COUNT)
+	return zone

@@ -28,9 +28,10 @@ func run(record: ResolutionRecord) -> ResolutionOutcome:
 
 	var outcome: ResolutionOutcome = ResolutionOutcome.new()
 	var events: Array[GameEvent] = context.produced_events()
-	# Fewer events than were already reported means this re-run diverged too;
-	# carrying on would lower the count and report events twice later.
-	if context.found_replay_mismatch() or events.size() < record.reported_event_count:
+	# The events already reported must come out again, exactly; otherwise the
+	# table has shown something this run didn't do.
+	var repeats_reported_events: bool = record.reported_event_count == 0 			or (events.size() >= record.reported_event_count 				and _fingerprint_of_events(events.slice(0, record.reported_event_count)) == record.reported_events_fingerprint)
+	if context.found_replay_mismatch() or not repeats_reported_events:
 		push_error("Replay mismatch: %s did not repeat the run its recorded answers were given in. Nothing was applied." % _describe(record))
 		outcome.is_replay_mismatch = true
 		return outcome
@@ -48,6 +49,7 @@ func run(record: ResolutionRecord) -> ResolutionOutcome:
 	else:
 		var updated_record: ResolutionRecord = ResolutionRecord.from_dict(record.to_dict())
 		updated_record.reported_event_count = outcome.total_event_count
+		updated_record.reported_events_fingerprint = _fingerprint_of_events(events)
 		updated_record.asked_choice_fingerprints.assign(context.asked_choice_fingerprints())
 		working_state.open_resolution = updated_record
 	outcome.resulting_state = working_state
@@ -64,6 +66,23 @@ func _behaviour_for(source: BehaviourReference) -> CardEffect:
 			return _catalog.artist(source.artist_id).passive_triggers[source.passive_index].triggered_behaviour()
 	assert(false, "Behaviour kind %d has no lookup." % source.kind)
 	return null
+
+
+## SHA-256 of the events in order: each one's kind, details (keys sorted) and
+## private viewer.
+func _fingerprint_of_events(events: Array[GameEvent]) -> String:
+	var described_events: Array = []
+	for event: GameEvent in events:
+		described_events.append([
+			event.kind,
+			KeyOrder.sorted_copy(event.public_details),
+			KeyOrder.sorted_copy(event.private_details),
+			event.private_viewer,
+		])
+	var hashing: HashingContext = HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(var_to_bytes(described_events))
+	return hashing.finish().hex_encode()
 
 
 func _describe(record: ResolutionRecord) -> String:

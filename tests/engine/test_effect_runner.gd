@@ -702,6 +702,31 @@ func test_rerun_with_an_out_of_range_answer_reports_a_mismatch() -> void:
 	assert_push_error("Replay mismatch", "The mismatch should be reported loudly.")
 
 
+# Requirement: a re-run whose already-reported events come out different is a
+# mismatch, even when every question is the same (the table would otherwise
+# keep showing something that didn't happen).
+func test_rerun_with_different_reported_events_reports_a_mismatch() -> void:
+	# Given "move, ask, move, ask, move" stopped at its first question after
+	#   moving unit 1 from (0, 0) to (1, 0)
+	var runner: EffectRunner = _composition.build_effect_runner(_catalog_for(MoveAskMoveAskMove.new()))
+	var start: GameState = _examples.two_player_state()
+	_examples.place_unit(start, 0, &"brush", Vector2i(0, 0))
+	var asked: ResolutionOutcome = runner.run(_examples.card_effect_record(start, &"tested_card", 0))
+	var answered: ResolutionRecord = _examples.with_answer(asked.resulting_state.open_resolution, YES)
+
+	# When the re-run starts with unit 1 in (0, 3) instead, so the same questions
+	#   come but the first move is different
+	var changed_start: GameState = start.copy()
+	changed_start.units[1].zone = Vector2i(0, 3)
+	answered.starting_state = changed_start.to_dict()
+	var rerun: ResolutionOutcome = runner.run(answered)
+
+	# Then the re-run reports a mismatch and applies nothing
+	assert_true(rerun.is_replay_mismatch, "Different already-reported events should be a replay mismatch.")
+	assert_null(rerun.resulting_state, "Nothing should be applied after a mismatch.")
+	assert_push_error("Replay mismatch", "The mismatch should be reported loudly.")
+
+
 # Requirement: a re-run producing fewer events than were already reported
 # diverged; carrying on would report events twice later.
 func test_rerun_with_fewer_events_than_reported_reports_a_mismatch() -> void:

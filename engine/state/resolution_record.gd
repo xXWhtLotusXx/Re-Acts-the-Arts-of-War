@@ -41,6 +41,11 @@ var asked_choice_fingerprints: Array[String]
 ## It never exceeds the previous run's total_event_count, and it disappears with
 ## the record when the resolution finishes (open_resolution becomes null).
 var reported_event_count: int
+## A fingerprint of the events already reported (the first reported_event_count
+## of them). A re-run must produce exactly those events again before reporting
+## new ones; matching questions alone don't prove that, since an event can change
+## without any question changing.
+var reported_events_fingerprint: String
 
 
 func to_dict() -> Dictionary:
@@ -51,6 +56,7 @@ func to_dict() -> Dictionary:
 		"controlling_player": controlling_player,
 		"kind": kind,
 		"reported_event_count": reported_event_count,
+		"reported_events_fingerprint": reported_events_fingerprint,
 		"source": source.to_dict(),
 		"starting_state": starting_state.duplicate(true),
 	}
@@ -64,6 +70,7 @@ static func from_dict(data: Dictionary) -> ResolutionRecord:
 	record.controlling_player = data["controlling_player"]
 	record.kind = data["kind"]
 	record.reported_event_count = data["reported_event_count"]
+	record.reported_events_fingerprint = data["reported_events_fingerprint"]
 	record.source = BehaviourReference.from_dict(data["source"])
 	record.starting_state = (data["starting_state"] as Dictionary).duplicate(true)
 	return record

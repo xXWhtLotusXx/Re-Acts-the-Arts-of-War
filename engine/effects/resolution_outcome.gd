@@ -10,8 +10,9 @@ extends RefCounted
 var is_finished: bool
 ## The state after the run's last action (before the question, when stopped).
 ## When stopped, its pending_choice is the question and its open_resolution is
-## the record to keep (reported_event_count raised to total_event_count, the new
-## question's fingerprint added); when finished, both are null.
+## the record to keep (reported_event_count raised to total_event_count, the
+## reported events and the new question fingerprinted); when finished, both are
+## null.
 var resulting_state: GameState
 ## Only events beyond the record's reported_event_count.
 var new_events: Array[GameEvent]
@@ -23,6 +24,6 @@ var total_event_count: int
 var raised_choice: PendingChoice
 ## True when a re-run did not repeat the run its recorded answers were given in:
 ## it asked a different question, an answer was out of range or left unused, or
-## it produced fewer events than were already reported. Nothing is applied:
+## it did not produce the already-reported events again, exactly. Nothing is applied:
 ## resulting_state is null and the error names the resolution.
 var is_replay_mismatch: bool

@@ -111,6 +111,7 @@ func mid_game_state() -> GameState:
 	record.answers.assign([1, 0])
 	record.asked_choice_fingerprints.assign(["first question", "second question"])
 	record.reported_event_count = 2
+	record.reported_events_fingerprint = "the first two events"
 	state.open_resolution = record
 	return state
 

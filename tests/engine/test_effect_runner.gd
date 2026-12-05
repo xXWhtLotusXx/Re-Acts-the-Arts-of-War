@@ -76,6 +76,21 @@ func test_actions_before_a_question_stay_and_actions_after_it_do_nothing() -> vo
 	fail_test("not implemented: step 1.4")
 
 
+# Requirement: every re-run reproduces the earlier runs exactly: each run's full
+# event sequence begins with exactly the previous run's full sequence, and the
+# effect's questions and a nested trigger's questions draw from one answer list
+# in the order they happen.
+func test_each_rerun_reproduces_the_previous_run_events_exactly() -> void:
+	# Given an inline effect that moves a unit into a zone watched by Player 2's
+	#   passive (which asks Player 2 yes or no), then asks Player 1 a direction,
+	#   then moves again
+	# When it starts, Player 2 answers yes, then Player 1 answers RIGHT
+	# Then the answers recorded are [yes, RIGHT] in that order
+	# And each run's full event list (before filtering) starts with the previous
+	#   run's full event list, event for event
+	fail_test("not implemented: step 1.4")
+
+
 # Requirement: after a stop, verbs change nothing even when card code branches on
 # a stand-in value and calls them anyway.
 func test_verbs_after_a_stop_change_nothing_even_when_code_uses_stand_ins() -> void:

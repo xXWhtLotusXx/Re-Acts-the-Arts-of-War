@@ -46,8 +46,11 @@ func test_views_show_only_public_metadata_of_a_paused_resolution() -> void:
 	# Given a state with an open resolution waiting on a question, holding two
 	#   recorded answers
 	# When each player's view and the table view are built
-	# Then each shows the resolution's kind, controlling player and chain slot
+	# Then each shows the resolution with exactly the keys kind,
+	#   controlling_player, chain_slot_index and source
 	# And none contains its starting_state, answers or reported_event_count
+	# And for a face-down chain slot, only its owner's view shows the source's
+	#   card_id
 	fail_test("not implemented: step 1.1")
 
 

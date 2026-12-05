@@ -34,6 +34,8 @@ var answers: Array[int]
 ## into that sequence. Each run reports only events at positions from this count
 ## onward, and the new state the rules return carries the count raised to the
 ## run's total_event_count, so each event reaches the table exactly once.
+## It never exceeds the previous run's total_event_count, and it disappears with
+## the record when the resolution finishes (open_resolution becomes null).
 var reported_event_count: int
 
 

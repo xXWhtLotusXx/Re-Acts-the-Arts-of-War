@@ -89,12 +89,15 @@ func view_for(viewer: int) -> GameView:
 	#    owner).
 	# 4. For every face-down chain slot the viewer does not own, blank the card id
 	#    but keep the slot number and owner.
-	# 5. Reduce the open resolution, if any, to public metadata: its kind,
-	#    controlling_player, chain_slot_index, and its source only when that is
-	#    public (a card effect on the chain, an Artist's setup or passive). Drop
-	#    starting_state (a full copy of the hidden information above), answers
-	#    (they can reveal private choices, such as which hand card was picked)
-	#    and reported_event_count (engine bookkeeping).
+	# 5. Reduce the open resolution, if any, to exactly these keys:
+	#    "kind", "controlling_player", "chain_slot_index", "source".
+	#    "source" is the BehaviourReference's to_dict(): every field is public
+	#    (played cards, Artists, passives and units are all on view), except that
+	#    card_id is blanked for viewers who don't own the chain slot when that
+	#    slot is face down (Fortune Teller, ruling R6).
+	#    Dropped: starting_state (a full copy of the hidden information above),
+	#    answers (they can reveal private choices, such as which hand card was
+	#    picked) and reported_event_count (engine bookkeeping).
 	# 6. Keep everything public: board, tokens, discard piles, Masterpiece zone,
 	#    damage, exhausted units, the pending question.
 	# 7. Wrap the result in a GameView for `viewer`.

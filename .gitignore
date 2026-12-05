@@ -1,6 +1,3 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
-
-# Godot AI editor add-on: a local development tool, not part of the game
-addons/godot_ai/

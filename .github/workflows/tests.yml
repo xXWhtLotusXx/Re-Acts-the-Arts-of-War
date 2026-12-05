@@ -1,0 +1,36 @@
+# Runs the full guarded test suite (tools/run_tests.ps1) on every push and pull request.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Godot 4.7.2 headless test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.7.2
+      GODOT_AI_DISABLE_TELEMETRY: "true"
+      # Official SHA-512 from the release's SHA512-SUMS.txt; the build is refused if it differs.
+      GODOT_ARCHIVE_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Download and verify Godot
+        run: |
+          archive="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL -o "$archive" "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/${archive}"
+          echo "${GODOT_ARCHIVE_SHA512}  ${archive}" | sha512sum --check --strict
+          mkdir -p "$RUNNER_TEMP/godot"
+          unzip -q "$archive" -d "$RUNNER_TEMP/godot"
+          echo "GODOT_BIN=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Run the guarded test suite
+        shell: pwsh
+        run: ./tools/run_tests.ps1

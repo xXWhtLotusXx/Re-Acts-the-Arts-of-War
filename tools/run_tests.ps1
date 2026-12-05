@@ -2,16 +2,36 @@
 # GUT alone silently skips a test script that fails to parse, only calls a test
 # with no assertions "risky", and merely reports orphans, hence the extra guards below.
 #
-# Usage:  powershell -ExecutionPolicy Bypass -File tools/run_tests.ps1
+# Usage:  powershell -ExecutionPolicy Bypass -File tools/run_tests.ps1   (Windows PowerShell 5.1)
+#         pwsh tools/run_tests.ps1                                         (PowerShell 7, any platform)
+# Godot is found through the GODOT_BIN environment variable, then `godot` or `godot4`
+# on the PATH, then the maintainer's install folder.
 # Exit code 0 means every guard passed.
 
 $ErrorActionPreference = 'Stop'
 
-$godotExecutable = 'D:\Users\Americo\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
+$maintainerGodotExecutable = 'D:\Users\Americo\Godot\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe'
 $projectDirectory = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$resultsFile = Join-Path $env:TEMP 'react_test_results.xml'
-$importLogFile = Join-Path $env:TEMP 'react_import.log'
-$logFile = Join-Path $env:TEMP 'react_test_run.log'
+$temporaryDirectory = [System.IO.Path]::GetTempPath()
+$resultsFile = Join-Path $temporaryDirectory 'react_test_results.xml'
+$importLogFile = Join-Path $temporaryDirectory 'react_import.log'
+$logFile = Join-Path $temporaryDirectory 'react_test_run.log'
+
+function Find-GodotExecutable {
+	if ($env:GODOT_BIN) {
+		if (-not (Test-Path $env:GODOT_BIN)) { throw "GODOT_BIN is set to '$env:GODOT_BIN', which does not exist." }
+		return $env:GODOT_BIN
+	}
+	foreach ($commandName in @('godot', 'godot4')) {
+		$command = Get-Command $commandName -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+		if ($command) { return $command.Source }
+	}
+	if (Test-Path $maintainerGodotExecutable) { return $maintainerGodotExecutable }
+	throw 'Godot 4.7.2 not found. Set GODOT_BIN to the Godot executable (on Windows, the _console.exe).'
+}
+
+$godotExecutable = Find-GodotExecutable
+Write-Host "Using Godot: $godotExecutable"
 
 $guardFailures = New-Object System.Collections.Generic.List[string]
 
@@ -33,16 +53,20 @@ function Invoke-Godot([string[]] $godotArguments, [string] $outputFile) {
 	return $LASTEXITCODE
 }
 
-# Adds a guard failure for every error line in a Godot log. Errors from scripts a test
-# compiles in memory on purpose (location "gdscript://") are skipped; GUT fails that
-# test unless it asserts the error.
+# The only error a test triggers on purpose: test_abstract_classes_are_enforced.gd
+# compiles, in memory (location "gdscript://"), a class that skips an abstract method.
+# Any other error, including any other in-memory script error, fails the run.
+$expectedDeliberateErrorPattern = 'must implement ".*" and other inherited abstract methods'
+
+# Adds a guard failure for every unexpected error line in a Godot log.
 function Add-ErrorLinesFromLog([string] $logPath, [string] $logName) {
 	$logLines = @(Get-Content $logPath)
 	for ($lineIndex = 0; $lineIndex -lt $logLines.Count; $lineIndex++) {
 		$line = $logLines[$lineIndex]
 		if ($line -match 'SCRIPT ERROR|Parse Error|(^|\s)ERROR:') {
 			$followingLine = if ($lineIndex + 1 -lt $logLines.Count) { $logLines[$lineIndex + 1] } else { '' }
-			if ($followingLine -notmatch 'at: .*\(gdscript://') {
+			$isExpectedDeliberateError = ($line -match $expectedDeliberateErrorPattern) -and ($followingLine -match 'at: .*\(gdscript://')
+			if (-not $isExpectedDeliberateError) {
 				$guardFailures.Add("$logName line $($lineIndex + 1): $line")
 			}
 		}

@@ -12,7 +12,7 @@ A licensed digital version of Brother Ming Games' Re;ACT. A shared 3D table runs
   - Consumers know only the interface types.
   - Concrete classes are created (`.new()`) only in a composition root (`table/table_composition_root.gd`, `phone/phone_composition_root.gd`, a tool's entry script) or in tests. Anything needed per use comes from an injected factory.
   - No autoload singletons. No static functions that carry behaviour.
-    - The one exception is `_mcp_game_helper` in `project.godot`. The Godot AI editor add-on (a local development tool, git-ignored) re-adds it on every editor start so it can screenshot and drive the running game. Its export plugin strips it from every exported build.
+    - The one exception is `_mcp_game_helper` in `project.godot`. The Godot AI editor add-on (a development tool, committed in `addons/godot_ai/` at a pinned version so every clone can resolve this autoload) re-adds it on every editor start, so it can screenshot and drive the running game. Its export plugin strips the autoload from every exported build. Telemetry stays off through `GODOT_AI_DISABLE_TELEMETRY=true`.
 - **Pure rules.** The rules engine takes the old state and returns a new one; it never changes its input. Plain data (state, commands, events) stays as simple value classes.
 - **`engine/` is pure and deterministic.**
   - `RefCounted` only: no `Node`, no scene tree, no `await`.

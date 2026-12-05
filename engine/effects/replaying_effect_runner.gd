@@ -56,6 +56,13 @@ func run(record: ResolutionRecord) -> ResolutionOutcome:
 	return outcome
 
 
+func can_pay_cost(record: ResolutionRecord) -> bool:
+	var working_state: GameState = GameState.from_dict(record.starting_state)
+	var no_answers: Array[int] = []
+	var context: EffectRunContext = _context_factory.create_context(record, working_state, no_answers)
+	return _behaviour_for(record.source).can_pay_cost(context)
+
+
 func _behaviour_for(source: BehaviourReference) -> CardEffect:
 	match source.kind:
 		BehaviourReference.Kind.CARD_EFFECT:

@@ -18,25 +18,37 @@ var is_resolving: bool
 
 
 func is_empty() -> bool:
-	# Plain-English implementation:
-	# 1. True when `slots` has no entries.
-	assert(false, "not implemented: step 1.3")
-	return false
+	return slots.is_empty()
 
 
 ## The slot number the next played Reaction would take.
 func next_slot_number() -> int:
-	# Plain-English implementation:
-	# 1. Return the lowest slot number from 1..capacity that no slot occupies.
-	assert(false, "not implemented: step 1.3")
+	for slot_number: int in range(1, capacity + 1):
+		if slot_at(slot_number) == null:
+			return slot_number
+	assert(false, "The chain is full; there is no next slot.")
 	return 0
 
 
 func is_full() -> bool:
-	# Plain-English implementation:
-	# 1. True when the number of filled slots equals capacity.
-	assert(false, "not implemented: step 1.3")
-	return false
+	return slots.size() >= capacity
+
+
+## The slot with this number, or null.
+func slot_at(slot_number: int) -> ChainSlot:
+	for slot: ChainSlot in slots:
+		if slot.index == slot_number:
+			return slot
+	return null
+
+
+## The filled slot with the highest number, which resolves next; null when empty.
+func top_slot() -> ChainSlot:
+	var top: ChainSlot = null
+	for slot: ChainSlot in slots:
+		if top == null or slot.index > top.index:
+			top = slot
+	return top
 
 
 func to_dict() -> Dictionary:

@@ -141,17 +141,19 @@ func board() -> Board:
 # --- Recording choices made while paying a cost ---
 
 func set_chain_target_zone(zone: Vector2i) -> void:
-	# Plain-English implementation:
-	# 1. Do nothing if the run has stopped.
-	# 2. Set has_target_zone and target_zone on the chain slot being paid for.
-	assert(false, "not implemented: step 1.3")
+	if _has_stopped():
+		return
+	var slot: ChainSlot = _resolving_chain_slot()
+	slot.has_target_zone = true
+	slot.target_zone = zone
 
 
 func set_chain_direction(direction: Direction.Kind) -> void:
-	# Plain-English implementation:
-	# 1. Do nothing if the run has stopped.
-	# 2. Set has_direction and direction on the chain slot being paid for.
-	assert(false, "not implemented: step 1.3")
+	if _has_stopped():
+		return
+	var slot: ChainSlot = _resolving_chain_slot()
+	slot.has_direction = true
+	slot.direction = direction
 
 
 # --- Asking a player ---
@@ -614,12 +616,10 @@ func _copy_of(event: GameEvent) -> GameEvent:
 ## even when the effect it interrupted does.
 func _resolving_chain_slot() -> ChainSlot:
 	var slot_index: int = _chain_slot_indexes.back()
-	assert(slot_index != NO_CHAIN_SLOT, "Only a chain slot's own effect can read its target zone or direction.")
-	for slot: ChainSlot in _working_state.chain.slots:
-		if slot.index == slot_index:
-			return slot
-	assert(false, "There is no chain slot %d to read." % slot_index)
-	return null
+	assert(slot_index != NO_CHAIN_SLOT, "Only a chain slot's own effect can use its target zone or direction.")
+	var slot: ChainSlot = _working_state.chain.slot_at(slot_index)
+	assert(slot != null, "There is no chain slot %d." % slot_index)
+	return slot
 
 
 ## How many more of this summon the owner's Artist can put on the board: its pool

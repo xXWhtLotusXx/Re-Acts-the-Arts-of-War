@@ -26,6 +26,12 @@ func build_effect_runner(catalog: CardCatalog) -> EffectRunner:
 	return ReplayingEffectRunner.new(catalog, build_effect_context_factory(catalog))
 
 
+## The real chain rules around `effect_runner`, which should be built from the
+## same catalog.
+func build_chain_rules(catalog: CardCatalog, effect_runner: EffectRunner) -> ChainRules:
+	return ReactChainRules.new(catalog, effect_runner)
+
+
 ## The real effect context factory, with the real damage and Masterpiece rules.
 func build_effect_context_factory(catalog: CardCatalog) -> EffectContextFactory:
 	var damage_rules: DamageRules = ReactDamageRules.new([BlockTokenHitModifier.new()])

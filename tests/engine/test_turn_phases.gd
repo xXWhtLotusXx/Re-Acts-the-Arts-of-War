@@ -377,6 +377,57 @@ func test_effect_ending_the_turn_skips_the_rest_of_the_main_phase() -> void:
 	], "The chain should clear, then the turn should end and the next begin.")
 
 
+# Requirement: every answer in the Main phase leads to a next question:
+# through a cost question, a reaction, a pass on a building chain, both
+# passes, a question asked while a slot resolves, and the cleared chain.
+func test_every_main_phase_answer_leads_to_the_next_question() -> void:
+	# Given the scripted match's cards: Player 1 holds a strike (its cost targets,
+	#   and it asks "strike twice?" as it resolves), Player 2 a dodge (its cost
+	#   asks a direction)
+	var scripted: ScriptedMatch = ScriptedMatch.new()
+	var catalog: InlineCardCatalog = scripted.catalog()
+	var state: GameState = _state_at(Phase.Kind.MAIN, 0)
+	state.players[0].artist_id = ScriptedMatch.FIRST_ARTIST
+	state.players[1].artist_id = ScriptedMatch.SECOND_ARTIST
+	state.units[1].definition_id = ScriptedMatch.FIRST_ARTIST
+	state.units[2].definition_id = ScriptedMatch.SECOND_ARTIST
+	state.players[0].hand.assign([ScriptedMatch.STRIKE])
+	state.players[1].hand.assign([ScriptedMatch.DODGE])
+	var rules: RulesEngine = _composition.build_rules_engine(catalog)
+	state = _composition.build_phase_rules(catalog).advance_until_question(state, [] as Array[GameEvent])
+
+	# When each question is answered in turn (play, target, react, direction,
+	#   pass, pass, strike once)
+	var answers: Array[int] = [0, 0, 0, 3, -1, -1, 1]
+	var asked: Array = [[PendingChoice.Kind.keys()[state.pending_choice.kind], state.pending_choice.answering_player]]
+	for answer: int in answers:
+		var question: PendingChoice = state.pending_choice
+		var option_index: int = question.options.size() - 1 if answer == -1 else answer
+		var result: StepResult = rules.apply_answer(state, Command.new(question.answering_player, question.choice_id, option_index))
+		# Then every answer is accepted and leaves a question pending
+		assert_eq(result.rejection, StepResult.Rejection.NONE, "Each Main-phase answer should be accepted.")
+		assert_not_null(result.state.pending_choice, "Each Main-phase answer should lead to another question.")
+		if result.state.pending_choice == null:
+			return
+		state = result.state
+		asked.append([PendingChoice.Kind.keys()[state.pending_choice.kind], state.pending_choice.answering_player])
+
+	# And the questions came in the expected order, ending back with Player 1
+	#   on an empty chain
+	assert_eq(asked, [
+		["PLAY_OR_PASS", 0],
+		["CHOOSE_ZONE", 0],
+		["PLAY_OR_PASS", 1],
+		["CHOOSE_DIRECTION", 1],
+		["PLAY_OR_PASS", 0],
+		["PLAY_OR_PASS", 1],
+		["CHOOSE_YES_OR_NO", 0],
+		["PLAY_OR_PASS", 0],
+	], "The Main phase should move from each answer straight to the next question.")
+	assert_true(state.chain.is_empty(), "The chain should have resolved and cleared.")
+	assert_eq(state.phase, Phase.Kind.MAIN, "The Main phase should continue.")
+
+
 # --- Helpers ---
 
 func before_each() -> void:

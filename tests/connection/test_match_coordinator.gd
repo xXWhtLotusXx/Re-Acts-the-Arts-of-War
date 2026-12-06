@@ -4,27 +4,56 @@ extends GutTest
 ## 3.2). The real cards are used: the Calligrapher and the Dancer.
 
 
-# Requirement: only a phone presenting the table's code, in this protocol
-# version, while a seat is free, is seated ("Only connections presenting the
-# code are accepted").
-func test_only_the_right_code_and_version_are_seated() -> void:
-	# Given an open table with the ticket ("4821", "session-token")
-	# When phones JOIN with the code "1234", with "4821" but another session
-	#   token, and with "4821" in protocol version PROTOCOL_VERSION + 1
-	# Then they get JOIN_REJECTED with WRONG_CODE, WRONG_SESSION and
-	#   VERSION_MISMATCH, and each connection is closed
+# Requirement: the first phone to join creates the lobby, choosing public or
+# private and, for private, a password; the table checks the settings.
+func test_the_first_phone_creates_the_lobby() -> void:
+	# Given an open table, waiting for a creator, advertised as such
+	# When a phone JOINs with the table's session token
+	# Then it gets JOIN_ACCEPTED (seat 0, creates_lobby true) and the stage is
+	#   CREATING
+	# And a second phone joining now gets JOIN_REJECTED (LOBBY_NOT_READY)
+	# And CREATE_LOBBY with an empty name, a 25-character name, PRIVATE with a
+	#   3-character password, or PUBLIC with a password each get
+	#   LOBBY_SETTINGS_REFUSED with the matching problem
+	# And CREATE_LOBBY "Friday Night", PRIVATE, "open sesame" creates the lobby:
+	#   the stage is LOBBY, the creator gets LOBBY_UPDATE (name, PRIVATE, no
+	#   password in it), and the table advertises "Friday Night", PRIVATE, 1 seat
+	#   free
+	fail_test("not implemented: step 3.2")
+
+
+# Requirement: a private lobby needs its password; a public one doesn't; and a
+# password can't be guessed by trying many quickly.
+func test_joining_a_private_lobby_needs_its_password() -> void:
+	# Given the private lobby above
+	# When a phone JOINs with the password "open sesame?"
+	# Then it gets JOIN_REJECTED (WRONG_PASSWORD) and is closed
+	# And after WRONG_PASSWORDS_ALLOWED wrong passwords in a row, even the right
+	#   one gets TOO_MANY_ATTEMPTS until LOCKED_OUT_MILLISECONDS have passed
+	# And then "open sesame" seats it in seat 1 (creates_lobby false)
+	# And for a public lobby, a JOIN with any password, or none, is seated
+	fail_test("not implemented: step 3.2")
+
+
+# Requirement: only phones for this table, in this protocol version, while a
+# seat is free, are seated.
+func test_only_this_tables_phones_in_this_version_are_seated() -> void:
+	# Given a lobby with one seat taken
+	# When phones JOIN with another table's session token, and in protocol
+	#   version PROTOCOL_VERSION + 1
+	# Then they get JOIN_REJECTED with WRONG_SESSION and VERSION_MISMATCH, and
+	#   each connection is closed
 	# And a phone whose first message isn't JOIN or REJOIN, and one that sends
 	#   nothing for JOIN_WITHIN_MILLISECONDS, are closed
-	# And when two phones JOIN properly, they get seats 0 and 1, each with its
-	#   own seat token, and a third proper JOIN gets TABLE_FULL
+	# And once both seats are taken, a third proper JOIN gets TABLE_FULL
 	fail_test("not implemented: step 3.2")
 
 
 # Requirement: hostile bytes or payloads from a phone never crash the table.
 func test_hostile_input_closes_the_phone_and_harms_nothing() -> void:
 	# Given an open table with one seated phone and a waiting connection
-	# When they send bytes that don't decode, a JOIN with no code, and an ANSWER
-	#   whose option_index is a String
+	# When they send bytes that don't decode, a JOIN with no session token, and
+	#   an ANSWER whose option_index is a String
 	# Then each sender is closed (or its message dropped), no script error is
 	#   logged, and the other seat is unaffected
 	fail_test("not implemented: step 3.2")
@@ -33,24 +62,32 @@ func test_hostile_input_closes_the_phone_and_harms_nothing() -> void:
 # Requirement: the match starts once both seats are present and have chosen
 # different Artists from the catalog.
 func test_the_match_starts_when_both_seats_choose_an_artist() -> void:
-	# Given two seated phones
+	# Given a lobby with two seated phones
 	# When the first chooses the Calligrapher
 	# Then both get a LOBBY_UPDATE showing it, and no match has started
 	# And when the second chooses an Artist not in the catalog, or the
 	#   Calligrapher too, it gets ARTIST_REFUSED and stays seated
-	# And when it chooses the Dancer, the match starts: the stage is PLAYING and
-	#   the session's setup pairs the Calligrapher (Player 1) with the Dancer
+	# And when it chooses the Dancer, the match starts: the stage is PLAYING,
+	#   the session's setup pairs the Calligrapher (Player 1) with the Dancer, and
+	#   the table advertises no free seat
 	fail_test("not implemented: step 3.2")
 
 
-# Requirement: a phone that drops in the lobby gives up its seat.
+# Requirement: a phone that drops in the lobby gives up its seat; a lobby with
+# nobody left in it is gone.
 func test_a_lobby_drop_frees_the_seat() -> void:
-	# Given two seated phones, the first having chosen the Calligrapher
+	# Given a public lobby with two seated phones, the first (the creator) having
+	#   chosen the Calligrapher
 	# When the first phone's connection closes (or it goes silent for
 	#   SILENCE_LIMIT_MILLISECONDS)
 	# Then the second phone gets a LOBBY_UPDATE showing seat 0 free and no
-	#   choice, and no match starts when the second chooses
+	#   choice, the lobby keeps its name and visibility, and no match starts when
+	#   the second chooses
 	# And a new phone joining is seated in seat 0
+	# And when both phones have left, the table is WAITING_FOR_CREATOR again and
+	#   advertised as such
+	# And a creator dropping before creating the lobby also puts the table back
+	#   to WAITING_FOR_CREATOR
 	fail_test("not implemented: step 3.2")
 
 

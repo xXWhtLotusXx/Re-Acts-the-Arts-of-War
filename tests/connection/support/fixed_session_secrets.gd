@@ -1,29 +1,32 @@
 class_name FixedSessionSecrets
 extends SessionSecrets
 
-## Known secrets for tests: code "4821", session token "session-token", seat
-## tokens "seat-token-1", "seat-token-2", ... and a chosen match seed.
+## Known secrets for tests: the session token "5e55" followed by the given
+## suffix, seat tokens "5ea7" followed by a count, and a chosen match seed. All
+## lowercase hexadecimal, like real tokens.
 
+var _session_suffix: String
 var _match_seed: int
 var _seat_tokens_made: int = 0
 
 
-func _init(match_seed: int) -> void:
+## `session_suffix` lets a test run two tables with different tokens.
+func _init(session_suffix: String, match_seed: int) -> void:
 	# Plain-English implementation:
-	# 1. Keep the match seed.
+	# 1. Keep the session token's suffix and the match seed.
 	assert(false, "not implemented: step 3.2")
 
 
 func new_ticket() -> JoinTicket:
 	# Plain-English implementation:
-	# 1. Return the ticket ("4821", "session-token").
+	# 1. Return a ticket with the token "5e55" + the suffix.
 	assert(false, "not implemented: step 3.2")
 	return null
 
 
 func new_seat_token() -> String:
 	# Plain-English implementation:
-	# 1. Count one more seat token and return "seat-token-<count>".
+	# 1. Count one more seat token and return "5ea7" + the count.
 	assert(false, "not implemented: step 3.2")
 	return ""
 

@@ -7,6 +7,7 @@ extends TableHost
 var _codec: MessageCodec
 var _waiting: Array[PlayerConnection] = []
 var _opened_with: JoinTicket
+var _advertised: LobbyListing
 
 
 func _init(codec: MessageCodec) -> void:
@@ -20,6 +21,20 @@ func open(ticket: JoinTicket) -> Error:
 	# 1. Keep the ticket and return OK.
 	assert(false, "not implemented: step 3.2")
 	return FAILED
+
+
+func advertise(listing: LobbyListing) -> void:
+	# Plain-English implementation:
+	# 1. Keep the listing, for tests to read (see advertised).
+	assert(false, "not implemented: step 3.2")
+
+
+## What the table last advertised, for tests.
+func advertised() -> LobbyListing:
+	# Plain-English implementation:
+	# 1. Return the kept listing (null before any).
+	assert(false, "not implemented: step 3.2")
+	return null
 
 
 func poll(_elapsed_milliseconds: int) -> void:

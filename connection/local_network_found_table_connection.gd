@@ -2,7 +2,7 @@ class_name LocalNetworkFoundTableConnection
 extends PlayerConnection
 
 ## The phone's connection while it is still looking for its table: it asks the
-## Wi-Fi "who holds this code?" and, once a table answers, connects to it by
+## Wi-Fi "who holds this session token?" and, once that table answers, connects to it by
 ## WebSocket and from then on passes everything to that connection. Messages
 ## sent before then wait. One of the only classes allowed to know about
 ## addresses and ports (vetting rule V23).
@@ -40,14 +40,13 @@ func poll(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
 	# 1. Once found, poll the found connection and stop here.
 	# 2. Add the elapsed time; past GIVE_UP_AFTER_MILLISECONDS, give up (close).
-	# 3. Every ASK_EVERY_MILLISECONDS, send "react-arts-of-war:who?code=<code>
-	#    &token=<session token or empty>" to the question address and port, with
-	#    broadcasting enabled (a phone asks 255.255.255.255).
-	# 4. Read replies "react-arts-of-war:here?port=<port>&token=<token>". Take
-	#    the first whose code was ours and, when the ticket has a session token,
-	#    whose token matches it; ignore the rest (anyone on the Wi-Fi could
+	# 3. Every ASK_EVERY_MILLISECONDS, send "react-arts-of-war:who?token=
+	#    <session token>" to the question address and port, with broadcasting
+	#    enabled (a phone asks 255.255.255.255).
+	# 4. Read "here" replies (see LocalNetworkTableHost.poll). Take the first
+	#    whose token is the ticket's; ignore the rest (anyone on the Wi-Fi could
 	#    answer). Connect a WebSocket to the address the reply came from (never
-	#    an address written in the reply) on the reply's port, wrap it with the
+	#    an address written in a reply) on the reply's port, wrap it with the
 	#    factory, and send it the waiting messages.
 	assert(false, "not implemented: step 3.2")
 

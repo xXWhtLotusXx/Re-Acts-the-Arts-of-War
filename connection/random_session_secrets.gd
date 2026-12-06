@@ -11,16 +11,14 @@ const TOKEN_BYTES: int = 16
 
 func new_ticket() -> JoinTicket:
 	# Plain-English implementation:
-	# 1. Take 4 random bytes as a number and keep it modulo 10000, zero-padded to
-	#    4 digits.
-	# 2. Return a ticket with that code and a new token (see new_seat_token).
+	# 1. Return a ticket with a new token (see new_seat_token).
 	assert(false, "not implemented: step 3.2")
 	return null
 
 
 func new_seat_token() -> String:
 	# Plain-English implementation:
-	# 1. Return TOKEN_BYTES random bytes as hexadecimal text (URL-safe).
+	# 1. Return TOKEN_BYTES random bytes as lowercase hexadecimal text.
 	assert(false, "not implemented: step 3.2")
 	return ""
 

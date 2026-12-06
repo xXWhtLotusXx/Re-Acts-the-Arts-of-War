@@ -33,7 +33,8 @@ func test_both_phones_dropping() -> void:
 func test_rejoining_restores_the_seat_and_resumes() -> void:
 	# Given the paused match from a drop by Player 2, with Player 1's answer
 	#   waiting
-	# When a new connection sends REJOIN with the code and Player 2's seat token
+	# When a new connection sends REJOIN with the session token and Player 2's
+	#   seat token
 	# Then it gets JOIN_ACCEPTED (seat 1, the same token) and a VIEW_UPDATE equal
 	#   to view_for(Player 2)
 	# And both phones get RESUMED, the stage is PLAYING, and Player 1's waiting
@@ -70,13 +71,14 @@ func test_a_duplicate_answer_after_rejoining_is_rejected_harmlessly() -> void:
 	fail_test("not implemented: step 3.3")
 
 
-# Requirement: only a real seat token, with the table's code and this protocol
-# version, rejoins.
+# Requirement: only a real seat token, for this table and this protocol
+# version, rejoins; a rejoin needs no password, even in a private lobby.
 func test_a_bad_rejoin_is_refused() -> void:
-	# Given a paused match
-	# When connections send REJOIN with the right code but the token
-	#   "not-a-seat-token", with a real token but the code "1234", and with a
-	#   real token in protocol version PROTOCOL_VERSION + 1
-	# Then they get JOIN_REJECTED with UNKNOWN_SEAT_TOKEN, WRONG_CODE and
+	# Given a paused match from a private lobby
+	# When connections send REJOIN with the right session token but the seat
+	#   token "5ea799", with a real seat token but another table's session token,
+	#   and with a real seat token in protocol version PROTOCOL_VERSION + 1
+	# Then they get JOIN_REJECTED with UNKNOWN_SEAT_TOKEN, WRONG_SESSION and
 	#   VERSION_MISMATCH, each is closed, and the match stays paused
+	# And a REJOIN with the right tokens is accepted without any password
 	fail_test("not implemented: step 3.3")

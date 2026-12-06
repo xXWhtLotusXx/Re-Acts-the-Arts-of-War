@@ -1,10 +1,10 @@
 class_name QrCodeJoin
 extends JoinMethod
 
-## Joining by the table's QR code or its typed 4-digit code. The QR text is
-## `react-arts-of-war:join?code=4821&token=<session token>`: no address in it,
-## so the same QR works for local and internet play. Finding and reaching the
-## table is the TableFinder's job.
+## Joining by the table's QR code, or by picking a lobby from the list. The QR
+## text is `react-arts-of-war:join?token=<session token>`: no address in it, so
+## the same QR works for local and internet play. Finding and reaching tables
+## is the TableFinder's job.
 
 const QR_PREFIX: String = "react-arts-of-war:join?"
 
@@ -19,8 +19,8 @@ func _init(finder: TableFinder) -> void:
 
 func qr_text_for(ticket: JoinTicket) -> String:
 	# Plain-English implementation:
-	# 1. Return QR_PREFIX + "code=<code>&token=<session token>" (the token is
-	#    URL-safe already, see SessionSecrets).
+	# 1. Return QR_PREFIX + "token=<session token>" (tokens are lowercase
+	#    hexadecimal, see SessionSecrets, so nothing needs escaping).
 	assert(false, "not implemented: step 3.2")
 	return ""
 
@@ -28,20 +28,37 @@ func qr_text_for(ticket: JoinTicket) -> String:
 func ticket_from_qr_text(text: String) -> JoinTicket:
 	# Plain-English implementation:
 	# 1. Return null unless the text starts with QR_PREFIX.
-	# 2. Split the rest on "&" into key=value pairs; require exactly "code" and
-	#    "token", each once, the code exactly 4 digits and the token non-empty
-	#    and URL-safe; otherwise return null.
+	# 2. Split the rest on "&" into key=value pairs; require exactly one
+	#    "token", non-empty lowercase hexadecimal; otherwise return null.
 	# 3. Return the ticket.
 	assert(false, "not implemented: step 3.2")
 	return null
 
 
-func ticket_from_typed_code(typed: String) -> JoinTicket:
+func ticket_for(listing: LobbyListing) -> JoinTicket:
 	# Plain-English implementation:
-	# 1. Strip spaces; return null unless exactly 4 digits remain.
-	# 2. Return a ticket with that code and no session token.
+	# 1. Return a ticket with the listing's session token.
 	assert(false, "not implemented: step 3.2")
 	return null
+
+
+func search_for_lobbies() -> void:
+	# Plain-English implementation:
+	# 1. Ask the table finder to start looking.
+	assert(false, "not implemented: step 3.2")
+
+
+func poll(elapsed_milliseconds: int) -> void:
+	# Plain-English implementation:
+	# 1. Poll the table finder.
+	assert(false, "not implemented: step 3.2")
+
+
+func lobbies_found() -> Array[LobbyListing]:
+	# Plain-English implementation:
+	# 1. Return the table finder's lobbies.
+	assert(false, "not implemented: step 3.2")
+	return []
 
 
 func connect_to(ticket: JoinTicket) -> PlayerConnection:

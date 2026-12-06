@@ -7,8 +7,9 @@ extends GutTest
 # stamped with this build's protocol version.
 func test_every_message_kind_round_trips() -> void:
 	# Given one message of each kind with a typical payload (for example a JOIN
-	#   {"code": "4821", "session_token": "session-token"}, a VIEW_UPDATE with a
-	#   real GameView's visible_state, an ANSWER {"choice_id": 7, "option_index": 2})
+	#   {"session_token": "5e55a1", "password": "open sesame"}, a VIEW_UPDATE
+	#   with a real GameView's visible_state, an ANSWER {"choice_id": 7,
+	#   "option_index": 2})
 	# When each is encoded by the VariantMessageCodec and decoded again
 	# Then each comes back with the same kind, payload and protocol version
 	#   (ProtocolMessage.PROTOCOL_VERSION)
@@ -46,24 +47,23 @@ func test_a_message_from_another_version_keeps_its_version() -> void:
 func test_join_and_its_refusal_read_the_same_in_every_version() -> void:
 	# Given the Kind and JoinRejection enums
 	# Then JOIN is 0, JOIN_ACCEPTED 1, JOIN_REJECTED 2 and REJOIN 3, and
-	#   WRONG_CODE is 0, VERSION_MISMATCH 1, TABLE_FULL 2, UNKNOWN_SEAT_TOKEN 3
-	#   and WRONG_SESSION 4
-	# And a JOIN's payload keys are exactly "code" and "session_token", and a
-	#   JOIN_REJECTED's exactly "reason"
+	#   WRONG_SESSION is 0 and VERSION_MISMATCH 1
+	# And a JOIN's payload keys are exactly "session_token" and "password", and
+	#   a JOIN_REJECTED's exactly "reason"
 	fail_test("not implemented: step 3.1")
 
 
 # Requirement: a message whose payload doesn't match its kind is refused, so a
 # hostile phone can't crash the table with a missing or mistyped field.
 func test_payloads_that_dont_match_their_kind_are_refused() -> void:
-	# Given, in this protocol version: a JOIN with no "code"; a JOIN whose code
-	#   is the integer 4821; an ANSWER with an extra "player" key; an ANSWER
+	# Given, in this protocol version: a JOIN with no "password"; a JOIN whose
+	#   session token is an integer; an ANSWER with an extra "player" key; an ANSWER
 	#   whose option_index is a String; a CHOOSE_ARTIST whose artist_id is a
 	#   String instead of a StringName; and a VIEW_UPDATE whose view isn't a
 	#   Dictionary
 	# When each is read with ProtocolMessage.from_dict
 	# Then each gives null
-	# But the same JOIN with no "session_token" from protocol version
-	#   PROTOCOL_VERSION + 1 is still read (only its String "code" is checked),
-	#   so the table can refuse it politely
+	# But a JOIN with no "password" from protocol version PROTOCOL_VERSION + 1
+	#   is still read (only its String "session_token" is checked), so the table
+	#   can refuse it politely
 	fail_test("not implemented: step 3.1")

@@ -66,6 +66,13 @@ $expectedAbstractErrorPattern = 'must implement ".*" and other inherited abstrac
 #    no longer fit; the runner must report it loudly. The backtrace names the test.
 $expectedReplayMismatchPattern = '^ERROR: Replay mismatch: '
 $expectedReplayMismatchSource = 'test_\w+_reports_a_mismatch \(res://tests/engine/test_effect_runner\.gd:'
+# 3. tests/connection/ feeds hostile bytes to the message codec; Godot's decoder
+#    logs its refusal (an object, or a value it can't read: one line, plus one
+#    per level the value was nested in). Expected only when the backtrace runs
+#    through the codec's decode inside a tests/connection/ test.
+$expectedDecodeRefusalPattern = 'ERR_UNAUTHORIZED|Error when trying to decode Variant'
+$expectedDecodeRefusalCodec = 'decode \(res://connection/variant_message_codec\.gd:'
+$expectedDecodeRefusalTest = 'test_\w+ \(res://tests/connection/test_\w+\.gd:'
 
 $errorLinePattern = 'SCRIPT ERROR|Parse Error|(^|\s)ERROR:'
 
@@ -94,7 +101,8 @@ function Add-ErrorLinesFromLog([string] $logPath, [string] $logName) {
 			$block = Get-ErrorBlock $logLines $lineIndex
 			$isExpectedAbstractError = ($line -match $expectedAbstractErrorPattern) -and ($block -match 'at: .*\(gdscript://')
 			$isExpectedReplayMismatch = ($line -match $expectedReplayMismatchPattern) -and ($block -match $expectedReplayMismatchSource)
-			if (-not ($isExpectedAbstractError -or $isExpectedReplayMismatch)) {
+			$isExpectedDecodeRefusal = ($line -match $expectedDecodeRefusalPattern) -and ($block -match $expectedDecodeRefusalCodec) -and ($block -match $expectedDecodeRefusalTest)
+			if (-not ($isExpectedAbstractError -or $isExpectedReplayMismatch -or $isExpectedDecodeRefusal)) {
 				$guardFailures.Add("$logName line $($lineIndex + 1): $line")
 			}
 		}

@@ -24,6 +24,12 @@ const EVERY_ADAPTER: String = "0.0.0.0"
 ## Questions answered per asking address each second, so one device can't
 ## flood the table.
 const QUESTIONS_PER_SECOND_PER_ASKER: int = 4
+## Replies a second in all, askers remembered a second, and packets read a poll:
+## a flood (from forged addresses too) can't stall the table's frame or grow
+## its memory; the operating system drops what isn't read.
+const REPLIES_PER_SECOND: int = 32
+const MOST_ASKERS_PER_SECOND: int = 256
+const MOST_PACKETS_PER_POLL: int = 64
 ## Handshakes in progress at once, from one device and from all, and how long
 ## each may take: one device can't use up every slot.
 const MOST_HANDSHAKES: int = 8
@@ -43,6 +49,7 @@ var _handshake_ages: Array[int] = []
 var _handshake_devices: Array[String] = []
 var _questions_this_second: Dictionary[String, int] = {}
 var _milliseconds_into_this_second: int = 0
+var _replies_this_second: int = 0
 var _new_connections: Array[PlayerConnection] = []
 
 
@@ -90,11 +97,10 @@ func advertise(listing: LobbyListing) -> void:
 func poll(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
 	# 1. Each new second, forget the question counts.
-	# 2. Answer discovery questions, unless the asker has used up its questions
-	#    this second: a question for any table always, a question for a session
-	#    token only when the token is ours. Reply to the asker's address and port
-	#    with the listing and the listening port (no address: the phone uses the
-	#    reply's source). Never the password.
+	# 2. Answer discovery questions (see _answer_questions): a question for any
+	#    table only once a lobby exists (while waiting for a creator, only a
+	#    phone that scanned the TV's QR code may create it), a question for a
+	#    session token only when the token is ours. Never the password.
 	# 3. Take waiting TCP connections and start a server-side WebSocket handshake
 	#    on each, while fewer than MOST_HANDSHAKES are in progress and fewer than
 	#    MOST_HANDSHAKES_PER_DEVICE from that device; others are refused.
@@ -107,6 +113,7 @@ func poll(elapsed_milliseconds: int) -> void:
 	if _milliseconds_into_this_second >= 1000:
 		_milliseconds_into_this_second = 0
 		_questions_this_second.clear()
+		_replies_this_second = 0
 	_answer_questions()
 	while _server.is_connection_available():
 		var stream: StreamPeerTCP = _server.take_connection()
@@ -176,12 +183,17 @@ func bound_discovery_port() -> int:
 
 func _answer_questions() -> void:
 	# Plain-English implementation:
-	# 1. For each waiting packet: skip anything that isn't a question, or comes
-	#    from an asker that has used up its questions this second, or asks for
-	#    another session's token.
+	# 1. Read at most MOST_PACKETS_PER_POLL packets. Skip anything that isn't a
+	#    question; or comes from an asker that has used up its questions this
+	#    second, or from a new asker once MOST_ASKERS_PER_SECOND are remembered;
+	#    or comes once REPLIES_PER_SECOND replies have gone out; or asks for
+	#    another session's token; or asks for any table while waiting for a
+	#    creator.
 	# 2. Reply to the asker's address and port with the listing and the
-	#    listening port.
-	while _discovery.get_available_packet_count() > 0:
+	#    listening port (no address: the phone uses the reply's source).
+	var packets_read: int = 0
+	while _discovery.get_available_packet_count() > 0 and packets_read < MOST_PACKETS_PER_POLL:
+		packets_read += 1
 		var bytes: PackedByteArray = _discovery.get_packet()
 		var asker_address: String = _discovery.get_packet_ip()
 		var asker_port: int = _discovery.get_packet_port()
@@ -189,11 +201,17 @@ func _answer_questions() -> void:
 		if question == null:
 			continue
 		var asked: int = _questions_this_second.get(asker_address, 0)
-		if asked >= QUESTIONS_PER_SECOND_PER_ASKER:
+		var is_new_asker: bool = not _questions_this_second.has(asker_address)
+		if asked >= QUESTIONS_PER_SECOND_PER_ASKER or _replies_this_second >= REPLIES_PER_SECOND:
+			continue
+		if is_new_asker and _questions_this_second.size() >= MOST_ASKERS_PER_SECOND:
 			continue
 		_questions_this_second[asker_address] = asked + 1
 		var wanted_token: String = question.session_token
 		if not wanted_token.is_empty() and wanted_token != _ticket.session_token:
 			continue
+		if wanted_token.is_empty() and _listing.visibility == LobbyListing.Visibility.WAITING_FOR_CREATOR:
+			continue
+		_replies_this_second += 1
 		_discovery.set_dest_address(asker_address, asker_port)
 		_discovery.put_packet(_discovery_messages.reply(_listing, _server.get_local_port()))

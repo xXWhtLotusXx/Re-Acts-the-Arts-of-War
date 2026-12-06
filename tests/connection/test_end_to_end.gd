@@ -26,6 +26,8 @@ var _join: JoinMethod
 var _phones: Array[PlayerConnection] = []
 var _received: Array[Array] = []
 var _polls: int = 0
+## Phones (by index) that have gone to sleep: no longer polled, silent.
+var _sleeping_phones: Dictionary[int, bool] = {}
 
 
 func before_each() -> void:
@@ -44,6 +46,7 @@ func before_each() -> void:
 	_phones.clear()
 	_received.clear()
 	_polls = 0
+	_sleeping_phones.clear()
 
 
 func after_each() -> void:
@@ -158,6 +161,32 @@ func test_broken_inputs_over_the_network_change_nothing() -> void:
 	assert_eq(_session.current().fingerprint(), after_answer, "The duplicate should change nothing.")
 
 
+
+# Requirement: over real connections, a phone that goes to sleep (its
+# connection still open, but silent) pauses the match, and it can rejoin on a
+# new connection while the old one still looks open.
+func test_a_sleeping_phone_pauses_the_match_and_rejoins() -> void:
+	# Given a match in progress over loopback
+	_seat_both_phones_in_a_private_lobby()
+	assert_eq(_coordinator.stage(), MatchCoordinator.Stage.PLAYING, "The match should start over the network.")
+	if _coordinator.stage() != MatchCoordinator.Stage.PLAYING:
+		return
+	var seat_token: String = _seat_token_of(1)
+	# When Player 2's phone stops (no polls, no STILL_HERE) while the table runs
+	#   past SILENCE_LIMIT_MILLISECONDS
+	_sleeping_phones[1] = true
+	_poll_until(func() -> bool: return _coordinator.stage() == MatchCoordinator.Stage.PAUSED)
+	# Then the match pauses, though the sleeping phone's connection still looks
+	#   open
+	assert_eq(_coordinator.stage(), MatchCoordinator.Stage.PAUSED, "A silent phone should pause the match.")
+	assert_false(_phones[1].is_closed(), "The sleeping phone's connection still looks open.")
+	# And when the phone wakes on a new connection and rejoins, the match resumes
+	var woken: PlayerConnection = _new_phone(_coordinator.ticket())
+	woken.send(ProtocolMessage.new(ProtocolMessage.Kind.REJOIN, {"session_token": _coordinator.ticket().session_token, "seat_token": seat_token}))
+	_poll_until(func() -> bool: return _coordinator.stage() == MatchCoordinator.Stage.PLAYING)
+	assert_eq(_coordinator.stage(), MatchCoordinator.Stage.PLAYING, "The match should resume after the rejoin.")
+	assert_true(_has_message(_phones.size() - 1, ProtocolMessage.Kind.VIEW_UPDATE), "The woken phone should see the position at once.")
+
 # --- Helpers ---
 
 ## The first phone joins by QR ticket and creates the private lobby; the second
@@ -206,15 +235,18 @@ func _new_phone(ticket: JoinTicket) -> PlayerConnection:
 func _poll_until(done: Callable) -> void:
 	# Plain-English implementation:
 	# 1. Up to MOST_POLLS_PER_EXCHANGE times: stop if done; otherwise poll the
-	#    coordinator and every phone (keeping their messages), send STILL_HERE
-	#    from every open phone every POLLS_BETWEEN_STILL_HERE polls, and pause 1
-	#    real millisecond so the operating system can move packets.
+	#    coordinator and every phone that isn't asleep (keeping their messages),
+	#    send STILL_HERE from every open, awake phone every
+	#    POLLS_BETWEEN_STILL_HERE polls, and pause 1 real millisecond so the
+	#    operating system can move packets.
 	for poll_number: int in range(MOST_POLLS_PER_EXCHANGE):
 		if done.call():
 			return
 		_polls += 1
 		_coordinator.poll(POLL_MILLISECONDS)
 		for index: int in range(_phones.size()):
+			if _sleeping_phones.has(index):
+				continue
 			var phone: PlayerConnection = _phones[index]
 			if _polls % POLLS_BETWEEN_STILL_HERE == 0 and phone.is_open():
 				phone.send(ProtocolMessage.new(ProtocolMessage.Kind.STILL_HERE, {}))

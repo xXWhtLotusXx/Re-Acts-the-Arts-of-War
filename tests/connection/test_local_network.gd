@@ -81,12 +81,14 @@ func test_the_lobby_list_shows_each_table_as_advertised() -> void:
 	# When a finder searches for lobbies
 	var finder: LocalNetworkTableFinder = _finder_for(waiting)
 	finder.search_for_lobbies()
-	_poll_until(func() -> bool:
+	var listed: Callable = func() -> bool:
 		waiting.poll(POLL_MILLISECONDS)
 		finder.poll(POLL_MILLISECONDS)
-		return not finder.lobbies_found().is_empty())
-	# Then it lists it, once, as WAITING_FOR_CREATOR
-	assert_eq(_described(finder.lobbies_found()), [["5e55a1", "", LobbyListing.Visibility.WAITING_FOR_CREATOR, 2]], "A new table should be listed as waiting for a creator.")
+		return not finder.lobbies_found().is_empty()
+	_poll_until(listed, 100)
+	# Then it isn't listed: only a phone that scanned the TV's QR code may
+	#   create the lobby (a stranger on the Wi-Fi can't take the table first)
+	assert_eq(finder.lobbies_found().size(), 0, "A table waiting for a creator should not be listed.")
 	# And once it advertises the private lobby "Friday Night" with one seat free,
 	#   the list shows that
 	waiting.advertise(LobbyListing.new("5e55a1", "Friday Night", LobbyListing.Visibility.PRIVATE, 1))
@@ -172,8 +174,10 @@ func test_the_phone_ignores_replies_for_other_sessions() -> void:
 
 # Requirement: one device can't flood the table with questions.
 func test_questions_are_rate_limited_per_asker() -> void:
-	# Given the table, and one asker sending 10 questions within the same second
+	# Given the table with a lobby, and one asker sending 10 questions within the
+	#   same second
 	var host: LocalNetworkTableHost = _open_table("5e55a1")
+	host.advertise(LobbyListing.new("5e55a1", "Open Table", LobbyListing.Visibility.PUBLIC, 1))
 	var asker: PacketPeerUDP = PacketPeerUDP.new()
 	asker.bind(0, LOOPBACK)
 	asker.set_dest_address(LOOPBACK, host.bound_discovery_port())
@@ -274,12 +278,57 @@ func test_replies_beyond_the_tables_limits_are_ignored() -> void:
 	assert_null(_discovery.read_reply(_discovery.reply(too_long, 4000)), "A name longer than a table allows should be refused.")
 	assert_null(_discovery.read_reply(_discovery.reply(too_many_seats, 4000)), "More free seats than a table has should be refused.")
 	assert_null(_discovery.read_reply(_discovery.reply(negative_seats, 4000)), "Negative free seats should be refused.")
+	var invisible: LobbyListing = LobbyListing.new("5e55a1", "Open" + String.chr(0x200B) + "Table", LobbyListing.Visibility.PUBLIC, 1)
+	assert_null(_discovery.read_reply(_discovery.reply(invisible, 4000)), "A name with invisible characters should be refused.")
 	assert_null(_discovery.read_reply(_discovery.reply(good, 0)), "Port 0 should be refused.")
 	var read: LocalNetworkDiscoveryReply = _discovery.read_reply(_discovery.reply(good, 4000))
 	assert_not_null(read, "A reply within every limit should be read.")
 	if read != null:
 		assert_eq([read.listing.session_token, read.listing.lobby_name, read.listing.visibility, read.listing.seats_free, read.port],
 				["5e55a1", good.lobby_name, LobbyListing.Visibility.PRIVATE, 2, 4000], "Its fields should read back unchanged.")
+
+
+# Requirement: a phone still finds its table when the Wi-Fi loses and repeats
+# discovery packets.
+func test_the_phone_finds_its_table_through_a_lossy_network() -> void:
+	# Given the table, and a relay between it and the phone that drops every
+	#   other question and sends every reply twice
+	var host: LocalNetworkTableHost = _open_table("5e55a1")
+	var relay: PacketPeerUDP = PacketPeerUDP.new()
+	assert_eq(relay.bind(0, LOOPBACK), OK, "The relay should bind.")
+	var finder: LocalNetworkTableFinder = LocalNetworkTableFinder.new(_factory, _discovery, LOOPBACK, relay.get_local_port())
+	var phone: PlayerConnection = finder.connect_to(JoinTicket.new("5e55a1"))
+	var phone_address: Array = []
+	var questions_seen: Array[int] = [0]
+	var table_ends: Array[PlayerConnection] = []
+	# When the phone searches through it
+	_poll_until(func() -> bool:
+		phone.poll(POLL_MILLISECONDS)
+		host.poll(POLL_MILLISECONDS)
+		while relay.get_available_packet_count() > 0:
+			var bytes: PackedByteArray = relay.get_packet()
+			var sender_port: int = relay.get_packet_port()
+			if sender_port == host.bound_discovery_port():
+				relay.set_dest_address(phone_address[0], phone_address[1])
+				relay.put_packet(bytes)
+				relay.put_packet(bytes)
+			else:
+				phone_address.assign([relay.get_packet_ip(), sender_port])
+				questions_seen[0] += 1
+				if questions_seen[0] % 2 == 1:
+					continue
+				relay.set_dest_address(LOOPBACK, host.bound_discovery_port())
+				relay.put_packet(bytes)
+		table_ends.append_array(host.take_new_connections())
+		return phone.is_open() or phone.is_closed())
+	# Then it connects, once, within its search time
+	assert_true(phone.is_open(), "The phone should still find and reach its table.")
+	assert_eq(table_ends.size(), 1, "A repeated reply should make only one connection.")
+	assert_gt(questions_seen[0], 1, "The phone should have asked again after the lost question.")
+	relay.close()
+	phone.close()
+	for table_end: PlayerConnection in table_ends:
+		table_end.close()
 
 # --- Helpers ---
 

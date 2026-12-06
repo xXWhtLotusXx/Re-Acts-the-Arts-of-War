@@ -59,7 +59,7 @@ func poll(elapsed_milliseconds: int) -> void:
 	# 3. Every ASK_EVERY_MILLISECONDS, send the question for the ticket's session
 	#    to the question address and port (broadcast: a phone asks
 	#    255.255.255.255).
-	# 4. Read replies. Take the first whose listing's token is the ticket's;
+	# 4. Read replies (at most MOST_PACKETS_PER_POLL a poll). Take the first whose listing's token is the ticket's;
 	#    ignore the rest (anyone on the Wi-Fi could answer). Connect a WebSocket
 	#    to the address the reply came from (never an address written in a
 	#    reply) on the reply's port, wrap it with the factory, and send it the
@@ -78,7 +78,9 @@ func poll(elapsed_milliseconds: int) -> void:
 		_since_asked_milliseconds = 0
 		_asking.set_dest_address(_question_address, _question_port)
 		_asking.put_packet(_discovery.question_for_session(_ticket.session_token))
-	while _asking.get_available_packet_count() > 0:
+	var packets_read: int = 0
+	while _asking.get_available_packet_count() > 0 and packets_read < LocalNetworkTableFinder.MOST_PACKETS_PER_POLL:
+		packets_read += 1
 		var bytes: PackedByteArray = _asking.get_packet()
 		var table_address: String = _asking.get_packet_ip()
 		var answer: LocalNetworkDiscoveryReply = _discovery.read_reply(bytes)

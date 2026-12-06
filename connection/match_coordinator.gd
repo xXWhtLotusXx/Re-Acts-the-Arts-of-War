@@ -35,6 +35,11 @@ const SEAT_COUNT: int = 2
 ## many may wait at once (the oldest is closed).
 const JOIN_WITHIN_MILLISECONDS: int = 5000
 const MOST_WAITING_CONNECTIONS: int = 8
+## Waiting connections one device may hold: a stranger can't fill every waiting
+## place with silent connections and so keep a dropped phone from rejoining.
+const MOST_WAITING_CONNECTIONS_PER_DEVICE: int = 2
+## Connections waiting to be closed at once; beyond this they close at once.
+const MOST_CLOSING_CONNECTIONS: int = 16
 ## Wrong passwords one device may send in a row before its password joins are
 ## refused for a while (TOO_MANY_ATTEMPTS); each further lock-out of that device
 ## lasts twice as long. Kept per device, so a stranger can't lock friends out.
@@ -124,9 +129,11 @@ func ticket() -> JoinTicket:
 ## last call.
 func poll(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
-	# 1. Poll the host and take its new connections as waiting; beyond
-	#    MOST_WAITING_CONNECTIONS the newest are closed (so a flood can't push out
-	#    phones already waiting). Count down every device's lock-out.
+	# 1. Poll the host and take its new connections as waiting. A device already
+	#    holding MOST_WAITING_CONNECTIONS_PER_DEVICE has its oldest closed; beyond
+	#    MOST_WAITING_CONNECTIONS in all, the oldest connection of the device
+	#    holding the most is closed (so neither one flooding device nor many can
+	#    push out a real phone). Count down every device's lock-out.
 	# 2. Poll each waiting connection and age it. Its first message decides:
 	#    JOIN (_join_with), REJOIN (step 3.3, _rejoin_with); anything else, or
 	#    nothing within JOIN_WITHIN_MILLISECONDS, closes it. Messages after the
@@ -166,11 +173,7 @@ func poll(elapsed_milliseconds: int) -> void:
 	#    ANSWER_REJECTED (GAME_ALREADY_OVER).
 	_host.poll(elapsed_milliseconds)
 	for connection: PlayerConnection in _host.take_new_connections():
-		_waiting_connections.append(connection)
-		_waiting_ages.append(0)
-	while _waiting_connections.size() > MOST_WAITING_CONNECTIONS:
-		_waiting_connections.pop_back().close()
-		_waiting_ages.pop_back()
+		_wait_for(connection)
 	for device: String in _locked_out_milliseconds.keys():
 		_locked_out_milliseconds[device] -= elapsed_milliseconds
 		if _locked_out_milliseconds[device] <= 0:
@@ -419,9 +422,56 @@ func _refuse(connection: PlayerConnection, reason: ProtocolMessage.JoinRejection
 ## until then so what was sent (and the close itself) goes out.
 func _close_soon(connection: PlayerConnection) -> void:
 	# Plain-English implementation:
-	# 1. Keep the connection among those being closed.
+	# 1. With MOST_CLOSING_CONNECTIONS already closing, close it at once.
+	# 2. Otherwise keep it among those being closed.
+	if _refused_connections.size() >= MOST_CLOSING_CONNECTIONS:
+		connection.close()
+		return
 	_refused_connections.append(connection)
 	_refused_ages.append(0)
+
+
+## Adds a new connection to the waiting ones, within the limits (see poll,
+## step 1).
+func _wait_for(connection: PlayerConnection) -> void:
+	# Plain-English implementation:
+	# 1. If its device already has MOST_WAITING_CONNECTIONS_PER_DEVICE waiting,
+	#    close that device's oldest.
+	# 2. If MOST_WAITING_CONNECTIONS are waiting, close the oldest connection of
+	#    the device with the most waiting.
+	# 3. Add it, aged 0.
+	var device: String = connection.sender_key()
+	var from_device: Array[int] = _waiting_indexes_of(device)
+	if from_device.size() >= MOST_WAITING_CONNECTIONS_PER_DEVICE:
+		_close_waiting(from_device[0])
+	if _waiting_connections.size() >= MOST_WAITING_CONNECTIONS:
+		var busiest: Array[int] = []
+		for index: int in range(_waiting_connections.size()):
+			var same_device: Array[int] = _waiting_indexes_of(_waiting_connections[index].sender_key())
+			if same_device.size() > busiest.size():
+				busiest = same_device
+		_close_waiting(busiest[0])
+	_waiting_connections.append(connection)
+	_waiting_ages.append(0)
+
+
+func _waiting_indexes_of(device: String) -> Array[int]:
+	# Plain-English implementation:
+	# 1. Return the indexes, oldest first, of the waiting connections from that
+	#    device.
+	var indexes: Array[int] = []
+	for index: int in range(_waiting_connections.size()):
+		if _waiting_connections[index].sender_key() == device:
+			indexes.append(index)
+	return indexes
+
+
+func _close_waiting(index: int) -> void:
+	# Plain-English implementation:
+	# 1. Close the waiting connection at that index and forget it.
+	_waiting_connections[index].close()
+	_waiting_connections.remove_at(index)
+	_waiting_ages.remove_at(index)
 
 
 ## Seats a phone with a new seat token and tells it so.
@@ -518,14 +568,16 @@ func _poll_creator(elapsed_milliseconds: int) -> void:
 ## The problem with a CREATE_LOBBY's settings, or NONE when they are good.
 func _problem_with(settings: Dictionary) -> ProtocolMessage.LobbySettingsProblem:
 	# Plain-English implementation:
-	# 1. A name that is empty (after trimming spaces) or longer than
-	#    LONGEST_LOBBY_NAME is BAD_NAME.
+	# 1. A name that is empty (after trimming spaces), longer than
+	#    LONGEST_LOBBY_NAME, or holding control or invisible characters
+	#    (LobbyListing.has_a_safe_name) is BAD_NAME.
 	# 2. A visibility other than PUBLIC or PRIVATE is BAD_VISIBILITY.
 	# 3. PUBLIC with any password, or PRIVATE with a password shorter than
 	#    SHORTEST_PASSWORD or longer than LONGEST_PASSWORD, is BAD_PASSWORD.
 	# 4. Otherwise there is no problem.
 	var lobby_name: String = settings["lobby_name"]
-	if lobby_name.strip_edges().is_empty() or lobby_name.length() > LobbyListing.LONGEST_LOBBY_NAME:
+	var named: LobbyListing = LobbyListing.new("", lobby_name, LobbyListing.Visibility.PUBLIC, 0)
+	if lobby_name.strip_edges().is_empty() or lobby_name.length() > LobbyListing.LONGEST_LOBBY_NAME or not named.has_a_safe_name():
 		return ProtocolMessage.LobbySettingsProblem.BAD_NAME
 	var visibility: int = settings["visibility"]
 	if visibility != LobbyListing.Visibility.PUBLIC and visibility != LobbyListing.Visibility.PRIVATE:

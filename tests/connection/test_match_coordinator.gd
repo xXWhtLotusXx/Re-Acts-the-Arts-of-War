@@ -31,12 +31,16 @@ func test_the_first_phone_creates_the_lobby() -> void:
 	var early: InMemoryConnection = _table.join()
 	assert_eq(_rejection_of(early), ProtocolMessage.JoinRejection.LOBBY_NOT_READY, "No one may join before the lobby exists.")
 	# And CREATE_LOBBY with an empty name, a 25-character name, PRIVATE with a
-	#   3-character password, or PUBLIC with a password each get
+	#   3- or 5-character password (the shortest is 6), PUBLIC with a password,
+	#   or a name holding a direction override or a line break each get
 	#   LOBBY_SETTINGS_REFUSED with the matching problem
 	var bad_settings: Array[Array] = [
 		["", LobbyListing.Visibility.PUBLIC, "", ProtocolMessage.LobbySettingsProblem.BAD_NAME],
 		["x".repeat(25), LobbyListing.Visibility.PUBLIC, "", ProtocolMessage.LobbySettingsProblem.BAD_NAME],
 		["Friday Night", LobbyListing.Visibility.PRIVATE, "abc", ProtocolMessage.LobbySettingsProblem.BAD_PASSWORD],
+		["Friday Night", LobbyListing.Visibility.PRIVATE, "12345", ProtocolMessage.LobbySettingsProblem.BAD_PASSWORD],
+		["Friday" + String.chr(0x202E) + "Night", LobbyListing.Visibility.PUBLIC, "", ProtocolMessage.LobbySettingsProblem.BAD_NAME],
+		["Friday" + String.chr(0x0A) + "Night", LobbyListing.Visibility.PUBLIC, "", ProtocolMessage.LobbySettingsProblem.BAD_NAME],
 		["Friday Night", LobbyListing.Visibility.PUBLIC, "open sesame", ProtocolMessage.LobbySettingsProblem.BAD_PASSWORD],
 		["Friday Night", LobbyListing.Visibility.WAITING_FOR_CREATOR, "", ProtocolMessage.LobbySettingsProblem.BAD_VISIBILITY],
 	]
@@ -449,24 +453,28 @@ func test_a_creator_who_never_creates_the_lobby_is_let_go() -> void:
 	assert_true(squatter.is_closed(), "The squatting phone should be let go.")
 
 
-# Requirement: a flood of new connections can't push out phones already
-# waiting to join.
+# Requirement: one device flooding the table with silent connections can't push
+# out a real phone, so it can't keep a dropped phone from rejoining.
 func test_a_flood_of_connections_doesnt_push_out_waiting_phones() -> void:
 	# Given an open table and one phone connected but not yet joined
 	_table.open()
 	var early: InMemoryConnection = _table.new_phone()
+	early.be_device("player")
 	_table.keep_silent(early)
 	_table.tick()
-	# When MOST_WAITING_CONNECTIONS more connections arrive at once
+	# When a stranger's device opens MOST_WAITING_CONNECTIONS silent connections
 	var flood: Array[InMemoryConnection] = []
 	for connection_number: int in range(MatchCoordinator.MOST_WAITING_CONNECTIONS):
 		var flooding: InMemoryConnection = _table.new_phone()
+		flooding.be_device("stranger")
 		_table.keep_silent(flooding)
 		flood.append(flooding)
-	_table.tick()
-	# Then the early phone is still waiting and the newest arrival was closed
+		_table.tick()
+	# Then the early phone is still waiting, and the stranger holds no more than
+	#   MOST_WAITING_CONNECTIONS_PER_DEVICE (its oldest were closed)
 	assert_true(early.is_open(), "A phone already waiting should keep its place.")
-	assert_true(flood.back().is_closed(), "The newest connection beyond the limit should be closed.")
+	assert_eq(flood.filter(func(phone: InMemoryConnection) -> bool: return phone.is_open()).size(), MatchCoordinator.MOST_WAITING_CONNECTIONS_PER_DEVICE,
+			"One device should hold only so many waiting places.")
 	# And the early phone can still join
 	_table.send(early, ProtocolMessage.Kind.JOIN, {"session_token": _table.coordinator.ticket().session_token, "password": ""})
 	_table.tick()

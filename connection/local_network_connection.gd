@@ -48,20 +48,20 @@ func poll(elapsed_milliseconds: int) -> void:
 	# 1. Poll the socket. Still connecting after OPEN_WITHIN_MILLISECONDS: close
 	#    it.
 	# 2. Once it is open, send any queued messages in order.
-	# 3. Decode every waiting packet and keep the messages; close the socket on
-	#    bytes that don't decode, or once more than MOST_WAITING_MESSAGES are
-	#    kept undelivered (flooding).
+	# 3. Decode every waiting packet, even after the socket closed (a refusal
+	#    usually arrives together with the close), and keep the messages; close
+	#    the socket on bytes that don't decode, or once more than
+	#    MOST_WAITING_MESSAGES are kept undelivered (flooding).
 	_socket.poll()
 	if _socket.get_ready_state() == WebSocketPeer.STATE_CONNECTING:
 		_connecting_milliseconds += elapsed_milliseconds
 		if _connecting_milliseconds > OPEN_WITHIN_MILLISECONDS:
 			close()
 		return
-	if not is_open():
-		return
-	for waiting: ProtocolMessage in _outgoing:
-		_socket.put_packet(_codec.encode(waiting))
-	_outgoing.clear()
+	if is_open():
+		for waiting: ProtocolMessage in _outgoing:
+			_socket.put_packet(_codec.encode(waiting))
+		_outgoing.clear()
 	while _socket.get_available_packet_count() > 0:
 		var message: ProtocolMessage = _codec.decode(_socket.get_packet())
 		if message == null or _received.size() >= MOST_WAITING_MESSAGES:

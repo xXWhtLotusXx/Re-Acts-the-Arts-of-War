@@ -176,6 +176,10 @@ while".
   `find_loop.py` (the period), `refine.py` (the downbeat and the matching
   sample), `make_loop.py` (the blended loop and a three-loop listening test).
   Always listen to the test at each join before using a loop.
+- **One song per game:** the table plays a single theme for the whole match,
+  chosen at random from the two chosen Artists' themes (seeded from the match
+  seed, so a recording or replay gets the same song), looping until the match
+  ends. Never two themes at once.
 
 ## 6. Sound effects
 

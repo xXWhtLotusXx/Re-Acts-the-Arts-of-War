@@ -30,8 +30,9 @@ const BANNED_CALLS: Dictionary[String, String] = {
 }
 ## Everything outside these is scanned, so engine or card code in a new folder
 ## is covered without anyone remembering to list it. The table and phone are
-## presentation and may use the scene tree and clocks.
-const UNSCANNED_FOLDERS: Array[String] = ["res://tests/", "res://addons/", "res://table/", "res://phone/", "res://tools/", "res://docs/", "res://.godot/"]
+## presentation and may use the scene tree and clocks; android/ is Godot's own
+## generated Android build template.
+const UNSCANNED_FOLDERS: Array[String] = ["res://tests/", "res://addons/", "res://table/", "res://phone/", "res://tools/", "res://docs/", "res://.godot/", "res://android/"]
 ## Folders whose classes are saved inside GameState (state, and the question and
 ## event classes stored in it): none may declare a float or a float-based type.
 const SAVED_DATA_FOLDERS: Array[String] = ["res://engine/state/", "res://engine/flow/"]

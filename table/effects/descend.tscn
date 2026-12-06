@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://table/effects/pillar_effect.gd" id="1_effect"]
+
+[node name="Descend" type="Node3D"]
+script = ExtResource("1_effect")
+colour = Color(0.35, 0.3, 0.5, 0.7)
+height = 2.0
+radius = 0.5
+sinks = true
+duration_milliseconds = 1200

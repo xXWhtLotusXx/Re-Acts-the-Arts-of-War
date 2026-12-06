@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://table/effects/brush_stroke_effect.gd" id="1_effect"]
+
+[node name="SealbrushSpiritMove" type="Node3D"]
+script = ExtResource("1_effect")
+colour = Color(0.05, 0.03, 0.08, 1.0)
+stroke_count = 1
+length = 1.0
+width = 0.12
+angle_degrees = 15.0
+duration_milliseconds = 700

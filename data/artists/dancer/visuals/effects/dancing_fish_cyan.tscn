@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://table/effects/leap_effect.gd" id="1_effect"]
+
+[node name="DancingFishCyan" type="Node3D"]
+script = ExtResource("1_effect")
+colour = Color(0.3, 0.85, 1.0, 0.9)
+arc_length = 1.2
+arc_height = 0.8
+bead_count = 7

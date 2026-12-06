@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://table/effects/ripple_effect.gd" id="1_effect"]
+
+[node name="HitOnEmptyZone" type="Node3D"]
+script = ExtResource("1_effect")
+colour = Color(0.85, 0.75, 0.6, 0.7)
+ring_count = 2
+largest_radius = 0.6
+duration_milliseconds = 600

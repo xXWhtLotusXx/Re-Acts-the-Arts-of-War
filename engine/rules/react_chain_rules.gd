@@ -219,8 +219,11 @@ func _resolve_down_the_chain(working_state: GameState, events: Array[GameEvent])
 	# 2. No slot left: stop resolving, reset consecutive_passes, record
 	#    CHAIN_CLEARED. If an effect ended the turn (phase no longer MAIN), return;
 	#    otherwise ask the Turn Player to play or pass.
-	# 3. Run the slot's RESOLVING_CHAIN_SLOT resolution. On a replay mismatch,
-	#    return the state from before it.
+	# 3. Record CHAIN_SLOT_RESOLVING for the slot (its number, owner, card,
+	#    effect, unit and target), so the table can show the card's effect
+	#    before the moves and hits it causes. Run the slot's
+	#    RESOLVING_CHAIN_SLOT resolution. On a replay mismatch, take that event
+	#    back and return the state from before it.
 	# 4. Keep its new events. If it stopped on a question or ended the game, return
 	#    its state without finishing the slot.
 	# 5. Otherwise finish the slot and loop to the next one down.
@@ -237,10 +240,20 @@ func _resolve_down_the_chain(working_state: GameState, events: Array[GameEvent])
 			if state.phase != Phase.Kind.MAIN:
 				return state
 			return ask_play_or_pass(state, state.turn_player)
+		events.append(_event(GameEvent.Kind.CHAIN_SLOT_RESOLVING, {
+			"slot_index": top.index,
+			"player": top.owner_player,
+			"card_id": top.source.card_id,
+			"effect_index": top.source.effect_index,
+			"unit_id": top.source.unit_id,
+			"has_target_zone": top.has_target_zone,
+			"target_zone": top.target_zone,
+		}))
 		var outcome: ResolutionOutcome = _effect_runner.run(_record_for(state, ResolutionRecord.Kind.RESOLVING_CHAIN_SLOT, top))
 		if outcome.is_replay_mismatch:
 			# Only possible on a first run if the engine itself is broken; the
 			# runner has reported it. Stop rather than resolve past it.
+			events.pop_back()
 			return state
 		events.append_array(outcome.new_events)
 		# A game that ended during the effect stops at once; the slot is not

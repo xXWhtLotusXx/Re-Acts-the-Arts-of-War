@@ -10,7 +10,6 @@ extends LobbyDisplay
 const BACKGROUND_COLOUR: Color = Color(0.07, 0.07, 0.1)
 const TITLE_FONT_SIZE: int = 44
 const LINE_FONT_SIZE: int = 28
-const SEAT_COUNT: int = 2
 
 ## Artist id -> the name the lobby shows.
 var _artist_names: Dictionary[StringName, String] = {}
@@ -68,7 +67,7 @@ func _ready() -> void:
 	text_column.add_child(_visibility_line)
 	_seat_lines = VBoxContainer.new()
 	text_column.add_child(_seat_lines)
-	for seat: int in range(SEAT_COUNT):
+	for seat: int in range(MatchCoordinator.SEAT_COUNT):
 		_seat_lines.add_child(_new_label(LINE_FONT_SIZE))
 	_failure = _new_label(LINE_FONT_SIZE)
 	_failure.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
@@ -103,7 +102,7 @@ func show_lobby(summary: LobbySummary, qr_text: String) -> void:
 			_visibility_line.visible = true
 			_visibility_line.text = "Private" if summary.visibility == LobbyListing.Visibility.PRIVATE else "Public"
 
-	for seat: int in range(SEAT_COUNT):
+	for seat: int in range(MatchCoordinator.SEAT_COUNT):
 		var line: Label = _seat_lines.get_child(seat) as Label
 		var status: String = "waiting for a phone"
 		if summary.seated_players.has(seat):

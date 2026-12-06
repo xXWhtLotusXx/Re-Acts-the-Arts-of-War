@@ -111,7 +111,9 @@ func _ascend_if_complete(working_state: GameState, player: int, events: Array[Ga
 	# 1. Find the player's completed slots; stop if there are none or the Artist is
 	#    already Ascended.
 	# 2. Return each completed card to the player's supply and empty its slot.
-	# 3. Sort the supply, mark the Artist Ascended and record ARTIST_ASCENDED.
+	# 3. Sort the supply, mark the Artist Ascended and record ARTIST_ASCENDED
+	#    with the slots the mural left ("completed_slots"), so the table can
+	#    show the mural completing there.
 	var player_state: PlayerState = working_state.players[player]
 	var completed_slots: Array[int] = working_state.masterpiece.completed_slots_for(player)
 	if completed_slots.is_empty() or player_state.is_ascended:
@@ -121,7 +123,7 @@ func _ascend_if_complete(working_state: GameState, player: int, events: Array[Ga
 		_fill(working_state.masterpiece, slot, MasterpieceZone.EMPTY, MasterpieceZone.EMPTY)
 	player_state.masterpiece_supply.sort()
 	player_state.is_ascended = true
-	events.append(_event(GameEvent.Kind.ARTIST_ASCENDED, {"player": player}))
+	events.append(_event(GameEvent.Kind.ARTIST_ASCENDED, {"player": player, "completed_slots": completed_slots}))
 
 
 func _fill(zone: MasterpieceZone, slot: int, owner_player: int, card_position: int) -> void:

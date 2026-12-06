@@ -24,13 +24,38 @@ func _ready() -> void:
 	# 2. Add the board, the card rows, the camera, a node for the characters,
 	#    the effect player, and a canvas layer holding the announcement layer.
 	# 3. Build the standee factory and the animated presenter over them.
-	assert(false, "not implemented: step 4.2")
+	visuals = ResourceVisualsCatalog.new(ARTISTS)
+	board = PlaymatBoard.new()
+	add_child(board)
+	card_rows = TableCardRows.new()
+	add_child(card_rows)
+	camera = TableCamera.new()
+	add_child(camera)
+	characters = Node3D.new()
+	add_child(characters)
+	effects = SceneVisualEffectPlayer.new(visuals, ARTISTS)
+	add_child(effects)
+	var overlay: CanvasLayer = CanvasLayer.new()
+	add_child(overlay)
+	announcements = TableAnnouncementLayer.new()
+	overlay.add_child(announcements)
+	presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, visuals)
 
 
 ## The characters standing on the board now, by the zone they stand in.
 func characters_by_zone() -> Dictionary[Vector2i, CharacterPresentation]:
 	# Plain-English implementation:
-	# 1. For each character child, find the zone whose position it stands on
-	#    (within half a zone) and map that zone to it.
-	assert(false, "not implemented: step 4.2")
-	return {}
+	# 1. For each character child not on its way out, find the zone whose
+	#    position it stands on (within a tenth of a zone) and map that zone to
+	#    it.
+	var by_zone: Dictionary[Vector2i, CharacterPresentation] = {}
+	for child: Node in characters.get_children():
+		var character: CharacterPresentation = child as CharacterPresentation
+		if character == null or character.is_queued_for_deletion():
+			continue
+		for column: int in range(Board.WIDTH):
+			for row: int in range(Board.DEPTH):
+				var zone: Vector2i = Vector2i(column, row)
+				if character.position.distance_to(board.zone_position(zone)) < 0.1:
+					by_zone[zone] = character
+	return by_zone

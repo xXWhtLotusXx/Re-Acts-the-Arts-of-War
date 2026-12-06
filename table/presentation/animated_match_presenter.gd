@@ -9,6 +9,8 @@ extends MatchPresenter
 
 ## How long an event with nothing to animate holds the screen.
 const QUIET_EVENT_MILLISECONDS: int = 0
+## A short pause after a slot resolves or the chain clears, so steps read apart.
+const BEAT_MILLISECONDS: int = 150
 
 var _board: BoardDisplay
 var _card_rows: CardRowsDisplay
@@ -19,65 +21,126 @@ var _character_parent: Node3D
 var _effects: VisualEffectPlayer
 var _announcements: TableAnnouncements
 var _visuals: VisualsCatalog
-## Unit id -> its presentation, for the units on the board now.
+## Unit id -> its presentation, and the zone it stands in, for the units on
+## the board now.
 var _characters: Dictionary[int, CharacterPresentation] = {}
+var _unit_zones: Dictionary[int, Vector2i] = {}
+## Unit id -> the tokens attached to it, as shown.
+var _unit_tokens: Dictionary[int, Dictionary] = {}
+## Removed characters still vanishing, and the milliseconds each has left.
+var _vanishing: Array[CharacterPresentation] = []
+var _vanishing_milliseconds: Array[int] = []
 var _queued_events: Array[GameEvent] = []
 var _view_after_queue: GameView
+## The latest view given (shown, or to settle on), for finding each Artist.
+var _latest_view: GameView
 ## Milliseconds before the next queued event may start.
 var _milliseconds_until_next_event: int = 0
 ## Player index -> Artist id, from the last view.
 var _artist_of_player: Dictionary[int, StringName] = {}
+## Masterpiece slot -> [owner, card position], as shown.
+var _masterpiece_shown: Dictionary[int, Array] = {}
+## Chain slot -> [owner, card id], as shown (a face-down card turning face up
+## keeps its owner but changes its id).
+var _chain_shown: Dictionary[int, Array] = {}
 
 
 func _init(board: BoardDisplay, card_rows: CardRowsDisplay, camera: CameraRig, character_factory: CharacterPresentationFactory, character_parent: Node3D, effects: VisualEffectPlayer, announcements: TableAnnouncements, visuals: VisualsCatalog) -> void:
 	# Plain-English implementation:
 	# 1. Keep every display, the character factory and parent, the effect
 	#    player, the announcements and the visuals catalog.
-	assert(false, "not implemented: step 4.2")
+	_board = board
+	_card_rows = card_rows
+	_camera = camera
+	_character_factory = character_factory
+	_character_parent = character_parent
+	_effects = effects
+	_announcements = announcements
+	_visuals = visuals
 
 
 func show_view(view: GameView) -> void:
 	# Plain-English implementation:
 	# 1. Read each player's Artist from the view; lay player 0's Artist's mat
 	#    under the near half and player 1's under the far half.
-	# 2. Remove every character, then create one per unit in the view through
-	#    the factory and stand it in its zone, exhausted or not, with its
-	#    tokens, glowing if its Artist is Ascended.
-	# 3. Show every zone's tokens and tile.
-	# 4. Show the React Chain slots (face, or the card back when the table
-	#    can't see the card) and the Masterpiece row.
-	# 5. Show or clear the "check your controller" banner from the view's
-	#    pending question (answering_player only; the table never has options).
-	# 6. Frame the whole table and forget any queued events.
-	assert(false, "not implemented: step 4.2")
+	# 2. Forget everything from an earlier match: every character (vanishing
+	#    ones too), both card rows, the played card shown big.
+	# 3. Settle on the view (which creates one character per unit, and shows
+	#    the tokens, tiles, card rows and banner).
+	# 4. Frame the whole table and forget any queued events.
+	_read_artists(view)
+	_latest_view = view
+	_board.show_mats(_visuals_of(0).playmat, _visuals_of(1).playmat)
+	for character: CharacterPresentation in _characters.values() + _vanishing:
+		character.queue_free()
+	_characters.clear()
+	_vanishing.clear()
+	_vanishing_milliseconds.clear()
+	_unit_zones.clear()
+	_unit_tokens.clear()
+	_card_rows.clear_chain()
+	_chain_shown.clear()
+	for slot: int in _masterpiece_shown.keys():
+		_card_rows.show_masterpiece_card(slot, null, MasterpieceZone.EMPTY, Color.WHITE)
+	_masterpiece_shown.clear()
+	_announcements.clear_card_played()
+	_settle_on(view)
+	_camera.frame_whole_table()
+	_queued_events.clear()
+	_view_after_queue = null
+	_milliseconds_until_next_event = 0
 
 
 func present(events: Array[GameEvent], view_after: GameView) -> void:
 	# Plain-English implementation:
 	# 1. Add the events to the end of the queue and keep view_after as the
-	#    view to settle on once the queue drains.
-	assert(false, "not implemented: step 4.2")
+	#    view to settle on once the queue drains (null: don't settle, which
+	#    lets tests see what the events alone showed).
+	# 2. A new batch means the last question was answered, so clear the
+	#    banner until the settled view says who must answer next.
+	_queued_events.append_array(events)
+	_view_after_queue = view_after
+	if view_after != null:
+		_latest_view = view_after
+	_announcements.clear_check_controller()
 
 
 func advance(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
-	# 1. Move the camera, every character and the effect player on by the
-	#    elapsed milliseconds (nothing on the table moves on Godot's own clock).
+	# 1. Move every character, the effect player and the announcements on by
+	#    the elapsed milliseconds (nothing on the table moves on Godot's own
+	#    clock); free characters that finished vanishing.
 	# 2. Count the elapsed milliseconds off the wait before the next event.
 	# 3. While the wait is over and events are queued, take the next event and
 	#    show it (_show_event), which sets the next wait to the longest motion
 	#    it started.
 	# 4. When the queue is empty and the wait is over, settle on the kept view
 	#    once (_settle_on), then forget it.
-	assert(false, "not implemented: step 4.2")
+	for character: CharacterPresentation in _characters.values():
+		character.advance(elapsed_milliseconds)
+	_effects.advance(elapsed_milliseconds)
+	_announcements.advance(elapsed_milliseconds)
+	for index: int in range(_vanishing.size() - 1, -1, -1):
+		_vanishing[index].advance(elapsed_milliseconds)
+		_vanishing_milliseconds[index] -= elapsed_milliseconds
+		if _vanishing_milliseconds[index] <= 0:
+			_vanishing[index].queue_free()
+			_vanishing.remove_at(index)
+			_vanishing_milliseconds.remove_at(index)
+
+	_milliseconds_until_next_event = max(_milliseconds_until_next_event - elapsed_milliseconds, 0)
+	while _milliseconds_until_next_event == 0 and not _queued_events.is_empty():
+		_milliseconds_until_next_event = _show_event(_queued_events.pop_front())
+	if _milliseconds_until_next_event == 0 and _queued_events.is_empty() and _view_after_queue != null:
+		_settle_on(_view_after_queue)
+		_view_after_queue = null
 
 
 func is_idle() -> bool:
 	# Plain-English implementation:
 	# 1. Return true when no event is queued, the wait is over and there is no
 	#    view left to settle on.
-	assert(false, "not implemented: step 4.2")
-	return false
+	return _queued_events.is_empty() and _milliseconds_until_next_event == 0 and _view_after_queue == null
 
 
 ## Makes the table match a view without rebuilding what already matches, and
@@ -90,22 +153,79 @@ func _settle_on(view: GameView) -> void:
 	# 2. Show each zone's tokens and tile where they differ.
 	# 3. Show the chain and Masterpiece row where they differ.
 	# 4. Show or clear the banner from the view's pending question.
-	assert(false, "not implemented: step 4.2")
+	_read_artists(view)
+	var state: Dictionary = view.visible_state
+	var units: Dictionary = state["units"]
+	for unit_id: int in _characters.keys():
+		if not units.has(unit_id):
+			_characters[unit_id].queue_free()
+			_characters.erase(unit_id)
+			_unit_zones.erase(unit_id)
+			_unit_tokens.erase(unit_id)
+	for unit_id: int in units:
+		var unit: Dictionary = units[unit_id]
+		var owner_player: int = unit["owner_player"]
+		if not _characters.has(unit_id):
+			_add_character(unit_id, unit["definition_id"], owner_player)
+		var character: CharacterPresentation = _characters[unit_id]
+		character.stand_at(_board.zone_position(unit["zone"]))
+		_unit_zones[unit_id] = unit["zone"]
+		character.show_exhausted(unit["is_exhausted"])
+		var tokens: Dictionary[StringName, int] = {}
+		tokens.assign(unit["tokens"])
+		if _unit_tokens.get(unit_id, {}) != tokens:
+			character.show_tokens(tokens)
+			_unit_tokens[unit_id] = tokens
+		var is_artist: bool = unit["kind"] == Unit.Kind.ARTIST
+		character.show_ascended(is_artist and state["players"][owner_player]["is_ascended"])
+
+	var zone_tokens: Dictionary = state["board"]["zone_tokens"]
+	var zone_tiles: Dictionary = state["board"]["zone_tiles"]
+	for column: int in range(Board.WIDTH):
+		for row: int in range(Board.DEPTH):
+			var zone: Vector2i = Vector2i(column, row)
+			var tokens_in_zone: Dictionary[StringName, int] = {}
+			tokens_in_zone.assign(zone_tokens.get(zone, {}))
+			if _board.zone_tokens_shown(zone) != tokens_in_zone:
+				_board.show_zone_tokens(zone, tokens_in_zone)
+			var tile: StringName = zone_tiles.get(zone, &"")
+			if _board.zone_tile_shown(zone) != tile:
+				_board.show_zone_tile(zone, tile)
+
+	var slots_in_view: Array[int] = []
+	for slot: Dictionary in state["chain"]["slots"]:
+		slots_in_view.append(slot["index"])
+		if _chain_shown.get(slot["index"], []) != [slot["owner_player"], slot["source"]["card_id"]]:
+			_show_chain_card(slot["index"], slot["source"]["card_id"], slot["owner_player"])
+	for slot_number: int in _chain_shown.keys():
+		if not slots_in_view.has(slot_number):
+			_remove_chain_card(slot_number)
+
+	var owners: Array = state["masterpiece"]["slot_owner"]
+	var positions: Array = state["masterpiece"]["slot_card_position"]
+	for slot: int in range(owners.size()):
+		_show_masterpiece_slot(slot, owners[slot], positions[slot])
+
+	var pending: Variant = state["pending_choice"]
+	if pending == null:
+		_announcements.clear_check_controller()
+	elif _announcements.banner_player() != pending["answering_player"]:
+		var answering_player: int = pending["answering_player"]
+		_announcements.show_check_controller(answering_player, _visuals_of(answering_player).colour)
 
 
 func _show_event(event: GameEvent) -> int:
 	# Plain-English implementation:
 	# 1. Match on the event's kind, and return how long its motions take:
 	#    CARD_PLAYED_TO_CHAIN -> announce the card big (its face, or the back
-	#      when the table can't see it), then put it in its chain slot;
-	#    CHAIN_SLOT_RESOLVING -> lean towards where the slot's effect lands
-	#      (the zone or unit of the next event that has one) and play that card
-	#      effect's own visual effect there;
+	#      when the table can't see it), and put it in its chain slot;
+	#    CHAIN_SLOT_RESOLVING -> play that card effect's own visual effect
+	#      where it lands (its target zone, else its unit, else its owner's
+	#      Artist);
 	#    CHAIN_SLOT_RESOLVED -> take its card off the chain;
-	#    CHAIN_CLEARED -> empty the chain and frame the whole table;
+	#    CHAIN_CLEARED -> empty the chain;
 	#    UNIT_MOVED, UNITS_SWAPPED -> slide; a move marked "jumped" hops, one
 	#      marked "teleported" blinks;
-	#    UNIT_MOVE_FAILED -> a small shake in place;
 	#    UNIT_SUMMONED -> create the character, appear, the summon effect;
 	#    UNIT_REMOVED -> vanish, the vanish effect, then free it;
 	#    UNIT_EXHAUSTED, UNIT_REFRESHED -> lean or straighten;
@@ -123,5 +243,251 @@ func _show_event(event: GameEvent) -> int:
 	#    ARTIST_DESCENDED -> glow off and the Descend effect;
 	#    every other kind -> nothing to animate (QUIET_EVENT_MILLISECONDS).
 	# 2. The banner follows questions, not events: settled from each view.
-	assert(false, "not implemented: steps 4.2 to 4.5")
+	var details: Dictionary = event.public_details
+	match event.kind:
+		GameEvent.Kind.CARD_PLAYED_TO_CHAIN:
+			var face: Texture2D = _card_face(details["card_id"], details["player"])
+			_show_chain_card(details["slot_index"], details["card_id"], details["player"])
+			return _announcements.show_card_played(face, details["player"], details["slot_index"])
+		GameEvent.Kind.CHAIN_SLOT_RESOLVING:
+			var point: Vector3 = _resolving_point(details)
+			return _effects.play_card_effect(details["card_id"], details["effect_index"], point, details["player"])
+		GameEvent.Kind.CHAIN_SLOT_RESOLVED:
+			_remove_chain_card(details["slot_index"])
+			return BEAT_MILLISECONDS
+		GameEvent.Kind.CHAIN_CLEARED:
+			_card_rows.clear_chain()
+			_chain_shown.clear()
+			return BEAT_MILLISECONDS
+		GameEvent.Kind.UNIT_MOVED:
+			return _move_unit(details["unit_id"], details["to"], details.get("jumped", false), details.get("teleported", false))
+		GameEvent.Kind.UNITS_SWAPPED:
+			return max(_move_unit(details["first_unit_id"], details["first_to"], false, false),
+					_move_unit(details["second_unit_id"], details["second_to"], false, false))
+		GameEvent.Kind.UNIT_SUMMONED:
+			var unit_id: int = details["unit_id"]
+			var summoned: CharacterPresentation = _add_character(unit_id, details["definition_id"], details["owner_player"])
+			summoned.stand_at(_board.zone_position(details["zone"]))
+			_unit_zones[unit_id] = details["zone"]
+			return max(summoned.appear(), _effects.play_general_effect(GeneralVisualEffect.Kind.SUMMON_APPEAR, _board.zone_position(details["zone"])))
+		GameEvent.Kind.UNIT_REMOVED:
+			return _remove_unit(details["unit_id"], details["zone"])
+		GameEvent.Kind.UNIT_EXHAUSTED, GameEvent.Kind.UNIT_REFRESHED:
+			var unit_id: int = details["unit_id"]
+			if not _characters.has(unit_id):
+				return QUIET_EVENT_MILLISECONDS
+			return _characters[unit_id].show_exhausted(event.kind == GameEvent.Kind.UNIT_EXHAUSTED)
+		GameEvent.Kind.TOKENS_ADDED, GameEvent.Kind.TOKENS_REMOVED:
+			var change: int = details["count"] if event.kind == GameEvent.Kind.TOKENS_ADDED else -details["count"]
+			_change_tokens(details, details["token"], change)
+			return BEAT_MILLISECONDS
+		GameEvent.Kind.ZONE_TILE_PLACED:
+			_board.show_zone_tile(details["zone"], details["tile"])
+			return BEAT_MILLISECONDS
+		GameEvent.Kind.HIT_PREVENTED:
+			return _effects.play_general_effect(GeneralVisualEffect.Kind.BLOCK_SHATTER, _board.zone_position(details["zone"]))
+		GameEvent.Kind.HIT_ON_EMPTY_ZONE:
+			return _effects.play_general_effect(GeneralVisualEffect.Kind.HIT_ON_EMPTY_ZONE, _board.zone_position(details["zone"]))
+		GameEvent.Kind.ARTIST_DAMAGED:
+			var hit_point: Vector3 = _board.zone_position(details["zone"])
+			var flash: int = 0
+			var artist_unit: int = _artist_unit_of(details["player"])
+			if _characters.has(artist_unit):
+				flash = _characters[artist_unit].flash_hit()
+			return max(flash, _effects.play_general_effect(GeneralVisualEffect.Kind.DAMAGE_HIT, hit_point))
+		GameEvent.Kind.MASTERPIECE_CARD_PLACED:
+			_show_masterpiece_slot(details["slot"], details["player"], details["card_position"])
+			return BEAT_MILLISECONDS
+		GameEvent.Kind.MASTERPIECE_CARD_RETURNED:
+			_show_masterpiece_slot(details["slot"], MasterpieceZone.EMPTY, MasterpieceZone.EMPTY)
+			return BEAT_MILLISECONDS
+		GameEvent.Kind.MASTERPIECE_SLOTS_SWAPPED:
+			var first: Array = _masterpiece_shown.get(details["first_slot"], [MasterpieceZone.EMPTY, MasterpieceZone.EMPTY])
+			var second: Array = _masterpiece_shown.get(details["second_slot"], [MasterpieceZone.EMPTY, MasterpieceZone.EMPTY])
+			_show_masterpiece_slot(details["first_slot"], second[0], second[1])
+			_show_masterpiece_slot(details["second_slot"], first[0], first[1])
+			return BEAT_MILLISECONDS
+		GameEvent.Kind.ARTIST_ASCENDED:
+			return _ascend(details["player"], details.get("completed_slots", []))
+		GameEvent.Kind.ARTIST_DESCENDED:
+			var descending_unit: int = _artist_unit_of(details["player"])
+			if not _characters.has(descending_unit):
+				return QUIET_EVENT_MILLISECONDS
+			_characters[descending_unit].show_ascended(false)
+			return _effects.play_general_effect(GeneralVisualEffect.Kind.DESCEND, _characters[descending_unit].position)
 	return QUIET_EVENT_MILLISECONDS
+
+
+func _read_artists(view: GameView) -> void:
+	# Plain-English implementation:
+	# 1. Remember each player's Artist from the view.
+	for player: Dictionary in view.visible_state["players"]:
+		_artist_of_player[player["player_index"]] = player["artist_id"]
+
+
+func _visuals_of(player: int) -> ArtistVisuals:
+	# Plain-English implementation:
+	# 1. Return the visuals of the player's Artist.
+	return _visuals.artist_visuals(_artist_of_player.get(player, &""))
+
+
+func _add_character(unit_id: int, definition_id: StringName, owner_player: int) -> CharacterPresentation:
+	# Plain-English implementation:
+	# 1. Make the unit's presentation through the factory, add it to the
+	#    character parent, and keep it by unit id.
+	var character: CharacterPresentation = _character_factory.create(definition_id, _artist_of_player.get(owner_player, &""))
+	_character_parent.add_child(character)
+	_characters[unit_id] = character
+	return character
+
+
+func _move_unit(unit_id: int, zone: Vector2i, jumped: bool, teleported: bool) -> int:
+	# Plain-English implementation:
+	# 1. Do nothing for a unit not on screen.
+	# 2. Blink there if it teleported, hop if it jumped, slide otherwise;
+	#    remember its zone. Return the motion's time.
+	if not _characters.has(unit_id):
+		return QUIET_EVENT_MILLISECONDS
+	_unit_zones[unit_id] = zone
+	var point: Vector3 = _board.zone_position(zone)
+	if teleported:
+		return _characters[unit_id].blink_to(point)
+	if jumped:
+		return _characters[unit_id].hop_to(point)
+	return _characters[unit_id].slide_to(point)
+
+
+func _remove_unit(unit_id: int, zone: Vector2i) -> int:
+	# Plain-English implementation:
+	# 1. Start the vanish effect at the zone.
+	# 2. If the unit is on screen, start it vanishing, move it to the
+	#    vanishing list (freed in advance() when done) and forget it.
+	# 3. Return the longer of the two times.
+	var effect_time: int = _effects.play_general_effect(GeneralVisualEffect.Kind.SUMMON_VANISH, _board.zone_position(zone))
+	if not _characters.has(unit_id):
+		return effect_time
+	var character: CharacterPresentation = _characters[unit_id]
+	var vanish_time: int = character.vanish()
+	_vanishing.append(character)
+	_vanishing_milliseconds.append(vanish_time)
+	_characters.erase(unit_id)
+	_unit_zones.erase(unit_id)
+	_unit_tokens.erase(unit_id)
+	return max(effect_time, vanish_time)
+
+
+func _change_tokens(details: Dictionary, token: StringName, change: int) -> void:
+	# Plain-English implementation:
+	# 1. For tokens on a unit on screen: add the change to the unit's shown
+	#    count of that token (dropping it at zero) and show the result on the
+	#    character.
+	# 2. For tokens in a zone: do the same with the zone's shown tokens.
+	if details.has("unit_id"):
+		var unit_id: int = details["unit_id"]
+		var tokens: Dictionary[StringName, int] = {}
+		tokens.assign(_unit_tokens.get(unit_id, {}))
+		if not _characters.has(unit_id):
+			return
+		tokens[token] = tokens.get(token, 0) + change
+		if tokens[token] <= 0:
+			tokens.erase(token)
+		_unit_tokens[unit_id] = tokens
+		_characters[unit_id].show_tokens(tokens)
+		return
+	var zone: Vector2i = details["zone"]
+	var zone_tokens: Dictionary[StringName, int] = _board.zone_tokens_shown(zone)
+	zone_tokens[token] = zone_tokens.get(token, 0) + change
+	if zone_tokens[token] <= 0:
+		zone_tokens.erase(token)
+	_board.show_zone_tokens(zone, zone_tokens)
+
+
+func _ascend(player: int, completed_slots: Array) -> int:
+	# Plain-English implementation:
+	# 1. Play the Masterpiece completed effect over the middle of the slots
+	#    the mural left, and empty those slots.
+	# 2. Turn on the Artist's glow and play the Ascend effect on them.
+	# 3. Return the longest of those times.
+	var longest: int = 0
+	if not completed_slots.is_empty():
+		var middle: Vector3 = Vector3.ZERO
+		for slot: int in completed_slots:
+			middle += _card_rows.masterpiece_slot_position(slot)
+			_show_masterpiece_slot(slot, MasterpieceZone.EMPTY, MasterpieceZone.EMPTY)
+		longest = _effects.play_general_effect(GeneralVisualEffect.Kind.MASTERPIECE_COMPLETED, middle / completed_slots.size())
+	var artist_unit: int = _artist_unit_of(player)
+	if _characters.has(artist_unit):
+		longest = max(longest, _characters[artist_unit].show_ascended(true))
+		longest = max(longest, _effects.play_general_effect(GeneralVisualEffect.Kind.ASCEND, _characters[artist_unit].position))
+	return longest
+
+
+func _artist_unit_of(player: int) -> int:
+	# Plain-English implementation:
+	# 1. Return the unit id of the player's Artist in the latest view given, or
+	#    -1 when it isn't on the board.
+	if _latest_view == null:
+		return -1
+	var units: Dictionary = _latest_view.visible_state["units"]
+	for unit_id: int in units:
+		if units[unit_id]["owner_player"] == player and units[unit_id]["kind"] == Unit.Kind.ARTIST:
+			return unit_id
+	return -1
+
+
+func _resolving_point(details: Dictionary) -> Vector3:
+	# Plain-English implementation:
+	# 1. The slot's target zone if it has one; else the zone of the unit it
+	#    came from; else its owner's Artist; else the middle of the board.
+	if details["has_target_zone"]:
+		return _board.zone_position(details["target_zone"])
+	if _unit_zones.has(details["unit_id"]):
+		return _board.zone_position(_unit_zones[details["unit_id"]])
+	var artist_unit: int = _artist_unit_of(details["player"])
+	if _unit_zones.has(artist_unit):
+		return _board.zone_position(_unit_zones[artist_unit])
+	return Vector3.ZERO
+
+
+func _card_face(card_id: StringName, owner_player: int) -> Texture2D:
+	# Plain-English implementation:
+	# 1. The card's face from its owner's Artist's visuals; the card back when
+	#    the table can't see which card it is (a blank id) or the face is
+	#    missing.
+	var visuals: ArtistVisuals = _visuals_of(owner_player)
+	if visuals == null:
+		return null
+	return visuals.card_faces.get(card_id, visuals.card_back)
+
+
+func _show_chain_card(slot_number: int, card_id: StringName, owner_player: int) -> void:
+	# Plain-English implementation:
+	# 1. Show the card's face (or back) in the chain slot, edged in its
+	#    owner's colour, and remember which card it shows.
+	var visuals: ArtistVisuals = _visuals_of(owner_player)
+	_card_rows.show_chain_card(slot_number, _card_face(card_id, owner_player), owner_player, Color.WHITE if visuals == null else visuals.colour)
+	_chain_shown[slot_number] = [owner_player, card_id]
+
+
+func _remove_chain_card(slot_number: int) -> void:
+	# Plain-English implementation:
+	# 1. Take the card off the chain slot and forget what it showed.
+	_card_rows.remove_chain_card(slot_number)
+	_chain_shown.erase(slot_number)
+
+
+func _show_masterpiece_slot(slot: int, owner_player: int, card_position: int) -> void:
+	# Plain-English implementation:
+	# 1. Do nothing when the slot already shows that owner's card.
+	# 2. Empty the slot for EMPTY; otherwise show the owner's Masterpiece face
+	#    for that card position, edged in their colour. Remember what it shows.
+	var wanted: Array = [owner_player, card_position]
+	if _masterpiece_shown.get(slot, [MasterpieceZone.EMPTY, MasterpieceZone.EMPTY]) == wanted:
+		return
+	_masterpiece_shown[slot] = wanted
+	if owner_player == MasterpieceZone.EMPTY:
+		_card_rows.show_masterpiece_card(slot, null, owner_player, Color.WHITE)
+		return
+	var visuals: ArtistVisuals = _visuals_of(owner_player)
+	var face: Texture2D = visuals.masterpiece_faces.get(card_position, visuals.card_back)
+	_card_rows.show_masterpiece_card(slot, face, owner_player, visuals.colour)

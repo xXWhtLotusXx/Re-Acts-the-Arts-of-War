@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://table/effects/ink_splash_effect.gd" id="1_effect"]
+
+[node name="SealbrushSpiritStrike" type="Node3D"]
+script = ExtResource("1_effect")
+colour = Color(0.05, 0.03, 0.08, 1.0)
+drop_count = 8
+spread = 0.7
+throw_height = 0.6
+duration_milliseconds = 700

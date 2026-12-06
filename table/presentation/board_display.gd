@@ -20,5 +20,8 @@ extends Node3D
 ## Shows a zone tile, or clears it when `tile_id` is &"".
 @abstract func show_zone_tile(zone: Vector2i, tile_id: StringName) -> void
 
+## The tile a zone shows now (&"" for none), for settling on a view.
+@abstract func zone_tile_shown(zone: Vector2i) -> StringName
+
 ## The tokens a zone shows now, for tests and for settling on a view.
 @abstract func zone_tokens_shown(zone: Vector2i) -> Dictionary[StringName, int]

@@ -9,7 +9,7 @@ player_two_artist_id = &"dancer"
 random_seed = 20261311
 answers_given = 334
 outcome = 2
-steps_sha256 = "83fbe7b7fa83cd3c173886a64571b727ae8dcb3f804486c247ac2e330ae1cb92"
+steps_sha256 = "800e4a32099eacf5c7ad5cfee37e4a741d7c017e5ca8b905dd0b427dfd6183bd"
 effects_played = Array[String](["calligrapher.aligning_ink effect 0", "calligrapher.closing_ink effect 0", "calligrapher.flowing_ink effect 0", "calligrapher.sealbrush_spirit_blue effect 0", "calligrapher.sealbrush_spirit_blue effect 1", "calligrapher.sealbrush_spirit_green effect 0", "calligrapher.sealbrush_spirit_green effect 1", "calligrapher.sealbrush_spirit_purple effect 0", "calligrapher.sealbrush_spirit_purple effect 1", "calligrapher.sealbrush_spirit_yellow effect 0", "calligrapher.sealbrush_spirit_yellow effect 1", "calligrapher.sheathing_respite effect 0", "calligrapher.summoning_ink effect 0", "calligrapher.the_calligrapher effect 0", "calligrapher.the_calligrapher effect 1", "dancer.calling_step effect 0", "dancer.converging_step effect 0", "dancer.dancing_fish_cyan effect 0", "dancer.dancing_fish_golden effect 0", "dancer.dancing_fish_magenta effect 0", "dancer.diving_step effect 0", "dancer.pivoting_step effect 0", "dancer.the_dancer effect 0", "dancer.the_dancer effect 1"])
 command_log = "SETUP calligrapher vs dancer, seed 20261311, first player COIN_FLIP
 #1 Player 1 CHOOSE_ZONE -> (1, 0) \"Summon a Sealbrush Spirit where?\"

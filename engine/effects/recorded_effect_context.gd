@@ -428,7 +428,9 @@ func jump_unit(unit_id: int, direction: Direction.Kind) -> bool:
 		_record_event(GameEvent.Kind.UNIT_MOVE_FAILED, {"unit_id": unit_id, "from": from_zone, "direction": direction})
 		return false
 	jumping.zone = landing_zone
-	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": landing_zone, "skipped_zones": skipped_zones})
+	# "jumped": a jump into the very next empty zone skips nothing, so the
+	# table couldn't otherwise tell it from a step.
+	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": landing_zone, "skipped_zones": skipped_zones, "jumped": true})
 	return true
 
 

@@ -1,0 +1,128 @@
+[gd_resource type="Resource" script_class="ArtistVisuals" load_steps=50 format=3]
+
+[ext_resource type="Script" path="res://table/visuals/artist_visuals.gd" id="1_resource"]
+[ext_resource type="Script" path="res://table/visuals/standee_art.gd" id="2_resource"]
+[ext_resource type="Script" path="res://table/visuals/card_effect_visual.gd" id="3_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/playmat.png" id="4_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/standees/dancer_front.png" id="5_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/standees/dancer_back.png" id="6_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/standees/dancing_fish_golden_front.png" id="7_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/standees/dancing_fish_golden_back.png" id="8_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/standees/dancing_fish_magenta_front.png" id="9_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/standees/dancing_fish_magenta_back.png" id="10_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/standees/dancing_fish_cyan_front.png" id="11_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/standees/dancing_fish_cyan_back.png" id="12_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/the_dancer.jpg" id="13_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/dancing_fish_golden.jpg" id="14_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/dancing_fish_magenta.jpg" id="15_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/dancing_fish_cyan.jpg" id="16_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/pivoting_step.jpg" id="17_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/diving_step.jpg" id="18_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/calling_step.jpg" id="19_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/converging_step.jpg" id="20_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/the_dancer_ascended.jpg" id="21_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/masterpiece_0.jpg" id="22_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/masterpiece_1.jpg" id="23_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/masterpiece_2.jpg" id="24_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/dancer/cards/card_back.jpg" id="25_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/double_jump.tscn" id="26_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/progress_and_jump.tscn" id="27_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/dancer_ascended.tscn" id="28_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/dancing_fish_golden.tscn" id="29_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/dancing_fish_magenta.tscn" id="30_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/dancing_fish_cyan.tscn" id="31_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/pivoting_step.tscn" id="32_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/diving_step.tscn" id="33_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/calling_step.tscn" id="34_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/converging_step.tscn" id="35_resource"]
+
+[sub_resource type="Resource" id="standee_dancer"]
+script = ExtResource("2_resource")
+front = ExtResource("5_resource")
+back = ExtResource("6_resource")
+
+[sub_resource type="Resource" id="standee_dancing_fish_golden"]
+script = ExtResource("2_resource")
+front = ExtResource("7_resource")
+back = ExtResource("8_resource")
+
+[sub_resource type="Resource" id="standee_dancing_fish_magenta"]
+script = ExtResource("2_resource")
+front = ExtResource("9_resource")
+back = ExtResource("10_resource")
+
+[sub_resource type="Resource" id="standee_dancing_fish_cyan"]
+script = ExtResource("2_resource")
+front = ExtResource("11_resource")
+back = ExtResource("12_resource")
+
+[sub_resource type="Resource" id="effect_the_dancer_0"]
+script = ExtResource("3_resource")
+card_id = &"dancer.the_dancer"
+effect_index = 0
+scene = ExtResource("26_resource")
+
+[sub_resource type="Resource" id="effect_the_dancer_1"]
+script = ExtResource("3_resource")
+card_id = &"dancer.the_dancer"
+effect_index = 1
+scene = ExtResource("27_resource")
+
+[sub_resource type="Resource" id="effect_the_dancer_ascended_0"]
+script = ExtResource("3_resource")
+card_id = &"dancer.the_dancer_ascended"
+effect_index = 0
+scene = ExtResource("28_resource")
+
+[sub_resource type="Resource" id="effect_dancing_fish_golden_0"]
+script = ExtResource("3_resource")
+card_id = &"dancer.dancing_fish_golden"
+effect_index = 0
+scene = ExtResource("29_resource")
+
+[sub_resource type="Resource" id="effect_dancing_fish_magenta_0"]
+script = ExtResource("3_resource")
+card_id = &"dancer.dancing_fish_magenta"
+effect_index = 0
+scene = ExtResource("30_resource")
+
+[sub_resource type="Resource" id="effect_dancing_fish_cyan_0"]
+script = ExtResource("3_resource")
+card_id = &"dancer.dancing_fish_cyan"
+effect_index = 0
+scene = ExtResource("31_resource")
+
+[sub_resource type="Resource" id="effect_pivoting_step_0"]
+script = ExtResource("3_resource")
+card_id = &"dancer.pivoting_step"
+effect_index = 0
+scene = ExtResource("32_resource")
+
+[sub_resource type="Resource" id="effect_diving_step_0"]
+script = ExtResource("3_resource")
+card_id = &"dancer.diving_step"
+effect_index = 0
+scene = ExtResource("33_resource")
+
+[sub_resource type="Resource" id="effect_calling_step_0"]
+script = ExtResource("3_resource")
+card_id = &"dancer.calling_step"
+effect_index = 0
+scene = ExtResource("34_resource")
+
+[sub_resource type="Resource" id="effect_converging_step_0"]
+script = ExtResource("3_resource")
+card_id = &"dancer.converging_step"
+effect_index = 0
+scene = ExtResource("35_resource")
+
+[resource]
+script = ExtResource("1_resource")
+artist_id = &"dancer"
+colour = Color(0.2, 0.8, 0.95, 1)
+playmat = ExtResource("4_resource")
+standees = Dictionary[StringName, ExtResource("2_resource")]({&"dancer": SubResource("standee_dancer"), &"dancer.dancing_fish_golden": SubResource("standee_dancing_fish_golden"), &"dancer.dancing_fish_magenta": SubResource("standee_dancing_fish_magenta"), &"dancer.dancing_fish_cyan": SubResource("standee_dancing_fish_cyan")})
+card_faces = Dictionary[StringName, Texture2D]({&"dancer.the_dancer": ExtResource("13_resource"), &"dancer.dancing_fish_golden": ExtResource("14_resource"), &"dancer.dancing_fish_magenta": ExtResource("15_resource"), &"dancer.dancing_fish_cyan": ExtResource("16_resource"), &"dancer.pivoting_step": ExtResource("17_resource"), &"dancer.diving_step": ExtResource("18_resource"), &"dancer.calling_step": ExtResource("19_resource"), &"dancer.converging_step": ExtResource("20_resource"), &"dancer.the_dancer_ascended": ExtResource("21_resource")})
+card_back = ExtResource("25_resource")
+masterpiece_faces = Dictionary[int, Texture2D]({0: ExtResource("22_resource"), 1: ExtResource("23_resource"), 2: ExtResource("24_resource")})
+card_effects = Array[ExtResource("3_resource")]([SubResource("effect_the_dancer_0"), SubResource("effect_the_dancer_1"), SubResource("effect_the_dancer_ascended_0"), SubResource("effect_dancing_fish_golden_0"), SubResource("effect_dancing_fish_magenta_0"), SubResource("effect_dancing_fish_cyan_0"), SubResource("effect_pivoting_step_0"), SubResource("effect_diving_step_0"), SubResource("effect_calling_step_0"), SubResource("effect_converging_step_0")])

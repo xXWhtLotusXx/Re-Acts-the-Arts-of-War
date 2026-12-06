@@ -104,7 +104,7 @@ func test_jump_skips_occupied_zones_and_fails_at_the_edge() -> void:
 	assert_true(jumped, "The jump should succeed.")
 	assert_eq(context.unit(1).zone, Vector2i(3, 0), "The unit should land on the first empty zone.")
 	assert_eq(_described(context.produced_events()), [
-		["UNIT_MOVED", {"unit_id": 1, "from": Vector2i(0, 0), "to": Vector2i(3, 0), "skipped_zones": [Vector2i(1, 0), Vector2i(2, 0)]}],
+		["UNIT_MOVED", {"unit_id": 1, "from": Vector2i(0, 0), "to": Vector2i(3, 0), "skipped_zones": [Vector2i(1, 0), Vector2i(2, 0)], "jumped": true}],
 	], "The jump should report the zones it skipped.")
 
 	# And given units filling (1, 0) to (4, 0), the jump fails

@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://table/effects/pillar_effect.gd" id="1_effect"]
+
+[node name="Ascend" type="Node3D"]
+script = ExtResource("1_effect")
+colour = Color(1.0, 0.95, 0.6, 0.7)
+height = 3.0
+radius = 0.5
+duration_milliseconds = 1500

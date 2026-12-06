@@ -42,6 +42,10 @@ enum Kind {
 	ARTIST_ASCENDED,
 	ARTIST_DESCENDED,
 	GAME_ENDED,
+	## A chain slot's effect is about to run (before the events it causes),
+	## so the table can show the card's own visual effect first. Appended, so
+	## earlier kinds keep their numbers.
+	CHAIN_SLOT_RESOLVING,
 }
 
 ## Viewer value meaning "no private part".

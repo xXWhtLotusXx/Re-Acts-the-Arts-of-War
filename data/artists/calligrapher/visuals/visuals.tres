@@ -1,0 +1,185 @@
+[gd_resource type="Resource" script_class="ArtistVisuals" load_steps=63 format=3]
+
+[ext_resource type="Script" path="res://table/visuals/artist_visuals.gd" id="1_resource"]
+[ext_resource type="Script" path="res://table/visuals/standee_art.gd" id="2_resource"]
+[ext_resource type="Script" path="res://table/visuals/card_effect_visual.gd" id="3_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/playmat.png" id="4_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/standees/calligrapher_front.png" id="5_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/standees/calligrapher_back.png" id="6_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/standees/sealbrush_spirit_blue_front.png" id="7_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/standees/sealbrush_spirit_blue_back.png" id="8_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/standees/sealbrush_spirit_green_front.png" id="9_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/standees/sealbrush_spirit_green_back.png" id="10_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/standees/sealbrush_spirit_purple_front.png" id="11_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/standees/sealbrush_spirit_purple_back.png" id="12_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/standees/sealbrush_spirit_yellow_front.png" id="13_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/standees/sealbrush_spirit_yellow_back.png" id="14_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/the_calligrapher.jpg" id="15_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/sealbrush_spirit_blue.jpg" id="16_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/sealbrush_spirit_green.jpg" id="17_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/sealbrush_spirit_purple.jpg" id="18_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/sealbrush_spirit_yellow.jpg" id="19_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/sheathing_respite.jpg" id="20_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/flowing_ink.jpg" id="21_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/aligning_ink.jpg" id="22_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/closing_ink.jpg" id="23_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/summoning_ink.jpg" id="24_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/the_calligrapher_ascended.jpg" id="25_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/masterpiece_0.jpg" id="26_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/masterpiece_1.jpg" id="27_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/masterpiece_2.jpg" id="28_resource"]
+[ext_resource type="Texture2D" path="res://assets/artists/calligrapher/cards/card_back.jpg" id="29_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/ink_every_unit.tscn" id="30_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/progress_and_summon_spirit.tscn" id="31_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/detonate_inked_spirits.tscn" id="32_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/sealbrush_spirit_move.tscn" id="33_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/sealbrush_spirit_strike.tscn" id="34_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/flowing_ink.tscn" id="35_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/aligning_ink.tscn" id="36_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/closing_ink.tscn" id="37_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/summoning_ink.tscn" id="38_resource"]
+[ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/sheathing_respite.tscn" id="39_resource"]
+
+[sub_resource type="Resource" id="standee_calligrapher"]
+script = ExtResource("2_resource")
+front = ExtResource("5_resource")
+back = ExtResource("6_resource")
+
+[sub_resource type="Resource" id="standee_sealbrush_spirit_blue"]
+script = ExtResource("2_resource")
+front = ExtResource("7_resource")
+back = ExtResource("8_resource")
+
+[sub_resource type="Resource" id="standee_sealbrush_spirit_green"]
+script = ExtResource("2_resource")
+front = ExtResource("9_resource")
+back = ExtResource("10_resource")
+
+[sub_resource type="Resource" id="standee_sealbrush_spirit_purple"]
+script = ExtResource("2_resource")
+front = ExtResource("11_resource")
+back = ExtResource("12_resource")
+
+[sub_resource type="Resource" id="standee_sealbrush_spirit_yellow"]
+script = ExtResource("2_resource")
+front = ExtResource("13_resource")
+back = ExtResource("14_resource")
+
+[sub_resource type="Resource" id="effect_the_calligrapher_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.the_calligrapher"
+effect_index = 0
+scene = ExtResource("30_resource")
+
+[sub_resource type="Resource" id="effect_the_calligrapher_1"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.the_calligrapher"
+effect_index = 1
+scene = ExtResource("31_resource")
+
+[sub_resource type="Resource" id="effect_the_calligrapher_ascended_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.the_calligrapher_ascended"
+effect_index = 0
+scene = ExtResource("30_resource")
+
+[sub_resource type="Resource" id="effect_the_calligrapher_ascended_1"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.the_calligrapher_ascended"
+effect_index = 1
+scene = ExtResource("31_resource")
+
+[sub_resource type="Resource" id="effect_the_calligrapher_ascended_2"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.the_calligrapher_ascended"
+effect_index = 2
+scene = ExtResource("32_resource")
+
+[sub_resource type="Resource" id="effect_sealbrush_spirit_blue_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.sealbrush_spirit_blue"
+effect_index = 0
+scene = ExtResource("33_resource")
+
+[sub_resource type="Resource" id="effect_sealbrush_spirit_blue_1"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.sealbrush_spirit_blue"
+effect_index = 1
+scene = ExtResource("34_resource")
+
+[sub_resource type="Resource" id="effect_sealbrush_spirit_green_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.sealbrush_spirit_green"
+effect_index = 0
+scene = ExtResource("33_resource")
+
+[sub_resource type="Resource" id="effect_sealbrush_spirit_green_1"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.sealbrush_spirit_green"
+effect_index = 1
+scene = ExtResource("34_resource")
+
+[sub_resource type="Resource" id="effect_sealbrush_spirit_purple_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.sealbrush_spirit_purple"
+effect_index = 0
+scene = ExtResource("33_resource")
+
+[sub_resource type="Resource" id="effect_sealbrush_spirit_purple_1"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.sealbrush_spirit_purple"
+effect_index = 1
+scene = ExtResource("34_resource")
+
+[sub_resource type="Resource" id="effect_sealbrush_spirit_yellow_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.sealbrush_spirit_yellow"
+effect_index = 0
+scene = ExtResource("33_resource")
+
+[sub_resource type="Resource" id="effect_sealbrush_spirit_yellow_1"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.sealbrush_spirit_yellow"
+effect_index = 1
+scene = ExtResource("34_resource")
+
+[sub_resource type="Resource" id="effect_flowing_ink_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.flowing_ink"
+effect_index = 0
+scene = ExtResource("35_resource")
+
+[sub_resource type="Resource" id="effect_aligning_ink_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.aligning_ink"
+effect_index = 0
+scene = ExtResource("36_resource")
+
+[sub_resource type="Resource" id="effect_closing_ink_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.closing_ink"
+effect_index = 0
+scene = ExtResource("37_resource")
+
+[sub_resource type="Resource" id="effect_summoning_ink_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.summoning_ink"
+effect_index = 0
+scene = ExtResource("38_resource")
+
+[sub_resource type="Resource" id="effect_sheathing_respite_0"]
+script = ExtResource("3_resource")
+card_id = &"calligrapher.sheathing_respite"
+effect_index = 0
+scene = ExtResource("39_resource")
+
+[resource]
+script = ExtResource("1_resource")
+artist_id = &"calligrapher"
+colour = Color(0.62, 0.38, 0.92, 1)
+playmat = ExtResource("4_resource")
+standees = Dictionary[StringName, ExtResource("2_resource")]({&"calligrapher": SubResource("standee_calligrapher"), &"calligrapher.sealbrush_spirit_blue": SubResource("standee_sealbrush_spirit_blue"), &"calligrapher.sealbrush_spirit_green": SubResource("standee_sealbrush_spirit_green"), &"calligrapher.sealbrush_spirit_purple": SubResource("standee_sealbrush_spirit_purple"), &"calligrapher.sealbrush_spirit_yellow": SubResource("standee_sealbrush_spirit_yellow")})
+card_faces = Dictionary[StringName, Texture2D]({&"calligrapher.the_calligrapher": ExtResource("15_resource"), &"calligrapher.sealbrush_spirit_blue": ExtResource("16_resource"), &"calligrapher.sealbrush_spirit_green": ExtResource("17_resource"), &"calligrapher.sealbrush_spirit_purple": ExtResource("18_resource"), &"calligrapher.sealbrush_spirit_yellow": ExtResource("19_resource"), &"calligrapher.sheathing_respite": ExtResource("20_resource"), &"calligrapher.flowing_ink": ExtResource("21_resource"), &"calligrapher.aligning_ink": ExtResource("22_resource"), &"calligrapher.closing_ink": ExtResource("23_resource"), &"calligrapher.summoning_ink": ExtResource("24_resource"), &"calligrapher.the_calligrapher_ascended": ExtResource("25_resource")})
+card_back = ExtResource("29_resource")
+masterpiece_faces = Dictionary[int, Texture2D]({0: ExtResource("26_resource"), 1: ExtResource("27_resource"), 2: ExtResource("28_resource")})
+card_effects = Array[ExtResource("3_resource")]([SubResource("effect_the_calligrapher_0"), SubResource("effect_the_calligrapher_1"), SubResource("effect_the_calligrapher_ascended_0"), SubResource("effect_the_calligrapher_ascended_1"), SubResource("effect_the_calligrapher_ascended_2"), SubResource("effect_sealbrush_spirit_blue_0"), SubResource("effect_sealbrush_spirit_blue_1"), SubResource("effect_sealbrush_spirit_green_0"), SubResource("effect_sealbrush_spirit_green_1"), SubResource("effect_sealbrush_spirit_purple_0"), SubResource("effect_sealbrush_spirit_purple_1"), SubResource("effect_sealbrush_spirit_yellow_0"), SubResource("effect_sealbrush_spirit_yellow_1"), SubResource("effect_flowing_ink_0"), SubResource("effect_aligning_ink_0"), SubResource("effect_closing_ink_0"), SubResource("effect_summoning_ink_0"), SubResource("effect_sheathing_respite_0")])

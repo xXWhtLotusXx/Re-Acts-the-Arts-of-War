@@ -31,3 +31,6 @@ extends Node3D
 ## Where a chain slot sits, in the rows' own space, so effects and the camera
 ## can point at it.
 @abstract func chain_slot_position(slot_number: int) -> Vector3
+
+## Where a Masterpiece slot (0 to 4) sits, in the rows' own space.
+@abstract func masterpiece_slot_position(slot: int) -> Vector3

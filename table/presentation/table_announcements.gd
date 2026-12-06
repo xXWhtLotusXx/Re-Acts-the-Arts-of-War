@@ -14,6 +14,9 @@ const NO_BANNER: int = -1
 ## stays up before settling into its slot.
 @abstract func show_card_played(face: Texture2D, player: int, slot_number: int) -> int
 
+## Takes the played card down at once.
+@abstract func clear_card_played() -> void
+
 ## Shows "Player N, check your controller" in that player's colour.
 @abstract func show_check_controller(player: int, player_colour: Color) -> void
 
@@ -22,3 +25,8 @@ const NO_BANNER: int = -1
 
 ## The player the banner names now, or NO_BANNER.
 @abstract func banner_player() -> int
+
+## Moves the announcements on by the milliseconds since the last call: a
+## played card leaves the screen when its time is up, and the banner pulses.
+## Never on Godot's own clock.
+@abstract func advance(elapsed_milliseconds: int) -> void

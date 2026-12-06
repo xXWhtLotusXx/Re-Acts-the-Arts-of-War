@@ -148,13 +148,14 @@ func test_only_the_answering_player_sees_the_pending_question_options() -> void:
 	var question_seen_by_answerer: Dictionary = state.view_for(PLAYER_TWO).visible_state["pending_choice"]
 	# Then Player 2 sees the options
 	assert_eq((question_seen_by_answerer["options"] as Array).size(), 2, "The answering player should see the options.")
-	# And the others see who is answering, the kind of question and how many
-	#   options, but not the options themselves
+	# And the others see who is answering and the kind of question, but neither
+	#   the options nor how many there are (a play-or-pass question's count would
+	#   tell how many playable cards Player 2 holds)
 	for viewer: int in [PLAYER_ONE, GameView.TABLE]:
 		var question_seen: Dictionary = state.view_for(viewer).visible_state["pending_choice"]
 		assert_false(question_seen.has("options"), "Viewer %d should not see Player 2's options." % viewer)
 		assert_eq(question_seen["answering_player"], PLAYER_TWO, "Viewer %d should see who is answering." % viewer)
-		assert_eq(question_seen["option_count"], 2, "Viewer %d should see how many options there are." % viewer)
+		assert_false(question_seen.has("option_count"), "Viewer %d should not see how many options there are." % viewer)
 
 
 # Requirement: every view's dictionaries have their keys in sorted order at every

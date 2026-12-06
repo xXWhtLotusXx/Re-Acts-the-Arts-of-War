@@ -411,12 +411,12 @@ func test_an_effect_can_ask_for_a_card_from_its_own_hand() -> void:
 	assert_eq(question.answering_player, PLAYER_ONE, "Player 1 should answer it.")
 	var offered: Array = question.options.map(func(option: ChoiceOption) -> StringName: return option.value["card_id"])
 	assert_eq(offered, [&"first_card_a", &"first_card_b"], "Both cards should be offered, in hand order.")
-	# And Player 2's view of the question shows its kind and option count but
-	#   not the cards
+	# And Player 2's view of the question shows its kind, but neither the cards
+	#   nor how many
 	state.pending_choice = question
 	var seen_by_player_two: Dictionary = state.view_for(PLAYER_TWO).visible_state["pending_choice"]
 	assert_eq(seen_by_player_two["kind"], PendingChoice.Kind.CHOOSE_CARD, "Player 2 should see what kind of question it is.")
-	assert_eq(seen_by_player_two["option_count"], 2, "Player 2 should see how many options there are.")
+	assert_false(seen_by_player_two.has("option_count"), "Player 2 should not see how many cards are offered.")
 	assert_false(seen_by_player_two.has("options"), "Player 2 should not see which cards are offered.")
 	# And when the same question is re-run answered with option 1, it returns
 	#   the second card

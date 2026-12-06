@@ -58,7 +58,9 @@ func run(record: ResolutionRecord) -> ResolutionOutcome:
 	var events: Array[GameEvent] = context.produced_events()
 	# The events already reported must come out again, exactly; otherwise the
 	# table has shown something this run didn't do.
-	var repeats_reported_events: bool = record.reported_event_count == 0 			or (events.size() >= record.reported_event_count 				and _fingerprint_of_events(events.slice(0, record.reported_event_count)) == record.reported_events_fingerprint)
+	var repeats_reported_events: bool = (record.reported_event_count == 0
+			or (events.size() >= record.reported_event_count
+				and _fingerprint_of_events(events.slice(0, record.reported_event_count)) == record.reported_events_fingerprint))
 	if context.found_replay_mismatch() or not repeats_reported_events:
 		push_error("Replay mismatch: %s did not repeat the run its recorded answers were given in. Nothing was applied." % _describe(record))
 		outcome.is_replay_mismatch = true

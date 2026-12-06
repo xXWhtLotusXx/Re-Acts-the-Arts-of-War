@@ -10,17 +10,36 @@ const ARTIST_FILE_NAME: String = "artist.tres"
 
 var _cards: Dictionary[StringName, CardDefinition] = {}
 var _artists: Dictionary[StringName, ArtistDefinition] = {}
+var _load_problems: Array[String] = []
 
 
 func _init(artist_folder_names: Array[StringName]) -> void:
-	# Plain-English implementation:
-	# 1. For each folder name, load ARTISTS_FOLDER/<name>/ARTIST_FILE_NAME as an
-	#    ArtistDefinition; assert it loaded and that its id equals the folder
-	#    name.
-	# 2. Load every other .tres file in that folder that is a CardDefinition,
-	#    keyed by its id; assert no id is used twice, across all Artists.
-	# 3. Keep both dictionaries; card() and artist() only read them.
-	assert(false, "not implemented: step 2.1")
+	for folder_name: StringName in artist_folder_names:
+		var folder: String = ARTISTS_FOLDER + String(folder_name) + "/"
+		var artist_definition: ArtistDefinition = load(folder + ARTIST_FILE_NAME) as ArtistDefinition
+		if artist_definition == null:
+			_report("%s%s is missing or isn't an ArtistDefinition." % [folder, ARTIST_FILE_NAME])
+			continue
+		if artist_definition.id != folder_name:
+			_report("%s%s has the id %s; it should match its folder." % [folder, ARTIST_FILE_NAME, artist_definition.id])
+		_artists[artist_definition.id] = artist_definition
+		for file_name: String in _resource_files_in(folder):
+			if file_name == ARTIST_FILE_NAME:
+				continue
+			var card_definition: CardDefinition = load(folder + file_name) as CardDefinition
+			if card_definition == null:
+				_report("%s%s is not a CardDefinition." % [folder, file_name])
+				continue
+			if _cards.has(card_definition.id):
+				_report("Card id %s is used by two files; %s%s is ignored." % [card_definition.id, folder, file_name])
+				continue
+			_cards[card_definition.id] = card_definition
+
+
+## Every problem found while loading; empty when everything loaded. Also pushed
+## as errors, because an exported build drops assert().
+func load_problems() -> Array[String]:
+	return _load_problems.duplicate()
 
 
 func card(card_id: StringName) -> CardDefinition:
@@ -35,7 +54,24 @@ func artist(artist_id: StringName) -> ArtistDefinition:
 
 ## Every card id loaded, for the validator and the transcript tests.
 func card_ids() -> Array[StringName]:
-	# Plain-English implementation:
-	# 1. Return the loaded card ids, sorted by their text so the order is fixed.
-	assert(false, "not implemented: step 2.1")
-	return []
+	var ids: Array[StringName] = []
+	for card_id: Variant in KeyOrder.sorted_keys(_cards):
+		ids.append(card_id)
+	return ids
+
+
+func _report(problem: String) -> void:
+	_load_problems.append(problem)
+	push_error(problem)
+
+
+## The .tres files in a folder, sorted. An exported build lists them as
+## "<name>.tres.remap"; load() takes the original name either way.
+func _resource_files_in(folder: String) -> Array[String]:
+	var files: Array[String] = []
+	for file_name: String in DirAccess.get_files_at(folder):
+		var original_name: String = file_name.trim_suffix(".remap")
+		if original_name.ends_with(".tres"):
+			files.append(original_name)
+	files.sort()
+	return files

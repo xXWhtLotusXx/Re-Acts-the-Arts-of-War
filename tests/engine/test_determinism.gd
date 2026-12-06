@@ -44,6 +44,7 @@ const FLOAT_TYPES: Array[int] = [TYPE_FLOAT, TYPE_VECTOR2, TYPE_VECTOR3, TYPE_VE
 		TYPE_PACKED_VECTOR4_ARRAY, TYPE_PACKED_COLOR_ARRAY]
 
 var _scripted: ScriptedMatch = ScriptedMatch.new()
+var _scanner: SourceScanner = SourceScanner.new()
 var _composition: EngineTestComposition = EngineTestComposition.new()
 
 
@@ -174,7 +175,7 @@ func test_apply_answer_leaves_its_input_state_unchanged() -> void:
 func test_engine_code_uses_no_banned_calls() -> void:
 	# Given every .gd file in the project outside tests, add-ons, tools, docs and
 	#   the table and phone presentation
-	var scanned_paths: Array[String] = _scripts_under("res://")
+	var scanned_paths: Array[String] = _scanner.scripts_under("res://", UNSCANNED_FOLDERS)
 	assert_gt(scanned_paths.size(), 30, "The scan should find the engine's scripts.")
 	assert_true(scanned_paths.has("res://engine/rules/react_rules_engine.gd"), "The scan should include the engine.")
 
@@ -190,10 +191,10 @@ func test_engine_code_uses_no_banned_calls() -> void:
 			var raw_line: String = lines[line_index]
 			# Only lines that could match are stripped of comments and quotes.
 			for call_name: String in patterns:
-				if patterns[call_name].search(raw_line) != null and patterns[call_name].search(_code_only(raw_line)) != null:
+				if patterns[call_name].search(raw_line) != null and patterns[call_name].search(_scanner.code_only(raw_line)) != null:
 					violations.append("%s:%d uses %s" % [path, line_index + 1, call_name])
 			# And no class saved inside GameState declares a float or float-based value
-			if _is_saved_data(path) and float_declaration.search(raw_line) != null and float_declaration.search(_code_only(raw_line)) != null:
+			if _is_saved_data(path) and float_declaration.search(raw_line) != null and float_declaration.search(_scanner.code_only(raw_line)) != null:
 				violations.append("%s:%d declares a float or float-based value" % [path, line_index + 1])
 
 	# Then none contains a banned call, and the failure names the file and line
@@ -315,52 +316,11 @@ func _scribble_on(state: GameState) -> void:
 		state.open_resolution.starting_state["turn_number"] = 99
 
 
-func _scripts_under(folder: String) -> Array[String]:
-	var found: Array[String] = []
-	if UNSCANNED_FOLDERS.has(folder):
-		return found
-	var directory: DirAccess = DirAccess.open(folder)
-	assert_not_null(directory, "%s should be readable by the scan." % folder)
-	if directory == null:
-		return found
-	for file_name: String in directory.get_files():
-		if file_name.ends_with(".gd"):
-			found.append(folder.path_join(file_name))
-	directory.include_hidden = true
-	for subfolder: String in directory.get_directories():
-		found.append_array(_scripts_under(folder.path_join(subfolder) + "/"))
-	return found
-
-
 func _is_saved_data(path: String) -> bool:
 	for folder: String in SAVED_DATA_FOLDERS:
 		if path.begins_with(folder):
 			return true
 	return false
-
-
-## The line without its comment and without anything inside quotes, so prose and
-## messages that mention a banned name don't count. Inside quotes a backslash
-## escapes the next character, so an escaped quote can't end the string early.
-func _code_only(line: String) -> String:
-	var code: String = ""
-	var quote: String = ""
-	var is_escaped: bool = false
-	for character: String in line:
-		if quote.is_empty():
-			if character == "#":
-				break
-			if character == "\"" or character == "'":
-				quote = character
-				continue
-			code += character
-		elif is_escaped:
-			is_escaped = false
-		elif character == "\\":
-			is_escaped = true
-		elif character == quote:
-			quote = ""
-	return code
 
 
 ## Every path inside `value` whose value is a float or float-based type.

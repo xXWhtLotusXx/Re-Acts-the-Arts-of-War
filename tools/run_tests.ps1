@@ -7,6 +7,11 @@
 # Godot is found through the GODOT_BIN environment variable, then `godot` or `godot4`
 # on the PATH, then the maintainer's install folder.
 # Exit code 0 means every guard passed.
+#
+# -ScanLogOnly <path> runs only the error-line guard on a saved Godot log (for
+# example one downloaded from CI) and exits: 0 if it is clean.
+
+param([string] $ScanLogOnly = '')
 
 $ErrorActionPreference = 'Stop'
 
@@ -64,22 +69,49 @@ $expectedAbstractErrorPattern = 'must implement ".*" and other inherited abstrac
 $expectedReplayMismatchPattern = '^ERROR: Replay mismatch: '
 $expectedReplayMismatchSource = 'test_\w+_reports_a_mismatch \(res://tests/engine/test_effect_runner\.gd:'
 
+$errorLinePattern = 'SCRIPT ERROR|Parse Error|(^|\s)ERROR:'
+
+# An error's own lines: everything after it up to the next error line (at most
+# 20). Godot writes errors and their backtraces to one stream and GUT writes to
+# the other; on Linux the two interleave, so a backtrace frame isn't always right
+# after its error. A block never runs into the next error's lines.
+function Get-ErrorBlock([string[]] $logLines, [int] $errorIndex) {
+	$blockLines = New-Object System.Collections.Generic.List[string]
+	$lastIndex = [Math]::Min($errorIndex + 20, $logLines.Count - 1)
+	for ($index = $errorIndex + 1; $index -le $lastIndex; $index++) {
+		if ($logLines[$index] -match $errorLinePattern) {
+			break
+		}
+		$blockLines.Add($logLines[$index])
+	}
+	return ($blockLines -join "`n")
+}
+
 # Adds a guard failure for every unexpected error line in a Godot log.
 function Add-ErrorLinesFromLog([string] $logPath, [string] $logName) {
 	$logLines = @(Get-Content $logPath)
 	for ($lineIndex = 0; $lineIndex -lt $logLines.Count; $lineIndex++) {
 		$line = $logLines[$lineIndex]
-		if ($line -match 'SCRIPT ERROR|Parse Error|(^|\s)ERROR:') {
-			$followingLine = if ($lineIndex + 1 -lt $logLines.Count) { $logLines[$lineIndex + 1] } else { '' }
-			$lastBacktraceIndex = [Math]::Min($lineIndex + 5, $logLines.Count - 1)
-			$backtrace = ($logLines[($lineIndex + 1)..$lastBacktraceIndex]) -join "`n"
-			$isExpectedAbstractError = ($line -match $expectedAbstractErrorPattern) -and ($followingLine -match 'at: .*\(gdscript://')
-			$isExpectedReplayMismatch = ($line -match $expectedReplayMismatchPattern) -and ($backtrace -match $expectedReplayMismatchSource)
+		if ($line -match $errorLinePattern) {
+			$block = Get-ErrorBlock $logLines $lineIndex
+			$isExpectedAbstractError = ($line -match $expectedAbstractErrorPattern) -and ($block -match 'at: .*\(gdscript://')
+			$isExpectedReplayMismatch = ($line -match $expectedReplayMismatchPattern) -and ($block -match $expectedReplayMismatchSource)
 			if (-not ($isExpectedAbstractError -or $isExpectedReplayMismatch)) {
 				$guardFailures.Add("$logName line $($lineIndex + 1): $line")
 			}
 		}
 	}
+}
+
+if ($ScanLogOnly) {
+	Add-ErrorLinesFromLog $ScanLogOnly 'Given log'
+	if ($guardFailures.Count -eq 0) {
+		Write-Host "CLEAN: no unexpected error lines in $ScanLogOnly"
+		exit 0
+	}
+	Write-Host "FAILED: $($guardFailures.Count) unexpected error line(s):"
+	$guardFailures | ForEach-Object { Write-Host "  - $_" }
+	exit 1
 }
 
 # 1. Import the project, so a fresh clone has its class-name cache.

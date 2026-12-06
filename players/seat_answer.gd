@@ -12,4 +12,5 @@ var option_index: int
 func _init(answered_choice_id: int, chosen_option_index: int) -> void:
 	# Plain-English implementation:
 	# 1. Keep the question's id and the chosen option's index.
-	assert(false, "not implemented: step 3.1")
+	choice_id = answered_choice_id
+	option_index = chosen_option_index

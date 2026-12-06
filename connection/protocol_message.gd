@@ -102,6 +102,40 @@ enum LobbySettingsProblem {
 	BAD_VISIBILITY = 2,
 }
 
+## The exact keys of each kind's payload and the type of each value: a Variant
+## type, or [TYPE_ARRAY, element type] for an array whose every element must be
+## of that type.
+const PAYLOAD_SHAPES: Dictionary = {
+	Kind.JOIN: {"session_token": TYPE_STRING, "password": TYPE_STRING},
+	Kind.JOIN_ACCEPTED: {"seat": TYPE_INT, "seat_token": TYPE_STRING, "creates_lobby": TYPE_BOOL},
+	Kind.JOIN_REJECTED: {"reason": TYPE_INT},
+	Kind.REJOIN: {"session_token": TYPE_STRING, "seat_token": TYPE_STRING},
+	Kind.CREATE_LOBBY: {"lobby_name": TYPE_STRING, "visibility": TYPE_INT, "password": TYPE_STRING},
+	Kind.LOBBY_SETTINGS_REFUSED: {"problem": TYPE_INT},
+	Kind.CHOOSE_ARTIST: {"artist_id": TYPE_STRING_NAME},
+	Kind.ARTIST_REFUSED: {"artist_id": TYPE_STRING_NAME},
+	Kind.LOBBY_UPDATE: {
+		"lobby_name": TYPE_STRING,
+		"visibility": TYPE_INT,
+		"seats_present": [TYPE_ARRAY, TYPE_BOOL],
+		"artists_chosen": [TYPE_ARRAY, TYPE_STRING_NAME],
+	},
+	Kind.VIEW_UPDATE: {"view": TYPE_DICTIONARY},
+	Kind.EVENT_BATCH: {"events": [TYPE_ARRAY, TYPE_DICTIONARY]},
+	Kind.ANSWER: {"choice_id": TYPE_INT, "option_index": TYPE_INT},
+	Kind.ANSWER_REJECTED: {"choice_id": TYPE_INT, "reason": TYPE_INT},
+	Kind.PAUSED: {"absent_seats": [TYPE_ARRAY, TYPE_INT]},
+	Kind.RESUMED: {},
+	Kind.STILL_HERE: {},
+}
+## What is checked of a message from another protocol version: only what a
+## version-mismatch refusal needs on each side.
+const OTHER_VERSION_SHAPES: Dictionary = {
+	Kind.JOIN: {"session_token": TYPE_STRING},
+	Kind.REJOIN: {"session_token": TYPE_STRING},
+	Kind.JOIN_REJECTED: {"reason": TYPE_INT},
+}
+
 var kind: Kind
 var protocol_version: int
 var payload: Dictionary
@@ -111,33 +145,84 @@ func _init(message_kind: Kind, message_payload: Dictionary) -> void:
 	# Plain-English implementation:
 	# 1. Keep the kind and a deep copy of the payload, stamped with this build's
 	#    PROTOCOL_VERSION.
-	assert(false, "not implemented: step 3.1")
+	kind = message_kind
+	payload = message_payload.duplicate(true)
+	protocol_version = PROTOCOL_VERSION
 
 
 func to_dict() -> Dictionary:
 	# Plain-English implementation:
 	# 1. Return {"kind", "payload", "protocol_version"}, keys sorted at every
 	#    level (KeyOrder), so the same message always encodes to the same bytes.
-	assert(false, "not implemented: step 3.1")
-	return {}
+	return KeyOrder.sorted_copy({
+		"kind": kind,
+		"payload": payload,
+		"protocol_version": protocol_version,
+	})
 
 
 ## Null when `data` isn't a message this build can trust: a missing or mistyped
 ## field, an unknown kind, or (in this protocol version) a payload whose keys
 ## and value types aren't exactly those listed for its kind. A message from a
-## different protocol_version is kept with only JOIN's and REJOIN's payload
-## checked (a String "session_token"), so the table can answer it with
-## VERSION_MISMATCH.
+## different protocol_version is read only for JOIN, REJOIN (a String
+## "session_token") and JOIN_REJECTED (an int "reason"), with only those keys
+## checked, so the two sides can still tell each other the versions differ.
 static func from_dict(data: Dictionary) -> ProtocolMessage:
 	# Plain-English implementation:
 	# 1. Check "kind" is an int naming a Kind, "protocol_version" an int, and
 	#    "payload" a Dictionary; otherwise return null.
-	# 2. For this protocol version, check the payload has exactly the keys listed
-	#    for its kind, each of the listed type (arrays element by element,
-	#    StringName accepted only as StringName); for another version, check only
-	#    that JOIN and REJOIN hold a String "session_token". Otherwise return
-	#    null.
-	# 3. Build the message, set its protocol_version from `data` (not this
-	#    build's), and return it.
-	assert(false, "not implemented: step 3.1")
-	return null
+	# 2. Build the message and set its protocol_version from `data` (not this
+	#    build's).
+	# 3. Return it if its payload can be trusted: in this protocol version,
+	#    exactly the keys listed for its kind, each of the listed type (arrays
+	#    element by element, StringName only as StringName); in another version,
+	#    only JOIN, REJOIN and JOIN_REJECTED with the keys in
+	#    OTHER_VERSION_SHAPES (extra keys allowed). Otherwise return null.
+	var fields_have_their_types: bool = (typeof(data.get("kind")) == TYPE_INT
+			and typeof(data.get("protocol_version")) == TYPE_INT
+			and typeof(data.get("payload")) == TYPE_DICTIONARY)
+	if not fields_have_their_types:
+		return null
+	if not Kind.values().has(data["kind"]):
+		return null
+	var message: ProtocolMessage = ProtocolMessage.new(data["kind"], data["payload"])
+	message.protocol_version = data["protocol_version"]
+	return message if message._has_a_trusted_payload() else null
+
+
+## Whether this message's payload may be trusted: in this protocol version,
+## exactly its kind's shape; in another, one of the kinds in
+## OTHER_VERSION_SHAPES with at least those keys.
+func _has_a_trusted_payload() -> bool:
+	# Plain-English implementation:
+	# 1. This version: the payload must have as many keys as the kind's shape and
+	#    fit it.
+	# 2. Another version: the kind must be in OTHER_VERSION_SHAPES and the
+	#    payload must fit that shape.
+	if protocol_version == PROTOCOL_VERSION:
+		var shape: Dictionary = PAYLOAD_SHAPES[kind]
+		return payload.size() == shape.size() and _fits(shape)
+	return OTHER_VERSION_SHAPES.has(kind) and _fits(OTHER_VERSION_SHAPES[kind])
+
+
+## Whether every key of `shape` is in the payload with a value of its type.
+func _fits(shape: Dictionary) -> bool:
+	# Plain-English implementation:
+	# 1. For each key of the shape: it must be in the payload.
+	# 2. A plain type must equal the value's type; [TYPE_ARRAY, element type]
+	#    needs an Array whose every element has that type.
+	# 3. Return true when every key fits.
+	for key: String in shape:
+		if not payload.has(key):
+			return false
+		var expected: Variant = shape[key]
+		var value: Variant = payload[key]
+		if expected is Array:
+			if typeof(value) != TYPE_ARRAY:
+				return false
+			for element: Variant in value:
+				if typeof(element) != expected[1]:
+					return false
+		elif typeof(value) != expected:
+			return false
+	return true

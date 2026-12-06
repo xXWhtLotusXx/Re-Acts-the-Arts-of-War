@@ -220,8 +220,15 @@ func lobby_summary() -> LobbySummary:
 	# Plain-English implementation:
 	# 1. Return a summary with the stage, the lobby's name and visibility, the
 	#    seated seats in order, and the Artist each has chosen.
-	assert(false, "not implemented: step 4.1")
-	return null
+	var summary: LobbySummary = LobbySummary.new()
+	summary.stage = _stage
+	summary.lobby_name = _lobby_name
+	summary.visibility = _visibility
+	for seat: int in range(SEAT_COUNT):
+		if _seat_connections.has(seat):
+			summary.seated_players.append(seat)
+	summary.artist_choices = _artist_choices.duplicate()
+	return summary
 
 
 ## The host frees a seat whose phone holds it without choosing an Artist (step

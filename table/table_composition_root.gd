@@ -16,6 +16,9 @@ var _table: Node3D
 var _presenter: MatchPresenter
 var _shown_stage: MatchCoordinator.Stage = MatchCoordinator.Stage.WAITING_FOR_CREATOR
 var _has_shown_first_view: bool = false
+## Milliseconds of frame time not yet passed on (frames rarely last a whole
+## number of milliseconds).
+var _leftover_milliseconds: float = 0.0
 
 
 func _ready() -> void:
@@ -28,30 +31,85 @@ func _ready() -> void:
 	#    playmat board, the card rows, the camera, the character parent, the
 	#    scene visual effect player and the announcement layer; then the
 	#    standee factory and the animated presenter over them. Hide the table.
+	#    (The 3D table arrives with step 4.2.)
 	# 4. Connect the table controls' requests to the coordinator's
-	#    remove_seat, end_match and new_lobby.
+	#    remove_seat, end_match and new_lobby. (Step 4.6.)
 	# 5. Open the coordinator; on failure show it on the lobby screen.
-	assert(false, "not implemented: step 4.1")
+	var catalog: CardCatalog = ResourceCardCatalog.new(IMPLEMENTED_ARTISTS)
+
+	var codec: MessageCodec = VariantMessageCodec.new()
+	var discovery: LocalNetworkDiscoveryMessages = LocalNetworkDiscoveryTextMessages.new()
+	var connection_factory: LocalNetworkConnectionFactory = LocalNetworkWebSocketConnectionFactory.new(codec, discovery)
+	var host: TableHost = LocalNetworkTableHost.new(connection_factory, discovery)
+	var session: MatchSession = MatchSession.new(_build_rules_engine(catalog))
+	_coordinator = MatchCoordinator.new(host, session, RandomSessionSecrets.new(), PhonePlayerControllerFactory.new(), IMPLEMENTED_ARTISTS)
+	_join_method = QrCodeJoin.new(LocalNetworkTableFinder.new(connection_factory, discovery))
+
+	var artist_names: Dictionary[StringName, String] = {}
+	for artist_id: StringName in IMPLEMENTED_ARTISTS:
+		artist_names[artist_id] = catalog.artist(artist_id).name
+	_lobby = TableLobbyScreen.new(artist_names)
+	add_child(_lobby)
+
+	var opened: Error = _coordinator.open()
+	if opened != OK:
+		_lobby.show_open_failure(error_string(opened))
 
 
 func _process(delta: float) -> void:
 	# Plain-English implementation:
-	# 1. Turn delta into whole milliseconds and poll the coordinator with them.
+	# 1. Turn delta into whole milliseconds (carrying the fraction to the next
+	#    frame) and poll the coordinator with them.
 	# 2. Before the match: show the lobby summary and the QR text the join
 	#    method makes from the coordinator's ticket.
 	# 3. When the match starts: hide the lobby, show the table, and show the
-	#    first table view at once.
+	#    first table view at once. (Step 4.2.)
 	# 4. During the match: when events arrived since the last frame, present
 	#    them with the table view after them (never an empty batch, so the
 	#    presenter settles only after real changes); advance the presenter
-	#    every frame.
+	#    every frame. (Step 4.2.)
 	# 5. When the coordinator goes back to a lobby stage (the match was ended
 	#    or a new lobby started): hide the table and show the lobby again.
-	# 6. Update the table controls for the coordinator's summary.
-	assert(false, "not implemented: step 4.1")
+	#    (Step 4.6.)
+	# 6. Update the table controls for the coordinator's summary. (Step 4.6.)
+	_leftover_milliseconds += delta * 1000.0
+	var elapsed_milliseconds: int = int(_leftover_milliseconds)
+	_leftover_milliseconds -= elapsed_milliseconds
+	_coordinator.poll(elapsed_milliseconds)
+
+	var summary: LobbySummary = _coordinator.lobby_summary()
+	if _is_lobby_stage(summary.stage):
+		_lobby.show_lobby(summary, _join_method.qr_text_for(_coordinator.ticket()))
+	_shown_stage = summary.stage
 
 
 func _exit_tree() -> void:
 	# Plain-English implementation:
 	# 1. Close the coordinator, so phones are told and sockets released.
-	assert(false, "not implemented: step 4.1")
+	if _coordinator != null:
+		_coordinator.close()
+
+
+func _is_lobby_stage(stage: MatchCoordinator.Stage) -> bool:
+	# Plain-English implementation:
+	# 1. Return whether the stage is before the match: waiting for a creator,
+	#    creating, or the lobby.
+	return stage in [MatchCoordinator.Stage.WAITING_FOR_CREATOR, MatchCoordinator.Stage.CREATING, MatchCoordinator.Stage.LOBBY]
+
+
+## The rules engine with every rule the game uses, as the engine's own tests
+## build it.
+func _build_rules_engine(catalog: CardCatalog) -> RulesEngine:
+	# Plain-English implementation:
+	# 1. Build the damage rules (with the Block token's hit modifier), the deck
+	#    and Masterpiece rules, the effect context factory and the replaying
+	#    effect runner.
+	# 2. Build the chain rules and phase rules over them, and return the React
+	#    rules engine over all of it.
+	var damage_rules: DamageRules = ReactDamageRules.new([BlockTokenHitModifier.new()])
+	var masterpiece_rules: MasterpieceRules = ReactMasterpieceRules.new()
+	var context_factory: EffectContextFactory = RecordedEffectContextFactory.new(catalog, damage_rules, masterpiece_rules, ReactDeckRules.new(damage_rules))
+	var effect_runner: EffectRunner = ReplayingEffectRunner.new(catalog, context_factory)
+	var chain_rules: ChainRules = ReactChainRules.new(catalog, effect_runner)
+	var phase_rules: PhaseRules = ReactPhaseRules.new(catalog, chain_rules, masterpiece_rules, effect_runner, ReactDeckRules.new(damage_rules))
+	return ReactRulesEngine.new(catalog, phase_rules, chain_rules, effect_runner)

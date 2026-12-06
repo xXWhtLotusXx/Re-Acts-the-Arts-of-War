@@ -13,4 +13,4 @@ var session_token: String
 func _init(join_session_token: String) -> void:
 	# Plain-English implementation:
 	# 1. Keep the session token.
-	assert(false, "not implemented: step 3.2")
+	session_token = join_session_token

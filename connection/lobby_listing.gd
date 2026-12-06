@@ -31,4 +31,7 @@ var seats_free: int
 func _init(listed_session_token: String, listed_lobby_name: String, listed_visibility: Visibility, listed_seats_free: int) -> void:
 	# Plain-English implementation:
 	# 1. Keep the session token, lobby name, visibility and free seats.
-	assert(false, "not implemented: step 3.2")
+	session_token = listed_session_token
+	lobby_name = listed_lobby_name
+	visibility = listed_visibility
+	seats_free = listed_seats_free

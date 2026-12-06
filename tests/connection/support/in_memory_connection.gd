@@ -6,30 +6,36 @@ extends PlayerConnection
 ## receives is exactly what it would receive over the network.
 
 var _codec: MessageCodec
-var _other_end: InMemoryConnection
+## The far end, held weakly: the two ends would otherwise keep each other alive
+## for ever.
+var _other_end_reference: WeakRef
 var _inbox: Array[PackedByteArray] = []
 var _received: Array[ProtocolMessage] = []
 var _closed: bool = false
+var _all_received_bytes: Array[PackedByteArray] = []
 
 
 func _init(codec: MessageCodec) -> void:
 	# Plain-English implementation:
 	# 1. Keep the codec.
-	assert(false, "not implemented: step 3.2")
+	_codec = codec
 
 
 ## Joins two fresh ends into one open pipe.
 func link_to(other_end: InMemoryConnection) -> void:
 	# Plain-English implementation:
 	# 1. Point each end at the other.
-	assert(false, "not implemented: step 3.2")
+	_other_end_reference = weakref(other_end)
+	other_end._other_end_reference = weakref(self)
 
 
 func send(message: ProtocolMessage) -> void:
 	# Plain-English implementation:
 	# 1. Unless closed, encode the message and put the bytes in the other end's
 	#    inbox.
-	assert(false, "not implemented: step 3.2")
+	if is_closed():
+		return
+	_other_end().receive_raw(_codec.encode(message))
 
 
 func poll(_elapsed_milliseconds: int) -> void:
@@ -37,34 +43,42 @@ func poll(_elapsed_milliseconds: int) -> void:
 	# 1. Decode every byte string in the inbox, in order, keeping the messages;
 	#    bytes that don't decode close this end, as a real connection would.
 	# 2. Empty the inbox.
-	assert(false, "not implemented: step 3.2")
+	for bytes: PackedByteArray in _inbox:
+		var message: ProtocolMessage = _codec.decode(bytes)
+		if message == null:
+			close()
+			break
+		_received.append(message)
+	_inbox.clear()
 
 
 func take_messages() -> Array[ProtocolMessage]:
 	# Plain-English implementation:
 	# 1. Return the received messages in order and forget them.
-	assert(false, "not implemented: step 3.2")
-	return []
+	var taken: Array[ProtocolMessage] = _received
+	_received = []
+	return taken
 
 
 func is_open() -> bool:
 	# Plain-English implementation:
 	# 1. Return true when linked and neither end is closed.
-	assert(false, "not implemented: step 3.2")
-	return false
+	return _other_end() != null and not is_closed()
 
 
 func is_closed() -> bool:
 	# Plain-English implementation:
-	# 1. Return true when this end or the other end was closed.
-	assert(false, "not implemented: step 3.2")
-	return false
+	# 1. Return true when this end or the other end was closed, or the other end
+	#    is gone.
+	var other: InMemoryConnection = _other_end()
+	return _closed or (_other_end_reference != null and (other == null or other._closed))
 
 
 func close() -> void:
 	# Plain-English implementation:
 	# 1. Mark this end closed (the other end then sees it closed too).
-	assert(false, "not implemented: step 3.2")
+	_closed = true
+	_inbox.clear()
 
 
 ## Every byte string this end has been sent, in order, for the non-interference
@@ -72,8 +86,7 @@ func close() -> void:
 func received_bytes() -> Array[PackedByteArray]:
 	# Plain-English implementation:
 	# 1. Return a copy of every byte string that reached this end, in order.
-	assert(false, "not implemented: step 3.2")
-	return []
+	return _all_received_bytes.duplicate()
 
 
 ## Puts raw bytes in this end's inbox, as if the other end had sent them (for
@@ -81,4 +94,24 @@ func received_bytes() -> Array[PackedByteArray]:
 func receive_raw(bytes: PackedByteArray) -> void:
 	# Plain-English implementation:
 	# 1. Add the bytes to the inbox, unless this end is closed.
-	assert(false, "not implemented: step 3.2")
+	if is_closed():
+		return
+	_inbox.append(bytes)
+	_all_received_bytes.append(bytes)
+
+
+## Sends raw bytes to the other end, as a hostile phone might.
+func send_raw(bytes: PackedByteArray) -> void:
+	# Plain-English implementation:
+	# 1. Unless closed, put the bytes in the other end's inbox as they are.
+	if is_closed():
+		return
+	_other_end().receive_raw(bytes)
+
+
+func _other_end() -> InMemoryConnection:
+	# Plain-English implementation:
+	# 1. Return the far end, or null before linking or once it is gone.
+	if _other_end_reference == null:
+		return null
+	return _other_end_reference.get_ref() as InMemoryConnection

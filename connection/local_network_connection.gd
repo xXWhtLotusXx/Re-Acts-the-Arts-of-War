@@ -21,14 +21,20 @@ var _received: Array[ProtocolMessage] = []
 func _init(socket: WebSocketPeer, codec: MessageCodec) -> void:
 	# Plain-English implementation:
 	# 1. Keep the socket and the codec.
-	assert(false, "not implemented: step 3.2")
+	_socket = socket
+	_codec = codec
 
 
 func send(message: ProtocolMessage) -> void:
 	# Plain-English implementation:
 	# 1. If the socket is open, send the encoded message as one binary WebSocket
 	#    message; otherwise queue it for when it opens (dropped if it closes).
-	assert(false, "not implemented: step 3.2")
+	if is_closed():
+		return
+	if is_open():
+		_socket.put_packet(_codec.encode(message))
+	else:
+		_outgoing.append(message)
 
 
 func poll(_elapsed_milliseconds: int) -> void:
@@ -38,31 +44,42 @@ func poll(_elapsed_milliseconds: int) -> void:
 	# 3. Decode every waiting packet and keep the messages; close the socket on
 	#    bytes that don't decode, or once more than MOST_WAITING_MESSAGES are
 	#    kept undelivered (flooding).
-	assert(false, "not implemented: step 3.2")
+	_socket.poll()
+	if not is_open():
+		return
+	for waiting: ProtocolMessage in _outgoing:
+		_socket.put_packet(_codec.encode(waiting))
+	_outgoing.clear()
+	while _socket.get_available_packet_count() > 0:
+		var message: ProtocolMessage = _codec.decode(_socket.get_packet())
+		if message == null or _received.size() >= MOST_WAITING_MESSAGES:
+			close()
+			return
+		_received.append(message)
 
 
 func take_messages() -> Array[ProtocolMessage]:
 	# Plain-English implementation:
 	# 1. Return the received messages in order and forget them.
-	assert(false, "not implemented: step 3.2")
-	return []
+	var taken: Array[ProtocolMessage] = _received
+	_received = []
+	return taken
 
 
 func is_open() -> bool:
 	# Plain-English implementation:
 	# 1. Return whether the socket's state is open.
-	assert(false, "not implemented: step 3.2")
-	return false
+	return _socket.get_ready_state() == WebSocketPeer.STATE_OPEN
 
 
 func is_closed() -> bool:
 	# Plain-English implementation:
 	# 1. Return whether the socket's state is closed.
-	assert(false, "not implemented: step 3.2")
-	return false
+	return _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED
 
 
 func close() -> void:
 	# Plain-English implementation:
 	# 1. Close the socket (normal closure) and drop queued messages.
-	assert(false, "not implemented: step 3.2")
+	_socket.close(1000)
+	_outgoing.clear()

@@ -40,6 +40,9 @@ const MOST_WAITING_CONNECTIONS: int = 8
 ## trying many quickly.
 const WRONG_PASSWORDS_ALLOWED: int = 5
 const LOCKED_OUT_MILLISECONDS: int = 60000
+## A refused connection is closed this long after its JOIN_REJECTED, so the
+## refusal arrives first (closing at once can drop it on a real connection).
+const CLOSE_REFUSED_AFTER_MILLISECONDS: int = 1000
 
 var _host: TableHost
 var _session: MatchSession
@@ -62,6 +65,11 @@ var _controllers: Dictionary[int, PlayerController] = {}
 var _artist_choices: Dictionary[int, StringName] = {}
 var _waiting_connections: Array[PlayerConnection] = []
 var _waiting_ages: Array[int] = []
+var _refused_connections: Array[PlayerConnection] = []
+var _refused_ages: Array[int] = []
+## Seat -> milliseconds since its phone was last heard from, before the match
+## (the controllers watch it once the match starts).
+var _seat_silences: Dictionary[int, int] = {}
 var _table_events: Array[GameEvent] = []
 
 
@@ -70,7 +78,11 @@ func _init(host: TableHost, session: MatchSession, secrets: SessionSecrets, cont
 	# Plain-English implementation:
 	# 1. Keep the host, the match session, the session secrets, the controller
 	#    factory and the Artists that may be chosen.
-	assert(false, "not implemented: step 3.2")
+	_host = host
+	_session = session
+	_secrets = secrets
+	_controller_factory = controller_factory
+	_artist_ids = artist_ids.duplicate()
 
 
 ## Opens the table for phones. OK, or why it couldn't open (for the lobby screen
@@ -80,8 +92,10 @@ func open() -> Error:
 	# 1. Make a new ticket from the session secrets and open the host with it.
 	# 2. Advertise the table as waiting for a creator.
 	# 3. Return the host's result.
-	assert(false, "not implemented: step 3.2")
-	return FAILED
+	_ticket = _secrets.new_ticket()
+	var opened: Error = _host.open(_ticket)
+	_advertise()
+	return opened
 
 
 ## The ticket the table's lobby screen shows as a QR code (through the
@@ -89,8 +103,7 @@ func open() -> Error:
 func ticket() -> JoinTicket:
 	# Plain-English implementation:
 	# 1. Return the ticket made by open().
-	assert(false, "not implemented: step 3.2")
-	return null
+	return _ticket
 
 
 ## Moves everything along; call once a frame with the milliseconds since the
@@ -135,14 +148,29 @@ func poll(elapsed_milliseconds: int) -> void:
 	#    resumes the match: _rejoin_with.)
 	# 8. FINISHED: poll every controller and refuse each answer with
 	#    ANSWER_REJECTED (GAME_ALREADY_OVER).
-	assert(false, "not implemented: step 3.2")
+	_host.poll(elapsed_milliseconds)
+	for connection: PlayerConnection in _host.take_new_connections():
+		_waiting_connections.append(connection)
+		_waiting_ages.append(0)
+	while _waiting_connections.size() > MOST_WAITING_CONNECTIONS:
+		_waiting_connections.pop_front().close()
+		_waiting_ages.pop_front()
+	_locked_out_milliseconds = maxi(0, _locked_out_milliseconds - elapsed_milliseconds)
+	_poll_refused_connections(elapsed_milliseconds)
+	_poll_waiting_connections(elapsed_milliseconds)
+	match _stage:
+		Stage.CREATING:
+			_poll_creator(elapsed_milliseconds)
+		Stage.LOBBY:
+			_poll_lobby(elapsed_milliseconds)
+		Stage.PLAYING, Stage.PAUSED, Stage.FINISHED:
+			_poll_match(elapsed_milliseconds)
 
 
 func stage() -> Stage:
 	# Plain-English implementation:
 	# 1. Return the current stage.
-	assert(false, "not implemented: step 3.2")
-	return Stage.WAITING_FOR_CREATOR
+	return _stage
 
 
 ## What the shared table screen may see now (GameView.TABLE), or null before
@@ -150,8 +178,9 @@ func stage() -> Stage:
 func table_view() -> GameView:
 	# Plain-English implementation:
 	# 1. Return the session state's view for the table, or null before the match.
-	assert(false, "not implemented: step 3.2")
-	return null
+	if _stage in [Stage.WAITING_FOR_CREATOR, Stage.CREATING, Stage.LOBBY]:
+		return null
+	return _session.current().state.view_for(GameView.TABLE)
 
 
 ## The events since the last call, as the table may see them, for the table's
@@ -159,8 +188,9 @@ func table_view() -> GameView:
 func take_table_events() -> Array[GameEvent]:
 	# Plain-English implementation:
 	# 1. Return the kept table events in order and forget them.
-	assert(false, "not implemented: step 3.2")
-	return []
+	var taken: Array[GameEvent] = _table_events
+	_table_events = []
+	return taken
 
 
 ## A JOIN on a waiting connection: {"session_token", "password"}.
@@ -182,7 +212,37 @@ func _join_with(connection: PlayerConnection, message: ProtocolMessage) -> void:
 	# 5. Otherwise seat it in the free seat with a new seat token, reply
 	#    JOIN_ACCEPTED with creates_lobby false; every seated phone then gets
 	#    LOBBY_UPDATE, and the advertised listing is updated.
-	assert(false, "not implemented: step 3.2")
+	if message.protocol_version != ProtocolMessage.PROTOCOL_VERSION:
+		_refuse(connection, ProtocolMessage.JoinRejection.VERSION_MISMATCH)
+		return
+	if message.payload["session_token"] != _ticket.session_token:
+		_refuse(connection, ProtocolMessage.JoinRejection.WRONG_SESSION)
+		return
+	if _stage == Stage.WAITING_FOR_CREATOR:
+		_seat(connection, 0, true)
+		_stage = Stage.CREATING
+		return
+	if _stage == Stage.CREATING:
+		_refuse(connection, ProtocolMessage.JoinRejection.LOBBY_NOT_READY)
+		return
+	var free_seat: int = _first_free_seat()
+	if _stage != Stage.LOBBY or free_seat == -1:
+		_refuse(connection, ProtocolMessage.JoinRejection.TABLE_FULL)
+		return
+	if _visibility == LobbyListing.Visibility.PRIVATE:
+		if _locked_out_milliseconds > 0:
+			_refuse(connection, ProtocolMessage.JoinRejection.TOO_MANY_ATTEMPTS)
+			return
+		if message.payload["password"] != _password:
+			_wrong_passwords += 1
+			if _wrong_passwords >= WRONG_PASSWORDS_ALLOWED:
+				_wrong_passwords = 0
+				_locked_out_milliseconds = LOCKED_OUT_MILLISECONDS
+			_refuse(connection, ProtocolMessage.JoinRejection.WRONG_PASSWORD)
+			return
+		_wrong_passwords = 0
+	_seat(connection, free_seat, false)
+	_lobby_changed()
 
 
 func _show_step(result: StepResult) -> void:
@@ -190,7 +250,13 @@ func _show_step(result: StepResult) -> void:
 	# 1. Show each seat's controller view_for(its player) and the step's events
 	#    as that player may see them.
 	# 2. Keep the events as the table may see them for take_table_events.
-	assert(false, "not implemented: step 3.2")
+	for seat: int in _controllers:
+		var seen_events: Array[GameEvent] = []
+		for event: GameEvent in result.events:
+			seen_events.append(event.as_seen_by(seat))
+		_controllers[seat].show_step(result.state.view_for(seat), seen_events)
+	for event: GameEvent in result.events:
+		_table_events.append(event.as_seen_by(GameView.TABLE))
 
 
 ## A REJOIN on a waiting connection: {"session_token", "seat_token"}.
@@ -219,3 +285,333 @@ func _pause_for(absent_seats: Array[int]) -> void:
 	#    absent seats. Answers that arrive meanwhile wait in the controllers and
 	#    are applied in order once play resumes.
 	assert(false, "not implemented: step 3.3")
+
+
+## Waiting connections: the first message decides (see poll, step 2).
+func _poll_waiting_connections(elapsed_milliseconds: int) -> void:
+	# Plain-English implementation:
+	# 1. Poll each waiting connection and age it.
+	# 2. With a message: a JOIN or REJOIN is handled, anything else closes it;
+	#    either way it stops waiting (later messages are dropped).
+	# 3. Without one: drop it if closed; close it once it has waited
+	#    JOIN_WITHIN_MILLISECONDS; otherwise keep it waiting.
+	var still_waiting: Array[PlayerConnection] = []
+	var still_waiting_ages: Array[int] = []
+	for index: int in range(_waiting_connections.size()):
+		var connection: PlayerConnection = _waiting_connections[index]
+		var age: int = _waiting_ages[index] + elapsed_milliseconds
+		connection.poll(elapsed_milliseconds)
+		var messages: Array[ProtocolMessage] = connection.take_messages()
+		if not messages.is_empty():
+			var first: ProtocolMessage = messages[0]
+			if first.kind == ProtocolMessage.Kind.JOIN:
+				_join_with(connection, first)
+			elif first.kind == ProtocolMessage.Kind.REJOIN:
+				_rejoin_with(connection, first)
+			else:
+				connection.close()
+		elif connection.is_closed():
+			continue
+		elif age > JOIN_WITHIN_MILLISECONDS:
+			connection.close()
+		else:
+			still_waiting.append(connection)
+			still_waiting_ages.append(age)
+	_waiting_connections = still_waiting
+	_waiting_ages = still_waiting_ages
+
+
+func _poll_refused_connections(elapsed_milliseconds: int) -> void:
+	# Plain-English implementation:
+	# 1. Poll each refused connection (so its refusal goes out) and age it.
+	# 2. Close and forget it once CLOSE_REFUSED_AFTER_MILLISECONDS have passed or
+	#    the phone has closed it already.
+	var still_refused: Array[PlayerConnection] = []
+	var still_refused_ages: Array[int] = []
+	for index: int in range(_refused_connections.size()):
+		var connection: PlayerConnection = _refused_connections[index]
+		var age: int = _refused_ages[index] + elapsed_milliseconds
+		connection.poll(elapsed_milliseconds)
+		connection.take_messages()
+		if connection.is_closed() or age >= CLOSE_REFUSED_AFTER_MILLISECONDS:
+			connection.close()
+		else:
+			still_refused.append(connection)
+			still_refused_ages.append(age)
+	_refused_connections = still_refused
+	_refused_ages = still_refused_ages
+
+
+## Sends JOIN_REJECTED, then closes the connection a moment later.
+func _refuse(connection: PlayerConnection, reason: ProtocolMessage.JoinRejection) -> void:
+	# Plain-English implementation:
+	# 1. Send JOIN_REJECTED with the reason.
+	# 2. Keep the connection among the refused, to be closed shortly.
+	connection.send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_REJECTED, {"reason": reason}))
+	_refused_connections.append(connection)
+	_refused_ages.append(0)
+
+
+## Seats a phone with a new seat token and tells it so.
+func _seat(connection: PlayerConnection, seat: int, creates_lobby: bool) -> void:
+	# Plain-English implementation:
+	# 1. Keep the connection as the seat's, with a new seat token and no silence.
+	# 2. Send JOIN_ACCEPTED with the seat, its token and whether it creates the
+	#    lobby.
+	_seat_connections[seat] = connection
+	_seat_tokens[seat] = _secrets.new_seat_token()
+	_seat_silences[seat] = 0
+	connection.send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_ACCEPTED, {
+		"seat": seat,
+		"seat_token": _seat_tokens[seat],
+		"creates_lobby": creates_lobby,
+	}))
+
+
+func _first_free_seat() -> int:
+	# Plain-English implementation:
+	# 1. Return the first seat with no phone, or -1 when both are taken.
+	for seat: int in range(SEAT_COUNT):
+		if not _seat_connections.has(seat):
+			return seat
+	return -1
+
+
+## Polls the seated phones before the match: frees each seat whose phone is
+## gone, and returns each remaining seat's messages (STILL_HERE left out).
+func _poll_seats(elapsed_milliseconds: int) -> Dictionary[int, Array]:
+	# Plain-English implementation:
+	# 1. For each seat in order: poll its connection, add to its silence, and
+	#    take its messages; any message resets the silence.
+	# 2. A seat whose connection closed, or that was silent longer than
+	#    SILENCE_LIMIT_MILLISECONDS, is freed.
+	# 3. Return the remaining seats' messages other than STILL_HERE.
+	var messages_by_seat: Dictionary[int, Array] = {}
+	for seat: int in range(SEAT_COUNT):
+		if not _seat_connections.has(seat):
+			continue
+		var connection: PlayerConnection = _seat_connections[seat]
+		connection.poll(elapsed_milliseconds)
+		_seat_silences[seat] += elapsed_milliseconds
+		var kept: Array[ProtocolMessage] = []
+		for message: ProtocolMessage in connection.take_messages():
+			_seat_silences[seat] = 0
+			if message.kind != ProtocolMessage.Kind.STILL_HERE:
+				kept.append(message)
+		if connection.is_closed() or _seat_silences[seat] > ProtocolMessage.SILENCE_LIMIT_MILLISECONDS:
+			_free_seat(seat)
+			continue
+		messages_by_seat[seat] = kept
+	return messages_by_seat
+
+
+func _free_seat(seat: int) -> void:
+	# Plain-English implementation:
+	# 1. Close the seat's connection and forget it, its token, its silence and
+	#    its Artist choice.
+	_seat_connections[seat].close()
+	_seat_connections.erase(seat)
+	_seat_tokens.erase(seat)
+	_seat_silences.erase(seat)
+	_artist_choices.erase(seat)
+
+
+## CREATING: the creator's CREATE_LOBBY.
+func _poll_creator(elapsed_milliseconds: int) -> void:
+	# Plain-English implementation:
+	# 1. Poll the seats; if the creator is gone, go back to WAITING_FOR_CREATOR.
+	# 2. For each CREATE_LOBBY from the creator: refuse bad settings with
+	#    LOBBY_SETTINGS_REFUSED; good ones create the lobby (see poll, step 3).
+	#    Other messages are dropped.
+	var messages_by_seat: Dictionary[int, Array] = _poll_seats(elapsed_milliseconds)
+	if not messages_by_seat.has(0):
+		_reset_to_waiting_for_creator()
+		return
+	for message: ProtocolMessage in messages_by_seat[0]:
+		if message.kind != ProtocolMessage.Kind.CREATE_LOBBY or _stage != Stage.CREATING:
+			continue
+		var problem: int = _problem_with(message.payload)
+		if problem != -1:
+			_seat_connections[0].send(ProtocolMessage.new(ProtocolMessage.Kind.LOBBY_SETTINGS_REFUSED, {"problem": problem}))
+			continue
+		_lobby_name = message.payload["lobby_name"]
+		_visibility = message.payload["visibility"]
+		_password = message.payload["password"]
+		_stage = Stage.LOBBY
+		_lobby_changed()
+
+
+## The problem with a CREATE_LOBBY's settings, or -1 when they are good.
+func _problem_with(settings: Dictionary) -> int:
+	# Plain-English implementation:
+	# 1. A name that is empty (after trimming spaces) or longer than
+	#    LONGEST_LOBBY_NAME is BAD_NAME.
+	# 2. A visibility other than PUBLIC or PRIVATE is BAD_VISIBILITY.
+	# 3. PUBLIC with any password, or PRIVATE with a password shorter than
+	#    SHORTEST_PASSWORD or longer than LONGEST_PASSWORD, is BAD_PASSWORD.
+	# 4. Otherwise there is no problem.
+	var lobby_name: String = settings["lobby_name"]
+	if lobby_name.strip_edges().is_empty() or lobby_name.length() > LobbyListing.LONGEST_LOBBY_NAME:
+		return ProtocolMessage.LobbySettingsProblem.BAD_NAME
+	var visibility: int = settings["visibility"]
+	if visibility != LobbyListing.Visibility.PUBLIC and visibility != LobbyListing.Visibility.PRIVATE:
+		return ProtocolMessage.LobbySettingsProblem.BAD_VISIBILITY
+	var password: String = settings["password"]
+	if visibility == LobbyListing.Visibility.PUBLIC and not password.is_empty():
+		return ProtocolMessage.LobbySettingsProblem.BAD_PASSWORD
+	if visibility == LobbyListing.Visibility.PRIVATE and (password.length() < LobbyListing.SHORTEST_PASSWORD or password.length() > LobbyListing.LONGEST_PASSWORD):
+		return ProtocolMessage.LobbySettingsProblem.BAD_PASSWORD
+	return -1
+
+
+## LOBBY: seats coming and going, and Artist choices.
+func _poll_lobby(elapsed_milliseconds: int) -> void:
+	# Plain-English implementation:
+	# 1. Poll the seats. If both are now empty, the lobby is gone: go back to
+	#    WAITING_FOR_CREATOR.
+	# 2. Each CHOOSE_ARTIST, seat 0 first: refuse an Artist not among the choices
+	#    or already chosen by the other seat (ARTIST_REFUSED); otherwise it is
+	#    the seat's choice. Other messages are dropped.
+	# 3. After any change, send every seated phone LOBBY_UPDATE and update the
+	#    advertised listing.
+	# 4. When both seats are present and have chosen, start the match.
+	var seats_before: int = _seat_connections.size()
+	var messages_by_seat: Dictionary[int, Array] = _poll_seats(elapsed_milliseconds)
+	if _seat_connections.is_empty():
+		_reset_to_waiting_for_creator()
+		return
+	var changed: bool = _seat_connections.size() != seats_before
+	for seat: int in messages_by_seat:
+		for message: ProtocolMessage in messages_by_seat[seat]:
+			if message.kind != ProtocolMessage.Kind.CHOOSE_ARTIST:
+				continue
+			var artist_id: StringName = message.payload["artist_id"]
+			if not _artist_ids.has(artist_id) or _artist_choices.get(1 - seat, &"") == artist_id:
+				_seat_connections[seat].send(ProtocolMessage.new(ProtocolMessage.Kind.ARTIST_REFUSED, {"artist_id": artist_id}))
+				continue
+			_artist_choices[seat] = artist_id
+			changed = true
+	if changed:
+		_lobby_changed()
+	if _seat_connections.size() == SEAT_COUNT and _artist_choices.size() == SEAT_COUNT:
+		_start_match()
+
+
+## Tells every seated phone how the lobby stands, and updates the listing.
+func _lobby_changed() -> void:
+	# Plain-English implementation:
+	# 1. Send every seated phone LOBBY_UPDATE: the lobby's name and visibility,
+	#    which seats are taken and which Artists are chosen (never the password).
+	# 2. Advertise the lobby with its free seats.
+	var seats_present: Array[bool] = []
+	var artists_chosen: Array[StringName] = []
+	for seat: int in range(SEAT_COUNT):
+		seats_present.append(_seat_connections.has(seat))
+		artists_chosen.append(_artist_choices.get(seat, &""))
+	var update: ProtocolMessage = ProtocolMessage.new(ProtocolMessage.Kind.LOBBY_UPDATE, {
+		"lobby_name": _lobby_name,
+		"visibility": _visibility,
+		"seats_present": seats_present,
+		"artists_chosen": artists_chosen,
+	})
+	for seat: int in _seat_connections:
+		_seat_connections[seat].send(update)
+	_advertise()
+
+
+## The listing phones see for this table now.
+func _advertise() -> void:
+	# Plain-English implementation:
+	# 1. Advertise the session token, the lobby name, the visibility and the free
+	#    seats (none once the match has started).
+	var seats_free: int = SEAT_COUNT - _seat_connections.size()
+	if _stage in [Stage.PLAYING, Stage.PAUSED, Stage.FINISHED]:
+		seats_free = 0
+	_host.advertise(LobbyListing.new(_ticket.session_token, _lobby_name, _visibility, seats_free))
+
+
+func _reset_to_waiting_for_creator() -> void:
+	# Plain-English implementation:
+	# 1. Free every seat, forget the lobby's settings and the password count, and
+	#    advertise the table as waiting for a creator.
+	for seat: int in _seat_connections.keys():
+		_free_seat(seat)
+	_stage = Stage.WAITING_FOR_CREATOR
+	_lobby_name = ""
+	_visibility = LobbyListing.Visibility.WAITING_FOR_CREATOR
+	_password = ""
+	_wrong_passwords = 0
+	_advertise()
+
+
+func _start_match() -> void:
+	# Plain-English implementation:
+	# 1. Make each seat's controller with the factory.
+	# 2. Start the session: seat 0's Artist against seat 1's, a new seed from the
+	#    session secrets, a coin flip for the first player.
+	# 3. The stage becomes PLAYING (FINISHED if the match somehow ended at once);
+	#    advertise no free seats; show the first step.
+	for seat: int in _seat_connections:
+		_controllers[seat] = _controller_factory.phone_controller(_seat_connections[seat])
+	var setup: MatchSetup = MatchSetup.new(_artist_choices[0], _artist_choices[1], _secrets.new_match_seed(),
+			RuleSettings.new(RuleSettings.FirstPlayerSelection.COIN_FLIP))
+	var result: StepResult = _session.start(setup)
+	_stage = Stage.PLAYING if result.state.outcome == GameState.Outcome.IN_PROGRESS else Stage.FINISHED
+	_advertise()
+	_show_step(result)
+
+
+## PLAYING, PAUSED and FINISHED: answers, drops and the end.
+func _poll_match(elapsed_milliseconds: int) -> void:
+	# Plain-English implementation:
+	# 1. Poll every controller.
+	# 2. FINISHED: refuse every answer with GAME_ALREADY_OVER; nothing else.
+	# 3. PLAYING with an absent seat: pause for the absent seats.
+	# 4. PAUSED: nothing more (answers wait in the controllers).
+	# 5. PLAYING: seat 0 then seat 1, apply each waiting answer while still
+	#    playing.
+	for seat: int in _controllers:
+		_controllers[seat].poll(elapsed_milliseconds)
+	if _stage == Stage.FINISHED:
+		for seat: int in _controllers:
+			var late: SeatAnswer = _controllers[seat].take_answer()
+			while late != null:
+				_send_rejection(seat, late.choice_id, StepResult.Rejection.GAME_ALREADY_OVER)
+				late = _controllers[seat].take_answer()
+		return
+	if _stage == Stage.PLAYING:
+		var absent_seats: Array[int] = []
+		for seat: int in range(SEAT_COUNT):
+			if not _controllers[seat].is_present():
+				absent_seats.append(seat)
+		if not absent_seats.is_empty():
+			_pause_for(absent_seats)
+	for seat: int in range(SEAT_COUNT):
+		while _stage == Stage.PLAYING:
+			var answer: SeatAnswer = _controllers[seat].take_answer()
+			if answer == null:
+				break
+			_apply(seat, answer)
+
+
+## Applies one seat's answer as a Command with that seat's own player.
+func _apply(seat: int, answer: SeatAnswer) -> void:
+	# Plain-English implementation:
+	# 1. Make the Command with the seat's player, the answer's choice id and
+	#    option index, and apply it through the session.
+	# 2. A rejection goes back to that phone alone; nothing else changes.
+	# 3. Otherwise show the step, and if the match is over the stage becomes
+	#    FINISHED.
+	var result: StepResult = _session.apply(Command.new(seat, answer.choice_id, answer.option_index))
+	if result.rejection != StepResult.Rejection.NONE:
+		_send_rejection(seat, answer.choice_id, result.rejection)
+		return
+	_show_step(result)
+	if result.state.outcome != GameState.Outcome.IN_PROGRESS:
+		_stage = Stage.FINISHED
+
+
+func _send_rejection(seat: int, choice_id: int, reason: StepResult.Rejection) -> void:
+	# Plain-English implementation:
+	# 1. Send that seat's phone ANSWER_REJECTED with the choice id and reason.
+	_seat_connections[seat].send(ProtocolMessage.new(ProtocolMessage.Kind.ANSWER_REJECTED, {"choice_id": choice_id, "reason": reason}))

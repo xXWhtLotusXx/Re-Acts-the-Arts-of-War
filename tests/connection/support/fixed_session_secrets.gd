@@ -14,25 +14,24 @@ var _seat_tokens_made: int = 0
 func _init(session_suffix: String, match_seed: int) -> void:
 	# Plain-English implementation:
 	# 1. Keep the session token's suffix and the match seed.
-	assert(false, "not implemented: step 3.2")
+	_session_suffix = session_suffix
+	_match_seed = match_seed
 
 
 func new_ticket() -> JoinTicket:
 	# Plain-English implementation:
 	# 1. Return a ticket with the token "5e55" + the suffix.
-	assert(false, "not implemented: step 3.2")
-	return null
+	return JoinTicket.new("5e55" + _session_suffix)
 
 
 func new_seat_token() -> String:
 	# Plain-English implementation:
 	# 1. Count one more seat token and return "5ea7" + the count.
-	assert(false, "not implemented: step 3.2")
-	return ""
+	_seat_tokens_made += 1
+	return "5ea7%d" % _seat_tokens_made
 
 
 func new_match_seed() -> int:
 	# Plain-English implementation:
 	# 1. Return the kept match seed.
-	assert(false, "not implemented: step 3.2")
-	return 0
+	return _match_seed

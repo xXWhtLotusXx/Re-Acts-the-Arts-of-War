@@ -14,15 +14,14 @@ var _finder: TableFinder
 func _init(finder: TableFinder) -> void:
 	# Plain-English implementation:
 	# 1. Keep the table finder.
-	assert(false, "not implemented: step 3.2")
+	_finder = finder
 
 
 func qr_text_for(ticket: JoinTicket) -> String:
 	# Plain-English implementation:
 	# 1. Return QR_PREFIX + "token=<session token>" (tokens are lowercase
 	#    hexadecimal, see SessionSecrets, so nothing needs escaping).
-	assert(false, "not implemented: step 3.2")
-	return ""
+	return QR_PREFIX + "token=" + ticket.session_token
 
 
 func ticket_from_qr_text(text: String) -> JoinTicket:
@@ -31,38 +30,51 @@ func ticket_from_qr_text(text: String) -> JoinTicket:
 	# 2. Split the rest on "&" into key=value pairs; require exactly one
 	#    "token", non-empty lowercase hexadecimal; otherwise return null.
 	# 3. Return the ticket.
-	assert(false, "not implemented: step 3.2")
-	return null
+	if not text.begins_with(QR_PREFIX):
+		return null
+	var pairs: PackedStringArray = text.substr(QR_PREFIX.length()).split("&")
+	if pairs.size() != 1 or not pairs[0].begins_with("token="):
+		return null
+	var token: String = pairs[0].substr("token=".length())
+	if token.is_empty() or not _is_lowercase_hexadecimal(token):
+		return null
+	return JoinTicket.new(token)
 
 
 func ticket_for(listing: LobbyListing) -> JoinTicket:
 	# Plain-English implementation:
 	# 1. Return a ticket with the listing's session token.
-	assert(false, "not implemented: step 3.2")
-	return null
+	return JoinTicket.new(listing.session_token)
 
 
 func search_for_lobbies() -> void:
 	# Plain-English implementation:
 	# 1. Ask the table finder to start looking.
-	assert(false, "not implemented: step 3.2")
+	_finder.search_for_lobbies()
 
 
 func poll(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
 	# 1. Poll the table finder.
-	assert(false, "not implemented: step 3.2")
+	_finder.poll(elapsed_milliseconds)
 
 
 func lobbies_found() -> Array[LobbyListing]:
 	# Plain-English implementation:
 	# 1. Return the table finder's lobbies.
-	assert(false, "not implemented: step 3.2")
-	return []
+	return _finder.lobbies_found()
 
 
 func connect_to(ticket: JoinTicket) -> PlayerConnection:
 	# Plain-English implementation:
 	# 1. Return the table finder's connection for the ticket.
-	assert(false, "not implemented: step 3.2")
-	return null
+	return _finder.connect_to(ticket)
+
+
+func _is_lowercase_hexadecimal(text: String) -> bool:
+	# Plain-English implementation:
+	# 1. Return true when every character is a digit or a lowercase a to f.
+	for character: String in text:
+		if not "0123456789abcdef".contains(character):
+			return false
+	return true

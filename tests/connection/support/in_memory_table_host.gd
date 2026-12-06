@@ -13,47 +13,47 @@ var _advertised: LobbyListing
 func _init(codec: MessageCodec) -> void:
 	# Plain-English implementation:
 	# 1. Keep the codec.
-	assert(false, "not implemented: step 3.2")
+	_codec = codec
 
 
 func open(ticket: JoinTicket) -> Error:
 	# Plain-English implementation:
 	# 1. Keep the ticket and return OK.
-	assert(false, "not implemented: step 3.2")
-	return FAILED
+	_opened_with = ticket
+	return OK
 
 
 func advertise(listing: LobbyListing) -> void:
 	# Plain-English implementation:
 	# 1. Keep the listing, for tests to read (see advertised).
-	assert(false, "not implemented: step 3.2")
+	_advertised = listing
 
 
 ## What the table last advertised, for tests.
 func advertised() -> LobbyListing:
 	# Plain-English implementation:
 	# 1. Return the kept listing (null before any).
-	assert(false, "not implemented: step 3.2")
-	return null
+	return _advertised
 
 
 func poll(_elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
 	# 1. Nothing to do: phones arrive through phone_joins.
-	assert(false, "not implemented: step 3.2")
+	pass
 
 
 func take_new_connections() -> Array[PlayerConnection]:
 	# Plain-English implementation:
 	# 1. Return the table ends waiting and forget them.
-	assert(false, "not implemented: step 3.2")
-	return []
+	var taken: Array[PlayerConnection] = _waiting
+	_waiting = []
+	return taken
 
 
 func close() -> void:
 	# Plain-English implementation:
 	# 1. Drop the table ends still waiting.
-	assert(false, "not implemented: step 3.2")
+	_waiting.clear()
 
 
 ## A new phone: links a fresh pair, queues the table's end, returns the phone's.
@@ -61,5 +61,8 @@ func phone_joins() -> InMemoryConnection:
 	# Plain-English implementation:
 	# 1. Make two ends with the codec and link them.
 	# 2. Queue the table's end for take_new_connections and return the phone's.
-	assert(false, "not implemented: step 3.2")
-	return null
+	var table_end: InMemoryConnection = InMemoryConnection.new(_codec)
+	var phone_end: InMemoryConnection = InMemoryConnection.new(_codec)
+	table_end.link_to(phone_end)
+	_waiting.append(table_end)
+	return phone_end

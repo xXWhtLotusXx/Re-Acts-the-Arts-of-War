@@ -162,8 +162,10 @@ func view_for(viewer: int) -> GameView:
 	#    even from the owner) and add hand_size; remove the hand unless the viewer
 	#    owns it (the table owns no hand, so it sees only sizes).
 	# 3. If a question is pending and the viewer isn't the one answering it,
-	#    replace it with answering_player, choice_id, kind, prompt and
-	#    option_count (a play-or-pass question lists that player's hand cards).
+	#    replace it with answering_player, choice_id, kind and prompt. Not even
+	#    the number of options: a play-or-pass question's count is how many
+	#    playable cards that player holds (found by the non-interference test,
+	#    step 3.2).
 	# 4. For every face-down chain slot the viewer does not own, blank the
 	#    source's card_id, effect_index and unit_id, but keep the slot number and
 	#    owner (Fortune Teller, ruling R6).
@@ -198,7 +200,6 @@ func view_for(viewer: int) -> GameView:
 			"answering_player": pending_choice.answering_player,
 			"choice_id": pending_choice.choice_id,
 			"kind": pending_choice.kind,
-			"option_count": pending_choice.options.size(),
 			"prompt": pending_choice.prompt,
 		}
 

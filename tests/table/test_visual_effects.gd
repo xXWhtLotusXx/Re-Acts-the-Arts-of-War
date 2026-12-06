@@ -96,6 +96,32 @@ func test_a_resolved_card_plays_its_own_effect() -> void:
 		assert_lt(resolving_index, first_effect_event, "The card's effect should show before what it causes.")
 
 
+# Requirement: a Block shattering and an Artist Descending show their effects,
+# even though the golden games may not reach them.
+func test_a_block_and_a_descent_show_their_effects() -> void:
+	# Given the test table showing a match's first view
+	var table: TableSceneForTests = _new_table()
+	var game: ScriptedTableMatch = ScriptedTableMatch.new()
+	table.presenter.show_view(game.first_view())
+	# When a HIT_PREVENTED and an ARTIST_DESCENDED, as the engine reports them,
+	#   are presented
+	var blocked: GameEvent = GameEvent.new()
+	blocked.kind = GameEvent.Kind.HIT_PREVENTED
+	blocked.public_details = {"zone": Vector2i(2, 3)}
+	blocked.private_viewer = GameEvent.NO_PRIVATE_VIEWER
+	var descended: GameEvent = GameEvent.new()
+	descended.kind = GameEvent.Kind.ARTIST_DESCENDED
+	descended.public_details = {"player": 0}
+	descended.private_viewer = GameEvent.NO_PRIVATE_VIEWER
+	table.presenter.present([blocked, descended], game.first_view())
+	var frames: int = 0
+	while not table.presenter.is_idle() and frames < ScriptedTableMatch.MOST_FRAMES_PER_ANSWER:
+		table.presenter.advance(ScriptedTableMatch.FRAME_MILLISECONDS)
+		frames += 1
+	# Then the Block shatters and the Artist's Descent shows, in that order
+	assert_eq(table.effects.effects_started(), ["BLOCK_SHATTER", "DESCEND"] as Array[String], "A Block and a Descent should each show their effect.")
+
+
 # Requirement: hits, Blocks, summons, removals, Masterpieces, Ascension and
 # Descent show their general effects.
 func test_general_events_show_their_general_effects() -> void:

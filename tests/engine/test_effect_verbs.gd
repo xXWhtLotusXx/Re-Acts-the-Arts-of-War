@@ -107,6 +107,18 @@ func test_jump_skips_occupied_zones_and_fails_at_the_edge() -> void:
 		["UNIT_MOVED", {"unit_id": 1, "from": Vector2i(0, 0), "to": Vector2i(3, 0), "skipped_zones": [Vector2i(1, 0), Vector2i(2, 0)], "jumped": true}],
 	], "The jump should report the zones it skipped.")
 
+	# And a jump into the very next zone, which skips nothing, is still marked
+	#   as a jump, while a plain move is not
+	var open_row: GameState = _examples.two_player_state()
+	_examples.place_unit(open_row, 0, &"brush", Vector2i(0, 0))
+	var open_context: EffectRunContext = _context_over(open_row, _plain_catalog())
+	assert_true(open_context.jump_unit(1, Direction.Kind.RIGHT), "The jump should succeed.")
+	assert_true(open_context.move_unit(1, Direction.Kind.RIGHT, 1), "The move should succeed.")
+	assert_eq(_described(open_context.produced_events()), [
+		["UNIT_MOVED", {"unit_id": 1, "from": Vector2i(0, 0), "to": Vector2i(1, 0), "skipped_zones": [], "jumped": true}],
+		["UNIT_MOVED", {"unit_id": 1, "from": Vector2i(1, 0), "to": Vector2i(2, 0), "skipped_zones": []}],
+	], "A jump into the next zone should say it jumped; a plain move shouldn't.")
+
 	# And given units filling (1, 0) to (4, 0), the jump fails
 	var full_row: GameState = _examples.two_player_state()
 	_examples.place_unit(full_row, 0, &"brush", Vector2i(0, 0))

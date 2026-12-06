@@ -129,6 +129,38 @@ func test_the_card_rows_show_the_chain_and_the_masterpiece_row() -> void:
 	assert_eq(table.card_rows.masterpiece_cards_shown(), {3: 1} as Dictionary[int, int], "Clearing the chain shouldn't touch the Masterpiece row.")
 
 
+# Requirement: the Masterpiece cards lie turned sideways in one column,
+# touching edge to edge with slot 0 nearest player 0, so a player's three cards
+# in order join into one mural (the maintainer, 2026-12-06).
+func test_masterpiece_cards_form_one_turned_column() -> void:
+	# Given the card rows with slots 0 to 4 filled
+	var table: TableSceneForTests = _new_table()
+	var faces: Dictionary[int, Texture2D] = table.visuals.artist_visuals(&"dancer").masterpiece_faces
+	for slot: int in range(TableCardRows.SLOT_COUNT):
+		table.card_rows.show_masterpiece_card(slot, faces[slot % 3], 1, Color.CYAN)
+	# When each slot's position is read
+	var positions: Array[Vector3] = []
+	for slot: int in range(TableCardRows.SLOT_COUNT):
+		positions.append(table.card_rows.masterpiece_slot_position(slot))
+	# Then they share one column left of the board, slot 0 nearest player 0
+	for slot: int in range(1, positions.size()):
+		assert_almost_eq(positions[slot].x, positions[0].x, 0.001, "The Masterpiece slots should form one column.")
+		assert_lt(positions[slot].z, positions[slot - 1].z, "Each slot should lie further from player 0 than the one before.")
+		# And neighbouring cards touch: the gap between turned cards (their
+		#   short side, CARD_SIZE.x, runs along the column) is a hairline
+		var gap: float = positions[slot - 1].z - positions[slot].z - TableCardRows.CARD_SIZE.x
+		assert_between(gap, 0.0, 0.05, "Neighbouring Masterpiece cards should touch.")
+	assert_lt(positions[0].x, table.board.zone_position(Vector2i(0, 0)).x, "The column should lie left of the board.")
+	# And every card is turned a quarter turn, while chain cards are not
+	for card: Node in table.card_rows.get_children():
+		if card is Node3D and card.get_child_count() == 2 and absf((card as Node3D).position.x - positions[0].x) < 0.01:
+			assert_almost_eq((card as Node3D).rotation.y, PI * 0.5, 0.001, "Masterpiece cards should lie turned sideways.")
+	table.card_rows.show_chain_card(1, faces[0], 0, Color.PURPLE)
+	for card: Node in table.card_rows.get_children():
+		if card is Node3D and card.get_child_count() == 2 and absf((card as Node3D).position.x - TableCardRows.CHAIN_COLUMN_X) < 0.01:
+			assert_almost_eq((card as Node3D).rotation.y, 0.0, 0.001, "Chain cards should lie upright.")
+
+
 func _points_outside_the_view(camera: Camera3D, points: Array[Vector3]) -> Array[Vector3]:
 	# Plain-English implementation:
 	# 1. Return every point that is behind the camera or projects outside the

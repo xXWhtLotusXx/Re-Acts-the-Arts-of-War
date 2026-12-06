@@ -79,11 +79,15 @@ func open(ticket: JoinTicket) -> Error:
 	_server = TCPServer.new()
 	var listening: Error = _server.listen(0, _bind_address)
 	if listening != OK:
+		# A host that couldn't open must look unopened to poll().
+		_server = null
 		return listening
 	_discovery = PacketPeerUDP.new()
 	var bound: Error = _discovery.bind(_discovery_port, _bind_address)
 	if bound != OK:
 		_server.stop()
+		_server = null
+		_discovery = null
 		return bound
 	return OK
 

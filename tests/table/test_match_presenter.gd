@@ -33,7 +33,13 @@ func _assert_table_matches(table: TableSceneForTests, view: GameView) -> void:
 		var zone: Vector2i = units[unit_id]["zone"]
 		assert_true(standing.has(zone), "A character should stand in zone %s." % zone)
 		if standing.has(zone):
-			assert_eq((standing[zone] as StandeePresentation).is_shown_exhausted(), units[unit_id]["is_exhausted"], "The character in %s should be exhausted as the view says." % zone)
+			var standee: StandeePresentation = standing[zone] as StandeePresentation
+			assert_eq(standee.is_shown_exhausted(), units[unit_id]["is_exhausted"], "The character in %s should be exhausted as the view says." % zone)
+			var expected_tokens: Dictionary[StringName, int] = {}
+			expected_tokens.assign(units[unit_id]["tokens"])
+			assert_eq(standee.tokens_shown(), expected_tokens, "The character in %s should carry the view's tokens." % zone)
+			var is_ascended_artist: bool = units[unit_id]["kind"] == Unit.Kind.ARTIST and state["players"][units[unit_id]["owner_player"]]["is_ascended"]
+			assert_eq(standee.is_shown_ascended(), is_ascended_artist, "The character in %s should glow only if it is an Ascended Artist." % zone)
 	var zone_tokens: Dictionary = state["board"]["zone_tokens"]
 	for column: int in range(Board.WIDTH):
 		for row: int in range(Board.DEPTH):

@@ -225,7 +225,8 @@ func _show_event(event: GameEvent) -> int:
 	#    CHAIN_SLOT_RESOLVED -> take its card off the chain;
 	#    CHAIN_CLEARED -> empty the chain;
 	#    UNIT_MOVED, UNITS_SWAPPED -> slide; a move marked "jumped" hops, one
-	#      marked "teleported" blinks;
+	#      marked "teleported" blinks; moves marked with the same
+	#      "moved_together" group start at once, as one motion;
 	#    UNIT_SUMMONED -> create the character, appear, the summon effect;
 	#    UNIT_REMOVED -> vanish, the vanish effect, then free it;
 	#    UNIT_EXHAUSTED, UNIT_REFRESHED -> lean or straighten;
@@ -259,8 +260,8 @@ func _show_event(event: GameEvent) -> int:
 			_card_rows.clear_chain()
 			_chain_shown.clear()
 			return BEAT_MILLISECONDS
-		GameEvent.Kind.UNIT_MOVED:
-			return _move_unit(details["unit_id"], details["to"], details.get("jumped", false), details.get("teleported", false))
+		GameEvent.Kind.UNIT_MOVED, GameEvent.Kind.UNIT_MOVE_FAILED:
+			return _move_units_together(event)
 		GameEvent.Kind.UNITS_SWAPPED:
 			return max(_move_unit(details["first_unit_id"], details["first_to"], false, false),
 					_move_unit(details["second_unit_id"], details["second_to"], false, false))
@@ -333,8 +334,13 @@ func _visuals_of(player: int) -> ArtistVisuals:
 
 func _add_character(unit_id: int, definition_id: StringName, owner_player: int) -> CharacterPresentation:
 	# Plain-English implementation:
-	# 1. Make the unit's presentation through the factory, add it to the
+	# 1. Free any character already kept for that unit id.
+	# 2. Make the unit's presentation through the factory, add it to the
 	#    character parent, and keep it by unit id.
+	# A unit id already on screen (never expected) would otherwise leave its
+	# old character behind for good.
+	if _characters.has(unit_id):
+		_characters[unit_id].queue_free()
 	var character: CharacterPresentation = _character_factory.create(definition_id, _artist_of_player.get(owner_player, &""))
 	_character_parent.add_child(character)
 	_characters[unit_id] = character
@@ -355,6 +361,33 @@ func _move_unit(unit_id: int, zone: Vector2i, jumped: bool, teleported: bool) ->
 	if jumped:
 		return _characters[unit_id].hop_to(point)
 	return _characters[unit_id].slide_to(point)
+
+
+## Starts a move and, when it belongs to a group of units moved together,
+## every queued move of the same group right after it, so the whole line slides
+## at once instead of one unit after another (into zones not yet vacated).
+func _move_units_together(event: GameEvent) -> int:
+	# Plain-English implementation:
+	# 1. Start this move (a failed move doesn't move anything).
+	# 2. While the next queued event is a move or failed move of the same
+	#    "moved_together" group, take it and start it too.
+	# 3. Return the longest of their times.
+	var group: int = event.public_details.get("moved_together", 0)
+	var longest: int = _start_move(event)
+	while group != 0 and not _queued_events.is_empty() \
+			and _queued_events[0].kind in [GameEvent.Kind.UNIT_MOVED, GameEvent.Kind.UNIT_MOVE_FAILED] \
+			and _queued_events[0].public_details.get("moved_together", 0) == group:
+		longest = max(longest, _start_move(_queued_events.pop_front()))
+	return longest
+
+
+func _start_move(event: GameEvent) -> int:
+	# Plain-English implementation:
+	# 1. A failed move takes no time; a move starts its unit's motion.
+	if event.kind == GameEvent.Kind.UNIT_MOVE_FAILED:
+		return QUIET_EVENT_MILLISECONDS
+	var details: Dictionary = event.public_details
+	return _move_unit(details["unit_id"], details["to"], details.get("jumped", false), details.get("teleported", false))
 
 
 func _remove_unit(unit_id: int, zone: Vector2i) -> int:
@@ -489,5 +522,8 @@ func _show_masterpiece_slot(slot: int, owner_player: int, card_position: int) ->
 		_card_rows.show_masterpiece_card(slot, null, owner_player, Color.WHITE)
 		return
 	var visuals: ArtistVisuals = _visuals_of(owner_player)
+	if visuals == null:
+		push_error("No visuals for player %d's Artist." % owner_player)
+		return
 	var face: Texture2D = visuals.masterpiece_faces.get(card_position, visuals.card_back)
 	_card_rows.show_masterpiece_card(slot, face, owner_player, visuals.colour)

@@ -19,6 +19,9 @@ var _visibility_line: Label
 var _seat_lines: VBoxContainer
 var _failure: Label
 var _qr_text: String = ""
+## Once the table couldn't open, the failure stays on screen: the lobby is
+## redrawn every frame, and the host must see why phones can't join.
+var _has_open_failure: bool = false
 
 
 ## `artist_names` maps each Artist id to the name the lobby shows.
@@ -83,7 +86,7 @@ func show_lobby(summary: LobbySummary, qr_text: String) -> void:
 	#    "Private" or "Public" below it.
 	# 3. One line per seat: "Player N — <Artist name or 'choosing an Artist'>"
 	#    when seated, "Player N — waiting for a phone" otherwise.
-	# 4. Hide the failure line.
+	# 4. Hide the failure line, unless the table couldn't open.
 	if qr_text != _qr_text:
 		_qr_text = qr_text
 		_qr_code.data = qr_text.to_utf8_buffer()
@@ -110,7 +113,7 @@ func show_lobby(summary: LobbySummary, qr_text: String) -> void:
 			if summary.artist_choices.has(seat):
 				status = _artist_names.get(summary.artist_choices[seat], String(summary.artist_choices[seat]))
 		line.text = "Player %d — %s" % [seat + 1, status]
-	_failure.visible = false
+	_failure.visible = _has_open_failure
 
 
 func show_open_failure(reason: String) -> void:
@@ -118,6 +121,7 @@ func show_open_failure(reason: String) -> void:
 	# 1. Show "The table couldn't open for phones: <reason>" in the failure line.
 	_failure.text = "The table couldn't open for phones: %s" % reason
 	_failure.visible = true
+	_has_open_failure = true
 
 
 func qr_text_shown() -> String:

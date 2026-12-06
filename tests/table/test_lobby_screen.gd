@@ -119,6 +119,11 @@ func test_a_table_that_cannot_open_says_so() -> void:
 	screen.show_open_failure("the port is in use")
 	# Then it shows "The table couldn't open for phones: the port is in use"
 	assert_string_contains(screen.text_shown(), "The table couldn't open for phones: the port is in use", "The failure should be shown.")
+	# And it stays when the lobby is drawn again, as it is every frame
+	var table: TableWithPhones = TableWithPhones.new()
+	table.open()
+	_show(screen, table)
+	assert_string_contains(screen.text_shown(), "The table couldn't open for phones", "The failure should stay on screen.")
 
 
 # Requirement: the coordinator's summary follows the lobby and holds no

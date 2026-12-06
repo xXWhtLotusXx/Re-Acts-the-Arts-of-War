@@ -16,6 +16,7 @@ const NEW_LOBBY_LABEL: String = "New lobby"
 const END_MATCH_LABEL: String = "End the paused match"
 const REMOVE_LABEL: String = "Remove player %d"
 
+var _column: VBoxContainer
 var _remove_buttons: Array[Button] = []
 var _new_lobby_button: Button
 var _end_match_button: Button
@@ -23,16 +24,21 @@ var _end_match_button: Button
 
 func _ready() -> void:
 	# Plain-English implementation:
-	# 1. Build a small panel in the bottom-left corner with a "Remove player
-	#    N" button per seat, "New lobby" and "End the paused match", each
-	#    focusable for a remote, each emitting its request signal when
-	#    pressed, all hidden until update_for() shows them.
-	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	position += Vector2(20.0, -20.0)
+	# 1. Fill the screen, letting clicks through to what is underneath.
+	# 2. Build a column anchored to the bottom-left corner, growing upwards,
+	#    with a "Remove player N" button per seat, "New lobby" and "End the
+	#    paused match", each focusable for a remote, each emitting its request
+	#    signal when pressed, all hidden until update_for() shows them.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var column: VBoxContainer = VBoxContainer.new()
+	column.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	column.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	column.offset_left = 20.0
+	column.offset_bottom = -20.0
 	column.add_theme_constant_override("separation", 8)
 	add_child(column)
+	_column = column
 	for seat: int in range(MatchCoordinator.SEAT_COUNT):
 		var remove_button: Button = _button(REMOVE_LABEL % [seat + 1])
 		remove_button.pressed.connect(_request_removal.bind(seat))
@@ -54,11 +60,19 @@ func update_for(summary: LobbySummary) -> void:
 	# 2. "New lobby": in CREATING, LOBBY or FINISHED.
 	# 3. "End the paused match": only while PAUSED.
 	# 4. Nothing while PLAYING, or before the first phone.
+	# 5. When the shown controls change, give the first one the focus, so a
+	#    keyboard or remote has somewhere to start.
+	var shown_before: Array[String] = controls_shown()
 	var is_lobby: bool = summary.stage in [MatchCoordinator.Stage.CREATING, MatchCoordinator.Stage.LOBBY]
 	for seat: int in range(MatchCoordinator.SEAT_COUNT):
 		_remove_buttons[seat].visible = is_lobby and summary.seated_players.has(seat) and not summary.artist_choices.has(seat)
 	_new_lobby_button.visible = is_lobby or summary.stage == MatchCoordinator.Stage.FINISHED
 	_end_match_button.visible = summary.stage == MatchCoordinator.Stage.PAUSED
+	if controls_shown() != shown_before:
+		for button: Button in _all_buttons():
+			if button.visible:
+				button.grab_focus.call_deferred()
+				break
 
 
 ## The labels of the controls shown now, for tests.
@@ -70,6 +84,17 @@ func controls_shown() -> Array[String]:
 		if button.visible:
 			shown.append(button.text)
 	return shown
+
+
+## Where each shown control is on screen, for tests.
+func control_rectangles() -> Array[Rect2]:
+	# Plain-English implementation:
+	# 1. Return the on-screen rectangle of every visible button, in order.
+	var rectangles: Array[Rect2] = []
+	for button: Button in _all_buttons():
+		if button.visible:
+			rectangles.append(button.get_global_rect())
+	return rectangles
 
 
 ## Presses a shown control by its label, as a host would; false when no such

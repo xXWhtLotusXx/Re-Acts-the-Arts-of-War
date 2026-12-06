@@ -58,15 +58,20 @@ func test_removing_a_squatter_frees_the_seat_and_closes_its_phone() -> void:
 	# And a new phone can take seat 1
 	var newcomer: InMemoryConnection = table.join()
 	assert_eq(table.last_of(newcomer, ProtocolMessage.Kind.JOIN_ACCEPTED).payload["seat"], 1, "A new phone should take the freed seat.")
-	# And removing the creator's seat while CREATING goes back to
-	#   WAITING_FOR_CREATOR
+	# And removing the creator's seat while CREATING starts a new lobby with a
+	#   new QR code, so the removed phone can't simply join and create again
 	var creating_table: TableWithPhones = TableWithPhones.new()
-	creating_table.open()
+	var old_token: String = creating_table.open()
 	var creator: InMemoryConnection = creating_table.join()
 	assert_true(creating_table.coordinator.remove_seat(0), "The creator's seat should be removable while creating.")
 	assert_eq(creating_table.coordinator.stage(), MatchCoordinator.Stage.WAITING_FOR_CREATOR, "With the creator gone, the table should wait for a new one.")
+	assert_ne(creating_table.coordinator.ticket().session_token, old_token, "Removing the creator should change the QR code.")
 	creating_table.tick()
 	assert_true(_was_removed(creating_table, creator), "The creator should be told why.")
+	var returning_creator: InMemoryConnection = creating_table.new_phone()
+	creating_table.send(returning_creator, ProtocolMessage.Kind.JOIN, {"session_token": old_token, "password": ""})
+	creating_table.tick()
+	assert_eq(creating_table.last_of(returning_creator, ProtocolMessage.Kind.JOIN_REJECTED).payload["reason"], ProtocolMessage.JoinRejection.WRONG_SESSION, "The removed creator's old QR code shouldn't work.")
 
 
 # Requirement: a player who has chosen an Artist can't be removed.
@@ -303,9 +308,14 @@ func test_the_controls_offer_only_what_applies_now() -> void:
 	var removals: Array[int] = []
 	controls.remove_seat_requested.connect(func(seat: int) -> void: removals.append(seat))
 	# Then in a lobby with an Artist-less seat 1 they offer "Remove player 2"
-	#   and "New lobby", and pressing "Remove player 2" asks to free seat 1
+	#   and "New lobby", on screen, and pressing "Remove player 2" asks to
+	#   free seat 1
 	controls.update_for(table.coordinator.lobby_summary())
 	assert_eq(controls.controls_shown(), ["Remove player 2", "New lobby"] as Array[String], "The lobby should offer removal of the Artist-less player and a new lobby.")
+	await get_tree().process_frame
+	var screen: Rect2 = controls.get_viewport().get_visible_rect()
+	for rectangle: Rect2 in controls.control_rectangles():
+		assert_true(screen.encloses(rectangle), "Each control should be on screen, not %s." % rectangle)
 	assert_true(controls.press("Remove player 2"), "The removal should be pressable.")
 	assert_eq(removals, [1] as Array[int], "Pressing it should ask to free seat 1.")
 	assert_false(controls.press("Remove player 1"), "A player with an Artist shouldn't be removable.")

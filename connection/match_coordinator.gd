@@ -242,15 +242,16 @@ func remove_seat(seat: int) -> bool:
 	#    the seat (_free_seat closes it after CLOSE_REFUSED_AFTER_MILLISECONDS
 	#    and forgets its token, silence and choice).
 	# 3. If it was the creator's seat (CREATING), or no phone is left seated,
-	#    reset to WAITING_FOR_CREATOR (as when the creator leaves); otherwise
-	#    send everyone LOBBY_UPDATE and advertise the free seat.
+	#    start a new lobby: a new QR code, so the removed phone, which still
+	#    holds the old session token, can't simply join again and create it.
+	#    Otherwise send everyone LOBBY_UPDATE and advertise the free seat.
 	# 4. Return true.
 	if _stage not in [Stage.CREATING, Stage.LOBBY] or not _seat_connections.has(seat) or _artist_choices.has(seat):
 		return false
 	_seat_connections[seat].send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_REJECTED, {"reason": ProtocolMessage.JoinRejection.REMOVED_BY_TABLE}))
 	_free_seat(seat)
 	if _stage == Stage.CREATING or _seat_connections.is_empty():
-		_reset_to_waiting_for_creator(false)
+		new_lobby()
 	else:
 		_lobby_changed()
 	return true

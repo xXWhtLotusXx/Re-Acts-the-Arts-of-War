@@ -108,6 +108,54 @@ func test_jumps_hop_teleports_blink_and_moves_slide() -> void:
 	assert_almost_eq(smallest_sizes[1], 1.0, 0.001, "A jump shouldn't blink.")
 
 
+# Requirement: units the engine moved together (one "moved_together" group)
+# slide at once, not one after another, so none slides into a zone that
+# hasn't been vacated yet.
+func test_units_moved_together_slide_at_once() -> void:
+	# Given the test table showing a match's first view, with both Artists
+	var table: TableSceneForTests = TableSceneForTests.new()
+	add_child_autofree(table)
+	var view: GameView = ScriptedTableMatch.new().first_view()
+	table.presenter.show_view(view)
+	var moves: Array[GameEvent] = []
+	var starts: Dictionary[int, Vector3] = {}
+	for unit_id: int in view.visible_state["units"]:
+		var from: Vector2i = view.visible_state["units"][unit_id]["zone"]
+		starts[unit_id] = table.board.zone_position(from)
+		var move: GameEvent = GameEvent.new()
+		move.kind = GameEvent.Kind.UNIT_MOVED
+		move.public_details = {"unit_id": unit_id, "from": from, "to": from + Vector2i(1, 0), "skipped_zones": [], "moved_together": 1}
+		move.private_viewer = GameEvent.NO_PRIVATE_VIEWER
+		moves.append(move)
+	# When their moves, marked as one group, are presented and one frame passes
+	table.presenter.present(moves, null)
+	for frame: int in range(4):
+		table.presenter.advance(ScriptedTableMatch.FRAME_MILLISECONDS)
+	# Then every unit has already started moving
+	var still: Array[int] = []
+	for child: Node in table.characters.get_children():
+		var character: Node3D = child as Node3D
+		for unit_id: int in starts:
+			if character.position.distance_to(starts[unit_id]) < 0.0001:
+				still.append(unit_id)
+	assert_eq(still, [] as Array[int], "Units moved together should all start sliding at once.")
+	# And moves in no group still wait for each other
+	table.presenter.show_view(view)
+	for move: GameEvent in moves:
+		move.public_details.erase("moved_together")
+	table.presenter.present(moves, null)
+	for frame: int in range(4):
+		table.presenter.advance(ScriptedTableMatch.FRAME_MILLISECONDS)
+	var waiting: int = 0
+	for child: Node in table.characters.get_children():
+		if child.is_queued_for_deletion():
+			continue
+		for unit_id: int in starts:
+			if (child as Node3D).position.distance_to(starts[unit_id]) < 0.0001:
+				waiting += 1
+	assert_eq(waiting, starts.size() - 1, "Separate moves should still play one after another.")
+
+
 # Requirement: an exhausted unit is greyed out; a refreshed one gets its
 # colours back (the user, 2026-12-06: "grey them out instead"). It doesn't
 # lean or turn.
@@ -130,6 +178,64 @@ func test_an_exhausted_unit_greys_out_and_a_refreshed_one_regains_its_colours() 
 	assert_true(exhausted_basis.is_equal_approx(upright), "An exhausted standee shouldn't lean or turn.")
 	# And showing it refreshed again takes no time
 	assert_eq(standee.show_exhausted(false), 0, "Refreshing a standing unit should take no time.")
+
+
+# Requirement: a hit flashes the standee, and a summoned one grows in from
+# nothing.
+func test_a_hit_flashes_and_a_summon_grows_in() -> void:
+	# Given a standee in the tree
+	var standee: StandeePresentation = _new_standee(&"calligrapher.sealbrush_spirit_green", &"calligrapher")
+	# When it appears, and is then hit
+	var appear_time: int = standee.appear()
+	standee.advance(0)
+	var size_at_first: float = standee.size_shown()
+	standee.advance(appear_time)
+	var flash_time: int = standee.flash_hit()
+	# Then it grows from nothing to full size, and the flash takes some time
+	assert_lt(size_at_first, 0.2, "A summoned standee should start small.")
+	assert_almost_eq(standee.size_shown(), 1.0, 0.001, "It should grow to full size.")
+	assert_gt(flash_time, 0, "A hit should flash.")
+	# And the Ascended glow turns on and off, taking no time when unchanged
+	assert_gt(standee.show_ascended(true), 0, "Ascending should light the glow.")
+	assert_true(standee.is_shown_ascended(), "The glow should be on.")
+	assert_eq(standee.show_ascended(true), 0, "Lighting a lit glow should take no time.")
+	standee.show_ascended(false)
+	assert_false(standee.is_shown_ascended(), "Descending should put the glow out.")
+
+
+# Requirement: tokens on a unit (Ink) follow the events that add and remove
+# them.
+func test_tokens_on_a_unit_follow_the_events() -> void:
+	# Given the test table showing a match's first view
+	var table: TableSceneForTests = TableSceneForTests.new()
+	add_child_autofree(table)
+	var game: ScriptedTableMatch = ScriptedTableMatch.new()
+	var view: GameView = game.first_view()
+	table.presenter.show_view(view)
+	var unit_id: int = view.visible_state["units"].keys()[0]
+	var zone: Vector2i = view.visible_state["units"][unit_id]["zone"]
+	# When 2 Ink are added to a unit, then 1 removed (with no view to settle on)
+	table.presenter.present([_token_event(GameEvent.Kind.TOKENS_ADDED, unit_id, 2)], null)
+	table.presenter.advance(ScriptedTableMatch.FRAME_MILLISECONDS * 20)
+	var after_adding: Dictionary[StringName, int] = (table.characters_by_zone()[zone] as StandeePresentation).tokens_shown()
+	table.presenter.present([_token_event(GameEvent.Kind.TOKENS_REMOVED, unit_id, 1)], null)
+	table.presenter.advance(ScriptedTableMatch.FRAME_MILLISECONDS * 20)
+	var after_removing: Dictionary[StringName, int] = (table.characters_by_zone()[zone] as StandeePresentation).tokens_shown()
+	# Then the standee carries 2 Ink, then 1
+	assert_eq(after_adding, {&"ink": 2} as Dictionary[StringName, int], "Added Ink should show on the unit.")
+	assert_eq(after_removing, {&"ink": 1} as Dictionary[StringName, int], "Removed Ink should leave the unit.")
+	# And no zone shows the Ink: it is on the unit, not the board
+	assert_eq(table.board.zone_tokens_shown(zone), view.visible_state["board"]["zone_tokens"].get(zone, {}) as Dictionary[StringName, int], "Tokens on a unit shouldn't appear in its zone.")
+
+
+func _token_event(kind: GameEvent.Kind, unit_id: int, count: int) -> GameEvent:
+	# Plain-English implementation:
+	# 1. Return a public event of that kind moving `count` Ink on the unit.
+	var event: GameEvent = GameEvent.new()
+	event.kind = kind
+	event.public_details = {"unit_id": unit_id, "token": &"ink", "count": count}
+	event.private_viewer = GameEvent.NO_PRIVATE_VIEWER
+	return event
 
 
 # Requirement: a removed unit vanishes and leaves the board.

@@ -258,6 +258,7 @@ func show_tokens(tokens: Dictionary[StringName, int]) -> void:
 			piece.material_override = material
 			var angle: float = PI * 0.75 + 0.5 * pieces_shown
 			piece.position = Vector3(cos(angle) * BASE_RADIUS * 1.25, 0.05, sin(angle) * BASE_RADIUS * 1.25)
+			piece.set_meta(&"token", token)
 			_token_pieces.add_child(piece)
 			pieces_shown += 1
 
@@ -274,6 +275,34 @@ func greyness_shown() -> float:
 	# Plain-English implementation:
 	# 1. Return the front art's greyness.
 	return _front_material.get_shader_parameter("greyness")
+
+
+## The tokens shown on the standee, for tests.
+func tokens_shown() -> Dictionary[StringName, int]:
+	# Plain-English implementation:
+	# 1. Count the token pieces ringed around the base by token, from the
+	#    token each piece was made for.
+	var shown: Dictionary[StringName, int] = {}
+	for piece: Node in _token_pieces.get_children():
+		if piece.is_queued_for_deletion():
+			continue
+		var token: StringName = piece.get_meta(&"token")
+		shown[token] = shown.get(token, 0) + 1
+	return shown
+
+
+## Whether the Ascended glow is on, for tests.
+func is_shown_ascended() -> bool:
+	# Plain-English implementation:
+	# 1. Return the remembered Ascended state.
+	return _is_ascended
+
+
+## How large the standee is drawn now (1 at full size), for tests.
+func size_shown() -> float:
+	# Plain-English implementation:
+	# 1. Return the body's scale.
+	return _body.scale.x
 
 
 ## The art on the front, for tests.

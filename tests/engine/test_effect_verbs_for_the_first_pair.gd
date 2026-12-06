@@ -265,8 +265,8 @@ func test_units_moved_together_shift_as_one() -> void:
 	assert_eq(context.unit(1).zone, Vector2i(1, 2), "Unit 1 should follow into the zone unit 2 left.")
 	assert_eq(context.unit(2).zone, Vector2i(1, 3), "Unit 2 should move one zone.")
 	assert_eq(_described(context.produced_events()), [
-		["UNIT_MOVED", {"unit_id": 1, "from": Vector2i(1, 1), "to": Vector2i(1, 2), "skipped_zones": []}],
-		["UNIT_MOVED", {"unit_id": 2, "from": Vector2i(1, 2), "to": Vector2i(1, 3), "skipped_zones": []}],
+		["UNIT_MOVED", {"unit_id": 1, "from": Vector2i(1, 1), "to": Vector2i(1, 2), "skipped_zones": [], "moved_together": 1}],
+		["UNIT_MOVED", {"unit_id": 2, "from": Vector2i(1, 2), "to": Vector2i(1, 3), "skipped_zones": [], "moved_together": 1}],
 		["ZONE_TILE_PLACED", {"zone": Vector2i(1, 3), "tile": &"unit_two_here"}],
 	], "Each unit should report one move, in unit-id order, before any trigger runs.")
 
@@ -283,8 +283,8 @@ func test_units_moved_together_shift_as_one() -> void:
 	assert_eq(blocked_context.unit(1).zone, Vector2i(1, 1), "Unit 1 should stay behind the blocked unit.")
 	assert_eq(blocked_context.unit(2).zone, Vector2i(1, 2), "Unit 2 should stay in front of the blocker.")
 	assert_eq(_described(blocked_context.produced_events()), [
-		["UNIT_MOVE_FAILED", {"unit_id": 1, "from": Vector2i(1, 1), "direction": Direction.Kind.TOWARD_PLAYER_TWO}],
-		["UNIT_MOVE_FAILED", {"unit_id": 2, "from": Vector2i(1, 2), "direction": Direction.Kind.TOWARD_PLAYER_TWO}],
+		["UNIT_MOVE_FAILED", {"unit_id": 1, "from": Vector2i(1, 1), "direction": Direction.Kind.TOWARD_PLAYER_TWO, "moved_together": 1}],
+		["UNIT_MOVE_FAILED", {"unit_id": 2, "from": Vector2i(1, 2), "direction": Direction.Kind.TOWARD_PLAYER_TWO, "moved_together": 1}],
 	], "Each unit that couldn't move should report it.")
 
 
@@ -316,9 +316,9 @@ func test_units_moved_together_handle_edges_and_separate_lines() -> void:
 	assert_eq(moved, [4] as Array[int], "Only the free line should move.")
 	assert_eq(lines_context.unit(4).zone, Vector2i(3, 4), "The free unit should move one zone.")
 	assert_eq(_described(lines_context.produced_events()), [
-		["UNIT_MOVE_FAILED", {"unit_id": 1, "from": Vector2i(0, 0), "direction": Direction.Kind.TOWARD_PLAYER_TWO}],
-		["UNIT_MOVE_FAILED", {"unit_id": 2, "from": Vector2i(0, 1), "direction": Direction.Kind.TOWARD_PLAYER_TWO}],
-		["UNIT_MOVED", {"unit_id": 4, "from": Vector2i(3, 3), "to": Vector2i(3, 4), "skipped_zones": []}],
+		["UNIT_MOVE_FAILED", {"unit_id": 1, "from": Vector2i(0, 0), "direction": Direction.Kind.TOWARD_PLAYER_TWO, "moved_together": 1}],
+		["UNIT_MOVE_FAILED", {"unit_id": 2, "from": Vector2i(0, 1), "direction": Direction.Kind.TOWARD_PLAYER_TWO, "moved_together": 1}],
+		["UNIT_MOVED", {"unit_id": 4, "from": Vector2i(3, 3), "to": Vector2i(3, 4), "skipped_zones": [], "moved_together": 1}],
 	], "Repeated ids and ids not on the board should be ignored.")
 
 	# And once the run has stopped on a question, moving together does nothing

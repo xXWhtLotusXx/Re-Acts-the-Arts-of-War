@@ -75,6 +75,10 @@ enum Kind {
 	## still looks open (a phone that left the Wi-Fi or was put to sleep can
 	## leave a half-open connection for minutes).
 	STILL_HERE = 15,
+	## Table to every present phone: {}. The host at the table ended a paused
+	## match (step 4.6): no winner, and the table is back in the lobby, where
+	## LOBBY_UPDATE follows.
+	MATCH_ENDED_BY_TABLE = 16,
 }
 
 ## Why a join or rejoin was refused. Numbers fixed forever, as for Kind.
@@ -89,6 +93,9 @@ enum JoinRejection {
 	TOO_MANY_ATTEMPTS = 5,
 	## The first phone hasn't created the lobby yet.
 	LOBBY_NOT_READY = 6,
+	## The host at the table removed this phone's seat, or started a new lobby
+	## (step 4.6). Sent to a seated phone too, which is then closed.
+	REMOVED_BY_TABLE = 7,
 }
 
 ## Why a CREATE_LOBBY was refused. Numbers fixed forever, as for Kind.
@@ -129,6 +136,7 @@ const PAYLOAD_SHAPES: Dictionary = {
 	Kind.PAUSED: {"absent_seats": [TYPE_ARRAY, TYPE_INT]},
 	Kind.RESUMED: {},
 	Kind.STILL_HERE: {},
+	Kind.MATCH_ENDED_BY_TABLE: {},
 }
 ## What is checked of a message from another protocol version: only what a
 ## version-mismatch refusal needs on each side.

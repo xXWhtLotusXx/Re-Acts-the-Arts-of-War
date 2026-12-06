@@ -215,6 +215,72 @@ func take_table_events() -> Array[GameEvent]:
 	return taken
 
 
+## What the table's lobby screen shows now: never the password or any token.
+func lobby_summary() -> LobbySummary:
+	# Plain-English implementation:
+	# 1. Return a summary with the stage, the lobby's name and visibility, the
+	#    seated seats in order, and the Artist each has chosen.
+	assert(false, "not implemented: step 4.1")
+	return null
+
+
+## The host frees a seat whose phone holds it without choosing an Artist (step
+## 4.6). Only in CREATING or LOBBY; false when the seat is empty, has chosen an
+## Artist, or the match has started.
+func remove_seat(seat: int) -> bool:
+	# Plain-English implementation:
+	# 1. Refuse (false) outside CREATING and LOBBY, for an empty seat, or for a
+	#    seat that has chosen an Artist.
+	# 2. Send the seat's phone JOIN_REJECTED with REMOVED_BY_TABLE and free
+	#    the seat (_free_seat closes it after CLOSE_REFUSED_AFTER_MILLISECONDS
+	#    and forgets its token, silence and choice).
+	# 3. If it was the creator's seat (CREATING), or no phone is left seated,
+	#    reset to WAITING_FOR_CREATOR (as when the creator leaves); otherwise
+	#    send everyone LOBBY_UPDATE and advertise the free seat.
+	# 4. Return true.
+	assert(false, "not implemented: step 4.6")
+	return false
+
+
+## The host ends a match that stays paused because a phone never came back
+## (step 4.6): no winner, and back to the lobby. Only while PAUSED.
+func end_match() -> bool:
+	# Plain-English implementation:
+	# 1. Refuse (false) unless PAUSED.
+	# 2. Send every present phone MATCH_ENDED_BY_TABLE.
+	# 3. Free the absent seats: an absent phone whose connection is still open
+	#    gets JOIN_REJECTED with REMOVED_BY_TABLE first, so it learns why.
+	# 4. Drop every controller, carried answer, Artist choice, table event and
+	#    absent seat; restart the present seats' silences from zero; keep the
+	#    present phones seated.
+	# 5. If no phone is left seated, reset to WAITING_FOR_CREATOR; otherwise go
+	#    to LOBBY, send everyone LOBBY_UPDATE and advertise. Return true. The
+	#    next match starts afresh when both seats choose again.
+	assert(false, "not implemented: step 4.6")
+	return false
+
+
+## The host starts over with a new lobby and a new QR code (step 4.6): when a
+## stranger has taken the lobby, or after a finished match. Not while a match
+## is being played or is paused (end_match does that).
+func new_lobby() -> Error:
+	# Plain-English implementation:
+	# 1. Refuse (ERR_UNAVAILABLE) while PLAYING or PAUSED.
+	# 2. Send every seated and waiting phone JOIN_REJECTED with
+	#    REMOVED_BY_TABLE and close them after CLOSE_REFUSED_AFTER_MILLISECONDS.
+	# 3. Forget every seat, token, Artist choice, controller, table event, and
+	#    the lobby's name, visibility and password. Keep each device's
+	#    wrong-password counts and lock-outs: a new lobby mustn't reward the
+	#    stranger it removes. (The new session token is advertised in the lobby
+	#    list as before, so a new lobby doesn't keep a stranger on the same
+	#    Wi-Fi out; a private lobby's password does.)
+	# 4. Make a new ticket from the session secrets and give it to the host
+	#    (so old QR codes and session tokens stop working), go to
+	#    WAITING_FOR_CREATOR, advertise, and return OK.
+	assert(false, "not implemented: step 4.6")
+	return FAILED
+
+
 ## A JOIN on a waiting connection: {"session_token", "password"}.
 func _join_with(connection: PlayerConnection, message: ProtocolMessage) -> void:
 	# Plain-English implementation:

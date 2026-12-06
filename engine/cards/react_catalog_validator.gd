@@ -8,16 +8,50 @@ const DECK_SIZE: int = 30
 
 
 func problems_in(catalog: CardCatalog, artist_ids: Array[StringName]) -> Array[String]:
+	# Plain-English implementation (each failed rule adds one sentence naming the
+	# Artist or card; nothing stops at the first problem):
+	# 1. Artist: name is not empty; a setup behaviour is set; no passive trigger
+	#    is empty. (Its id always equals the id it was asked for: catalogs key
+	#    Artists by their own id, so that check could never fail and was left
+	#    out.)
+	# 2. Deck: an Artist with a deck lists each deck card once, every listed card
+	#    is an ACTION card with copies above 0, and the copies add up to
+	#    DECK_SIZE; an Artist without a deck lists none.
+	# 3. Every card (deck and Ability): id and name are not empty; it has at
+	#    least one effect; ABILITY cards have copies 0.
+	# 4. Every effect box: printed text is not empty; INTENTION and REACTION
+	#    boxes have a behaviour; PASSIVE boxes have none, because a printed
+	#    passive is carried out by one of the Artist's passive triggers (one
+	#    place for each behaviour).
+	# 5. Ability cards: every id in ability_card_ids is an ABILITY card; the
+	#    artist_ability_card_id (Normal side) is one of them; the Ascended side,
+	#    when set, is an ABILITY card that is not also in ability_card_ids; a
+	#    card's unit_definition_id is empty, the Artist's own id, or a summon in
+	#    the Artist's summon pool.
+	# 6. Each summon in the pool has exactly one Ability card naming it (each
+	#    summon, for example each Sealbrush Spirit's rope colour, is its own
+	#    definition with its own Ability card), and every pool count is above 0.
+	# 7. Token pools: every count is above 0, and no token name appears in two
+	#    different Artists' pools (the effect context finds a token's owner by
+	#    its name; carried from step 1.4).
+	# 8. Card ids are unique across all the Artists checked, and no Artist lists
+	#    a card twice; each card is checked once.
 	var problems: Array[String] = []
 	var card_owners: Dictionary[StringName, StringName] = {}
 	var token_owners: Dictionary[StringName, StringName] = {}
 	for artist_id: StringName in artist_ids:
 		var artist_definition: ArtistDefinition = catalog.artist(artist_id)
+		# 1. The Artist.
 		_check_artist(artist_definition, problems)
+		# 2. The deck.
 		_check_deck(catalog, artist_definition, problems)
+		# 5. Ability cards.
 		_check_ability_cards(catalog, artist_definition, problems)
+		# 6. Summons.
 		_check_summons(catalog, artist_definition, problems)
+		# 7. Token pools.
 		_check_tokens(artist_definition, token_owners, problems)
+		# 8. Card ids, then 3 and 4: each card and its effect boxes, once.
 		for card_id: StringName in _all_card_ids(artist_definition):
 			if card_owners.has(card_id):
 				if card_owners[card_id] == artist_id:

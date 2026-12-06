@@ -14,7 +14,18 @@ var _load_problems: Array[String] = []
 
 
 func _init(artist_folder_names: Array[StringName]) -> void:
+	# Plain-English implementation:
+	# 1. For each folder name, load ARTISTS_FOLDER/<name>/ARTIST_FILE_NAME as an
+	#    ArtistDefinition, and report it when it is missing or its id doesn't
+	#    equal the folder name.
+	# 2. Load every other .tres file in that folder that is a CardDefinition,
+	#    keyed by its id; report a file that isn't one, and a card id used
+	#    twice, across all Artists (the first one is kept).
+	# 3. Keep both dictionaries; card() and artist() only read them.
+	# (The stub asserted; problems are reported instead, through
+	# load_problems() and push_error, because an exported build drops assert.)
 	for folder_name: StringName in artist_folder_names:
+		# 1. The Artist.
 		var folder: String = ARTISTS_FOLDER + String(folder_name) + "/"
 		var artist_definition: ArtistDefinition = load(folder + ARTIST_FILE_NAME) as ArtistDefinition
 		if artist_definition == null:
@@ -23,6 +34,7 @@ func _init(artist_folder_names: Array[StringName]) -> void:
 		if artist_definition.id != folder_name:
 			_report("%s%s has the id %s; it should match its folder." % [folder, ARTIST_FILE_NAME, artist_definition.id])
 		_artists[artist_definition.id] = artist_definition
+		# 2. Its cards.
 		for file_name: String in _resource_files_in(folder):
 			if file_name == ARTIST_FILE_NAME:
 				continue
@@ -54,6 +66,8 @@ func artist(artist_id: StringName) -> ArtistDefinition:
 
 ## Every card id loaded, for the validator and the transcript tests.
 func card_ids() -> Array[StringName]:
+	# Plain-English implementation:
+	# 1. Return the loaded card ids, sorted by their text so the order is fixed.
 	var ids: Array[StringName] = []
 	for card_id: Variant in KeyOrder.sorted_keys(_cards):
 		ids.append(card_id)

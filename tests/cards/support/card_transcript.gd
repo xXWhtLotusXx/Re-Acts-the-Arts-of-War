@@ -35,6 +35,20 @@ const TYPES: Dictionary[String, EffectDefinition.Type] = {
 ## Every card row of `document_name` (for example "Calligrapher.md"), in the
 ## order the document lists them.
 func rows_of(document_name: String) -> Array[Dictionary]:
+	# Plain-English implementation:
+	# 1. Read the document. Ability-card sections ("Artist Ability Card",
+	#    "Ascended side", each "###" card under "Other Ability Cards") are tables
+	#    with the columns Type | Cost bar | Label | Effect: one effect per row,
+	#    the card name taken from the bold title above the table, copies 0.
+	#    Each new table starts a new card, and every row must have all 4 cells.
+	# 2. The "Action Deck" table has Name | Copies | Effects | Footer: one card
+	#    per row, its Effects cell read as "TYPE — COST — text" (a blank cost bar
+	#    is written "(blank cost bar)" or "(no cost text; blank bar)" and reads
+	#    as an empty cost).
+	# 3. Collapse runs of spaces in every text cell; keep everything else.
+	# 4. A card printed several times with identical text (for example the four
+	#    Sealbrush Spirits) gives one row per printed card id.
+	# 5. Return the rows in document order.
 	var lines: PackedStringArray = FileAccess.get_file_as_string(ARTISTS_DOCUMENTS_FOLDER + document_name).split("\n")
 	var rows: Array[Dictionary] = []
 	var card_name: String = ""
@@ -55,15 +69,18 @@ func rows_of(document_name: String) -> Array[Dictionary]:
 				continue
 			if cells[0].begins_with("---"):
 				continue
+			# 1. An effect box of the current Ability card.
 			if table == Table.ABILITY:
 				assert(cells.size() == ABILITY_COLUMNS, "Ability row should have %d cells: %s" % [ABILITY_COLUMNS, line])
 				boxes.append(_box(cells[0], cells[1], cells[2], cells[3]))
+			# 2. A whole Action card.
 			elif table == Table.DECK:
 				assert(cells.size() == DECK_COLUMNS, "Deck row should have %d cells: %s" % [DECK_COLUMNS, line])
 				rows.append(_deck_row(cells))
 			continue
 		_add_ability_rows(rows, card_name, printed_count, boxes)
 		table = Table.NONE
+		# 1 and 4. The card's name, and how many times it is printed.
 		if line.begins_with("### "):
 			card_name = _heading_name(line)
 			printed_count = _printed_count(line)
@@ -73,6 +90,7 @@ func rows_of(document_name: String) -> Array[Dictionary]:
 		elif card_name.is_empty() and line.find("**") != -1 and line.find(" — **") != -1:
 			card_name = line.get_slice("**", 1)
 	_add_ability_rows(rows, card_name, printed_count, boxes)
+	# 5. In document order.
 	return rows
 
 
@@ -148,6 +166,7 @@ func _deck_row(cells: PackedStringArray) -> Dictionary:
 	}
 
 
+## 3. Each cell with its runs of spaces collapsed.
 func _cells_of(line: String) -> PackedStringArray:
 	var inner: String = line.trim_prefix("|").trim_suffix("|")
 	var cells: PackedStringArray = []

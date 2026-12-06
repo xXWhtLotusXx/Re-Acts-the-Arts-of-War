@@ -230,6 +230,27 @@ func test_an_answer_sent_just_before_a_drop_is_kept() -> void:
 	_table.tick()
 	assert_eq(_table.session.current().fingerprint(), after, "A resent copy should change nothing.")
 
+
+# Requirement: an answer still unread in the old connection when the rejoin
+# arrives, in the same frame, is not lost either.
+func test_an_answer_unread_when_the_rejoin_arrives_is_kept() -> void:
+	# Given a match where Player 1 must answer
+	var phones: Array[InMemoryConnection] = _table.start_match()
+	_play_until_player_must_answer(phones, 0)
+	var token: String = _table.seat_token_of(phones[0])
+	var command: Command = _answers.answer_for(_table.session.current().state)
+	var choices_before: int = _table.session.current().state.choices_asked
+	# When Player 1's old connection sends its answer, and a new connection
+	#   rejoins the seat before the table has read anything (both are handled in
+	#   the same frame, the rejoin first)
+	_table.send(phones[0], ProtocolMessage.Kind.ANSWER, {"choice_id": command.choice_id, "option_index": command.option_index})
+	var back: InMemoryConnection = _table.rejoin(token)
+	_table.tick()
+	# Then the answer from the old connection has been applied, without being
+	#   sent again
+	assert_not_null(_table.last_of(back, ProtocolMessage.Kind.JOIN_ACCEPTED), "The rejoin should be accepted.")
+	assert_gt(_table.session.current().state.choices_asked, choices_before, "The answer unread in the old connection should be applied.")
+
 # --- Helpers ---
 
 ## Answers by the scripted answers until `player` must answer.

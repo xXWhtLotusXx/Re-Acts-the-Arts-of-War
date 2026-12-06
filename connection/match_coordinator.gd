@@ -298,8 +298,9 @@ func _rejoin_with(connection: PlayerConnection, message: ProtocolMessage) -> voi
 	#    JOIN_ACCEPTED with the seat and its new token, and creates_lobby true
 	#    only while that seat is still creating the lobby.
 	# 3. LOBBY: every seated phone gets LOBBY_UPDATE (_lobby_changed). From the
-	#    match on: keep any answers the old controller received but hadn't given
-	#    (an answer sent just before the drop isn't lost; a resent copy is then
+	#    match on: let the old controller read its connection once more, then keep
+	#    every answer it received but hadn't given (an answer sent just before
+	#    the drop, even one still unread, isn't lost; a resent copy is then
 	#    refused as old; at most MOST_WAITING_ANSWERS are kept), make the seat a new controller for the new
 	#    connection, and send it the current view (with any open question, so it
 	#    can answer it now); no events are replayed, the view is the whole truth.
@@ -330,6 +331,10 @@ func _rejoin_with(connection: PlayerConnection, message: ProtocolMessage) -> voi
 		_lobby_changed()
 	if _stage in [Stage.PLAYING, Stage.PAUSED, Stage.FINISHED]:
 		var carried: Array = _carried_answers.get(seat, [])
+		# Let the old controller read its connection once more first: an answer
+		# can still be unread there when the rejoin arrives in the same frame
+		# (new connections are handled before the controllers read theirs).
+		_controllers[seat].poll(0)
 		var unanswered: SeatAnswer = _controllers[seat].take_answer()
 		while unanswered != null:
 			carried.append(unanswered)

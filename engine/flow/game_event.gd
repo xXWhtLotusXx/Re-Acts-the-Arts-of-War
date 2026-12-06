@@ -57,6 +57,12 @@ var private_viewer: int
 
 ## This event as `viewer` (a player index or GameView.TABLE) may see it.
 func as_seen_by(viewer: int) -> GameEvent:
+	# Plain-English implementation:
+	# 1. Copy the event.
+	# 2. If viewer equals private_viewer, merge private_details over
+	#    public_details in the copy.
+	# 3. In every case clear the copy's private_details and set private_viewer
+	#    to NO_PRIVATE_VIEWER, so the copy can't leak further.
 	var seen_event: GameEvent = GameEvent.new()
 	seen_event.kind = kind
 	seen_event.public_details = public_details.duplicate(true)
@@ -70,6 +76,10 @@ func as_seen_by(viewer: int) -> GameEvent:
 ## The units that entered a zone in this event: unit id -> the zone entered.
 ## Moving and swapping count as entering; summoning does not (rulebook).
 func entered_zones() -> Dictionary[int, Vector2i]:
+	# Plain-English implementation:
+	# 1. For a unit moving, map its unit id to the zone it moved to.
+	# 2. For two units swapping, map each unit id to the zone it swapped into.
+	# 3. Every other kind (summoning included) enters no zone: return the empty map.
 	var entered: Dictionary[int, Vector2i] = {}
 	match kind:
 		Kind.UNIT_MOVED:
@@ -81,6 +91,8 @@ func entered_zones() -> Dictionary[int, Vector2i]:
 
 
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return every field, keys sorted at every level.
 	return {
 		"kind": kind,
 		"private_details": KeyOrder.sorted_copy(private_details),
@@ -90,6 +102,8 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> GameEvent:
+	# Plain-English implementation:
+	# 1. Copy every field (details deep-copied); a missing key stops with a script error.
 	var event: GameEvent = GameEvent.new()
 	event.kind = data["kind"]
 	event.private_details = (data["private_details"] as Dictionary).duplicate(true)

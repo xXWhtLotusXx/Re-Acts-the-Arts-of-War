@@ -95,10 +95,15 @@ func test_passive_triggers_hold_only_their_behaviour() -> void:
 
 
 func _remember(behaviours: Dictionary[String, CardEffect], behaviour: CardEffect) -> void:
+	# Plain-English implementation:
+	# 1. Skip a missing behaviour.
+	# 2. Store the behaviour under its script's path.
 	if behaviour != null:
 		behaviours[behaviour.get_script().resource_path] = behaviour
 
 
 func _effect_script_paths() -> Array[String]:
+	# Plain-English implementation:
+	# 1. Return every script under res://data/artists/ whose name ends in _effect.gd.
 	return _scanner.scripts_under(DATA_FOLDER, [] as Array[String]).filter(
 			func(path: String) -> bool: return path.ends_with("_effect.gd"))

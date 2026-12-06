@@ -49,6 +49,8 @@ var reported_events_fingerprint: String
 
 
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return every field, keys sorted, `source` as its to_dict().
 	return {
 		"answers": answers.duplicate(),
 		"asked_choice_fingerprints": asked_choice_fingerprints.duplicate(),
@@ -63,6 +65,9 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> ResolutionRecord:
+	# Plain-English implementation:
+	# 1. Copy every field, rebuilding `source` with BehaviourReference.from_dict;
+	#    a missing key stops with a script error.
 	var record: ResolutionRecord = ResolutionRecord.new()
 	record.answers.assign(data["answers"])
 	record.asked_choice_fingerprints.assign(data["asked_choice_fingerprints"])

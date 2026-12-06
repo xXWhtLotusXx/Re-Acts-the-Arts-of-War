@@ -8,6 +8,13 @@ extends RefCounted
 ## Every .gd file under `folder`, sub-folders included, skipping any folder in
 ## `skipped_folders` (each written like "res://tests/"). Sorted.
 func scripts_under(folder: String, skipped_folders: Array[String]) -> Array[String]:
+	# Plain-English implementation:
+	# 1. Return nothing if the folder is skipped.
+	# 2. Open the folder, asserting it can be read, and return nothing if it cannot.
+	# 3. Include hidden files and folders.
+	# 4. Collect every .gd file in the folder.
+	# 5. Add the scripts of every sub-folder, scanned the same way.
+	# 6. Sort and return the paths.
 	var found: Array[String] = []
 	if skipped_folders.has(folder):
 		return found
@@ -29,16 +36,27 @@ func scripts_under(folder: String, skipped_folders: Array[String]) -> Array[Stri
 ## messages that mention a name don't count. Inside quotes a backslash escapes
 ## the next character, so an escaped quote can't end the string early.
 func code_only(line: String) -> String:
+	# Plain-English implementation:
+	# 1. Strip the line, dropping quoted text.
 	return _strip(line, true)
 
 
 ## The line without its comment, keeping quoted text (to find paths such as
 ## "res://data" written in strings).
 func code_and_strings(line: String) -> String:
+	# Plain-English implementation:
+	# 1. Strip the line, keeping quoted text.
 	return _strip(line, false)
 
 
 func _strip(line: String, drops_strings: bool) -> String:
+	# Plain-English implementation:
+	# 1. Walk the line one character at a time.
+	# 2. Outside quotes: stop at a comment mark; on a quote mark, enter quoted text (raw if an r
+	#    came just before) and keep the mark only when keeping strings; keep every other character.
+	# 3. Inside quotes: keep the character only when keeping strings; a backslash outside raw text
+	#    escapes the next character, and the matching unescaped quote mark ends the quoted text.
+	# 4. Return the kept characters.
 	var code: String = ""
 	var quote: String = ""
 	var is_raw: bool = false

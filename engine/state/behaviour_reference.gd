@@ -27,6 +27,8 @@ var passive_index: int
 
 
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return every field, keys sorted (the kind decides which are meaningful).
 	return {
 		"artist_id": artist_id,
 		"card_id": card_id,
@@ -38,6 +40,8 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> BehaviourReference:
+	# Plain-English implementation:
+	# 1. Copy every field; a missing key stops with a script error.
 	var reference: BehaviourReference = BehaviourReference.new()
 	reference.artist_id = data["artist_id"]
 	reference.card_id = data["card_id"]

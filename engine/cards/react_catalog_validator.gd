@@ -65,6 +65,10 @@ func problems_in(catalog: CardCatalog, artist_ids: Array[StringName]) -> Array[S
 
 
 func _check_artist(artist_definition: ArtistDefinition, problems: Array[String]) -> void:
+	# Plain-English implementation:
+	# 1. Report an Artist with no name.
+	# 2. Report an Artist with no setup behaviour.
+	# 3. Report each empty passive trigger.
 	var asked_id: StringName = artist_definition.id
 	if artist_definition.name.is_empty():
 		problems.append("Artist %s has no name." % asked_id)
@@ -76,6 +80,11 @@ func _check_artist(artist_definition: ArtistDefinition, problems: Array[String])
 
 
 func _check_deck(catalog: CardCatalog, artist_definition: ArtistDefinition, problems: Array[String]) -> void:
+	# Plain-English implementation:
+	# 1. An Artist without a deck: report any listed deck cards, and stop.
+	# 2. For each deck card: report it if listed twice, if it is not an Action card,
+	#    or if its copies are not above 0; add its copies to the total.
+	# 3. Report a total that is not DECK_SIZE.
 	var artist_id: StringName = artist_definition.id
 	if not artist_definition.has_deck:
 		if not artist_definition.deck_card_ids.is_empty():
@@ -98,6 +107,13 @@ func _check_deck(catalog: CardCatalog, artist_definition: ArtistDefinition, prob
 
 
 func _check_card(card_definition: CardDefinition, problems: Array[String]) -> void:
+	# Plain-English implementation:
+	# 1. Report a card with no id or no name, or with no effects.
+	# 2. Report an Ability card that has copies set.
+	# 3. For each effect box: report an empty box and skip it; report missing
+	#    printed text.
+	# 4. Report a printed passive that has a behaviour, or any other box that has
+	#    none.
 	var card_id: StringName = card_definition.id
 	if card_id == &"" or card_definition.name.is_empty():
 		problems.append("Card %s has no id or no name." % card_id)
@@ -123,6 +139,13 @@ func _check_card(card_definition: CardDefinition, problems: Array[String]) -> vo
 
 
 func _check_ability_cards(catalog: CardCatalog, artist_definition: ArtistDefinition, problems: Array[String]) -> void:
+	# Plain-English implementation:
+	# 1. Report each listed Ability card that is not an ABILITY card.
+	# 2. Report a Normal side that is not one of the listed Ability cards.
+	# 3. When an Ascended side is set, report it if it is not an ABILITY card or if
+	#    it is also listed as an Ability card.
+	# 4. Report any Ability card (Ascended side included) naming a unit that is
+	#    neither the Artist nor one of its summons.
 	var artist_id: StringName = artist_definition.id
 	for card_id: StringName in artist_definition.ability_card_ids:
 		if catalog.card(card_id).kind != CardDefinition.Kind.ABILITY:
@@ -142,6 +165,9 @@ func _check_ability_cards(catalog: CardCatalog, artist_definition: ArtistDefinit
 
 
 func _check_summons(catalog: CardCatalog, artist_definition: ArtistDefinition, problems: Array[String]) -> void:
+	# Plain-English implementation:
+	# 1. For each summon in the pool, report a pool count not above 0.
+	# 2. Count the listed Ability cards naming it, and report a count other than 1.
 	for summon_id: StringName in artist_definition.summon_pool:
 		if artist_definition.summon_pool[summon_id] <= 0:
 			problems.append("Summon %s of %s has a pool count of %d." % [summon_id, artist_definition.id, artist_definition.summon_pool[summon_id]])
@@ -156,6 +182,10 @@ func _check_summons(catalog: CardCatalog, artist_definition: ArtistDefinition, p
 ## A token name may belong to one Artist only: the effect context works out a
 ## token's owner from its name (step 1.4).
 func _check_tokens(artist_definition: ArtistDefinition, token_owners: Dictionary[StringName, StringName], problems: Array[String]) -> void:
+	# Plain-English implementation:
+	# 1. For each token in the pool, report a pool count not above 0.
+	# 2. Report a token already owned by a different Artist.
+	# 3. Note this Artist as the token's owner.
 	for token: StringName in artist_definition.token_pool:
 		if artist_definition.token_pool[token] <= 0:
 			problems.append("Token %s of %s has a pool count of %d." % [token, artist_definition.id, artist_definition.token_pool[token]])
@@ -165,6 +195,9 @@ func _check_tokens(artist_definition: ArtistDefinition, token_owners: Dictionary
 
 
 func _all_ability_card_ids(artist_definition: ArtistDefinition) -> Array[StringName]:
+	# Plain-English implementation:
+	# 1. Copy the listed Ability card ids.
+	# 2. Add the Ascended side when it is set, and return the list.
 	var ids: Array[StringName] = artist_definition.ability_card_ids.duplicate()
 	if artist_definition.ascended_ability_card_id != &"":
 		ids.append(artist_definition.ascended_ability_card_id)
@@ -172,6 +205,9 @@ func _all_ability_card_ids(artist_definition: ArtistDefinition) -> Array[StringN
 
 
 func _all_card_ids(artist_definition: ArtistDefinition) -> Array[StringName]:
+	# Plain-English implementation:
+	# 1. Copy the deck card ids.
+	# 2. Add every Ability card id (Ascended side included), and return the list.
 	var ids: Array[StringName] = artist_definition.deck_card_ids.duplicate()
 	ids.append_array(_all_ability_card_ids(artist_definition))
 	return ids

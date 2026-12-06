@@ -14,4 +14,6 @@ func fires_on(_event: GameEvent, _state: GameState, _owner_player: int) -> bool:
 
 
 func triggered_behaviour() -> CardEffect:
+	# Plain-English implementation:
+	# 1. Return the behaviour set on this trigger in artist.tres.
 	return behaviour

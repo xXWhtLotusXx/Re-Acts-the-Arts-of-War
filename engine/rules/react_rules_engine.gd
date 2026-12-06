@@ -15,6 +15,9 @@ func _init(
 		phase_rules: PhaseRules,
 		chain_rules: ChainRules,
 		effect_runner: EffectRunner) -> void:
+	# Plain-English implementation:
+	# 1. Keep the card catalog, phase rules, chain rules and effect runner for later
+	#    use.
 	_catalog = catalog
 	_phase_rules = phase_rules
 	_chain_rules = chain_rules
@@ -22,6 +25,13 @@ func _init(
 
 
 func start_match(setup: MatchSetup) -> StepResult:
+	# Plain-English implementation:
+	# 1. Build an empty GameState: board, empty chain (capacity 5), empty
+	#    Masterpiece zone, a SeededRandomNumberGenerator from setup.random_seed, and a
+	#    PlayerState per player from their ArtistDefinition (deck from the deck
+	#    card ids and copies, Masterpiece supply [0, 1, 2]).
+	# 2. Ask the phase rules to run setup, then to advance until the first question.
+	# 3. Return a StepResult with that state, the events, and no rejection.
 	var state: GameState = GameState.new()
 	state.turn_number = 0
 	state.turn_player = 0
@@ -52,6 +62,26 @@ func start_match(setup: MatchSetup) -> StepResult:
 
 
 func apply_answer(state: GameState, answer: Command) -> StepResult:
+	# Plain-English implementation:
+	# 1. Reject when: the game is over; no question is pending; answer.player is
+	#    not the answering player; answer.choice_id is not the pending question's
+	#    id; or option_index is outside its options. The result carries a copy of
+	#    the state, no events, and the rejection reason.
+	# 2. Otherwise copy the state and work only on the copy.
+	# 3. If a resolution is open, append the answer to a copy of its record and
+	#    run it again with the effect runner (triggers fired inside it run in the
+	#    same re-run). A replay mismatch rejects the answer with a copy of the
+	#    original state. Otherwise keep the outcome's state and new events (the
+	#    runner has already stored the open record and pending question, or
+	#    cleared them). If it finished, hand it back to whichever rules opened it:
+	#    paying a cost or resolving a chain slot to the chain rules, anything else
+	#    to the phase rules.
+	# 4. Otherwise route by question kind: PLAY_OR_PASS to the chain rules,
+	#    PROGRESS_MASTERPIECE to the phase rules' apply_masterpiece_progress.
+	# 5. Ask the phase rules to advance until the next question.
+	# 6. If the match is still in progress with nothing to ask, reject as
+	#    ENGINE_FAULT with a copy of the original state.
+	# 7. Otherwise return the copy, this step's events, and no rejection.
 	var rejection: StepResult.Rejection = _rejection_for(state, answer)
 	if rejection != StepResult.Rejection.NONE:
 		# A copy, so a caller changing the rejected result can't change its input.
@@ -91,11 +121,16 @@ func apply_answer(state: GameState, answer: Command) -> StepResult:
 ## A match in progress with nothing to ask can never move again; the rules have
 ## already reported why.
 func _is_stuck(working_state: GameState) -> bool:
+	# Plain-English implementation:
+	# 1. Return true when the match is in progress but no question is pending.
 	return working_state.outcome == GameState.Outcome.IN_PROGRESS and working_state.pending_choice == null
 
 
 ## Hands a finished resolution back to whichever rules opened it.
 func _carry_on_after(working_state: GameState, record: ResolutionRecord, events: Array[GameEvent]) -> GameState:
+	# Plain-English implementation:
+	# 1. A finished cost payment or chain slot goes back to the chain rules.
+	# 2. Any other finished resolution goes back to the phase rules.
 	match record.kind:
 		ResolutionRecord.Kind.PAYING_COST, ResolutionRecord.Kind.RESOLVING_CHAIN_SLOT:
 			return _chain_rules.resolution_finished(working_state, record, events)
@@ -103,6 +138,12 @@ func _carry_on_after(working_state: GameState, record: ResolutionRecord, events:
 
 
 func _rejection_for(state: GameState, answer: Command) -> StepResult.Rejection:
+	# Plain-English implementation:
+	# 1. Reject when the game is over.
+	# 2. Report an engine fault when no question is pending.
+	# 3. Reject an answer from the wrong player, for an old question, or with an
+	#    option index outside the options.
+	# 4. Otherwise accept (no rejection).
 	if state.outcome != GameState.Outcome.IN_PROGRESS:
 		return StepResult.Rejection.GAME_ALREADY_OVER
 	if state.pending_choice == null:
@@ -119,6 +160,12 @@ func _rejection_for(state: GameState, answer: Command) -> StepResult.Rejection:
 ## A player at the start of a match: their deck lists each card as many times as
 ## its copies say, in the Artist's listed order (it is shuffled during setup).
 func _new_player(player_index: int, artist: ArtistDefinition) -> PlayerState:
+	# Plain-English implementation:
+	# 1. Make a player state for the index and Artist, with the Artist's has_deck.
+	# 2. With a deck, list each deck card as many times as its copies, in the
+	#    Artist's order.
+	# 3. Start with no damage, Masterpiece supply [0, 1, 2], and not Ascended.
+	# 4. Return it.
 	var player: PlayerState = PlayerState.new()
 	player.player_index = player_index
 	player.artist_id = artist.id
@@ -134,6 +181,9 @@ func _new_player(player_index: int, artist: ArtistDefinition) -> PlayerState:
 
 
 func _result(state: GameState, events: Array[GameEvent], rejection: StepResult.Rejection) -> StepResult:
+	# Plain-English implementation:
+	# 1. Make a step result holding the state, the events and the rejection, and
+	#    return it.
 	var result: StepResult = StepResult.new()
 	result.state = state
 	result.events = events
@@ -142,6 +192,9 @@ func _result(state: GameState, events: Array[GameEvent], rejection: StepResult.R
 
 
 func _event(kind: GameEvent.Kind, public_details: Dictionary) -> GameEvent:
+	# Plain-English implementation:
+	# 1. Make a public event of the given kind with the given details and no
+	#    private viewer, and return it.
 	var event: GameEvent = GameEvent.new()
 	event.kind = kind
 	event.public_details = public_details

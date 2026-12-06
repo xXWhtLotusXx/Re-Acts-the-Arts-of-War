@@ -18,11 +18,15 @@ var is_resolving: bool
 
 
 func is_empty() -> bool:
+	# Plain-English implementation:
+	# 1. True when `slots` has no entries.
 	return slots.is_empty()
 
 
 ## The slot number the next played Reaction would take.
 func next_slot_number() -> int:
+	# Plain-English implementation:
+	# 1. Return the lowest slot number from 1..capacity that no slot occupies.
 	for slot_number: int in range(1, capacity + 1):
 		if slot_at(slot_number) == null:
 			return slot_number
@@ -31,11 +35,16 @@ func next_slot_number() -> int:
 
 
 func is_full() -> bool:
+	# Plain-English implementation:
+	# 1. True when the number of filled slots is at least capacity.
 	return slots.size() >= capacity
 
 
 ## The slot with this number, or null.
 func slot_at(slot_number: int) -> ChainSlot:
+	# Plain-English implementation:
+	# 1. Return the first slot whose index equals `slot_number`.
+	# 2. Return null if no slot has it.
 	for slot: ChainSlot in slots:
 		if slot.index == slot_number:
 			return slot
@@ -44,6 +53,9 @@ func slot_at(slot_number: int) -> ChainSlot:
 
 ## The filled slot with the highest number, which resolves next; null when empty.
 func top_slot() -> ChainSlot:
+	# Plain-English implementation:
+	# 1. Go through every slot, keeping the one with the highest index.
+	# 2. Return it, or null when the chain is empty.
 	var top: ChainSlot = null
 	for slot: ChainSlot in slots:
 		if top == null or slot.index > top.index:
@@ -52,6 +64,9 @@ func top_slot() -> ChainSlot:
 
 
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return capacity, consecutive_passes, is_resolving, and slots (each as
+	#    to_dict(), sorted by slot index), keys sorted.
 	var slots_by_index: Array[ChainSlot] = slots.duplicate()
 	slots_by_index.sort_custom(func(first: ChainSlot, second: ChainSlot) -> bool: return first.index < second.index)
 	var saved_slots: Array[Dictionary] = []
@@ -66,6 +81,8 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> Chain:
+	# Plain-English implementation:
+	# 1. Copy every field, rebuilding each slot with ChainSlot.from_dict.
 	var chain: Chain = Chain.new()
 	chain.capacity = data["capacity"]
 	chain.consecutive_passes = data["consecutive_passes"]

@@ -15,6 +15,10 @@ enum Kind {
 
 ## The one-zone offset for a direction.
 static func offset(direction: Kind) -> Vector2i:
+	# Plain-English implementation:
+	# 1. TOWARD_PLAYER_TWO is (0, +1), TOWARD_PLAYER_ONE is (0, -1).
+	# 2. LEFT is (-1, 0), RIGHT is (+1, 0).
+	# 3. Use a match statement over every enum value so a new value fails loudly.
 	match direction:
 		Kind.TOWARD_PLAYER_TWO:
 			return Vector2i(0, 1)
@@ -31,4 +35,6 @@ static func offset(direction: Kind) -> Vector2i:
 ## Every direction, in enum order. Used wherever the engine offers a direction
 ## question, so the option order is always the same.
 static func all_in_order() -> Array[Kind]:
+	# Plain-English implementation:
+	# 1. Return [TOWARD_PLAYER_TWO, TOWARD_PLAYER_ONE, LEFT, RIGHT].
 	return [Kind.TOWARD_PLAYER_TWO, Kind.TOWARD_PLAYER_ONE, Kind.LEFT, Kind.RIGHT]

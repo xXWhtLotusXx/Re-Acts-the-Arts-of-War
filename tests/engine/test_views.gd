@@ -212,6 +212,10 @@ func test_draw_event_shows_the_card_only_to_the_drawing_player() -> void:
 
 
 func _add_face_down_slot(state: GameState, card_id: StringName, effect_index: int, unit_id: int) -> void:
+	# Plain-English implementation:
+	# 1. Copy the first chain slot through its saved form.
+	# 2. Make the copy slot index 2, owned by Player 2, from the given card, effect and unit.
+	# 3. Turn it face down and append it to the chain.
 	var face_down_slot: ChainSlot = ChainSlot.from_dict(state.chain.slots[0].to_dict())
 	face_down_slot.index = 2
 	face_down_slot.owner_player = PLAYER_TWO
@@ -223,6 +227,12 @@ func _add_face_down_slot(state: GameState, card_id: StringName, effect_index: in
 
 
 func _collect_unsorted_dictionary_paths(value: Variant, path: String, unsorted_paths: Array[String]) -> void:
+	# Plain-English implementation:
+	# 1. If the value is a dictionary:
+	#    write each key as text, padding integer keys with zeros so they sort by number;
+	#    unless its keys are zones, record `path` when that text is not already sorted;
+	#    then check each value inside, under a path extended by its key.
+	# 2. If the value is an array, check each element under a path extended by its index.
 	if value is Dictionary:
 		var keys_as_found: Array = (value as Dictionary).keys()
 		var texts_as_found: Array[String] = []

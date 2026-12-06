@@ -109,6 +109,10 @@ func test_setup_behaviour_and_unique_card_ids() -> void:
 # --- Helpers ---
 
 func _sound_catalog(artist_id: StringName, token: StringName) -> InlineCardCatalog:
+	# Plain-English implementation:
+	# 1. Make an empty inline catalog.
+	# 2. Add a sound Artist with the given id and token, and return
+	#    the catalog.
 	var catalog: InlineCardCatalog = InlineCardCatalog.new()
 	_add_sound_artist(catalog, artist_id, token)
 	return catalog
@@ -117,6 +121,12 @@ func _sound_catalog(artist_id: StringName, token: StringName) -> InlineCardCatal
 ## Adds an Artist with a 30-card deck (20 + 10), its Artist Ability card and
 ## Ascended side, one summon with its Ability card, and one token.
 func _add_sound_artist(catalog: InlineCardCatalog, artist_id: StringName, token: StringName) -> void:
+	# Plain-English implementation:
+	# 1. Add the deck cards (20 and 10 copies), the Artist Ability card and its Ascended side,
+	#    and the summon's Ability card, all prefixed with the Artist id.
+	# 2. Build the Artist: deck, Ability cards, Normal and Ascended sides, 2 summons in the pool,
+	#    10 of the token, and a setup that does nothing.
+	# 3. Add the Artist to the catalog.
 	var prefix: String = String(artist_id) + "."
 	catalog.add_card(_card(prefix + "big_card", CardDefinition.Kind.ACTION, 20, &""))
 	catalog.add_card(_card(prefix + "small_card", CardDefinition.Kind.ACTION, 10, &""))
@@ -138,6 +148,10 @@ func _add_sound_artist(catalog: InlineCardCatalog, artist_id: StringName, token:
 
 
 func _card(card_id: String, kind: CardDefinition.Kind, copies: int, unit_definition_id: StringName) -> CardDefinition:
+	# Plain-English implementation:
+	# 1. Make a card with a do-nothing behaviour.
+	# 2. Set its kind, copies and unit, and give its effect printed text.
+	# 3. Return the card.
 	var definition: CardDefinition = _examples.card_with_effect(StringName(card_id), DoNothingEffect.new())
 	definition.kind = kind
 	definition.copies = copies
@@ -147,12 +161,18 @@ func _card(card_id: String, kind: CardDefinition.Kind, copies: int, unit_definit
 
 
 func _problems(catalog: CardCatalog, artist_ids: Array) -> Array[String]:
+	# Plain-English implementation:
+	# 1. Copy the Artist ids into a typed array.
+	# 2. Return the validator's problems for those Artists.
 	var typed_ids: Array[StringName] = []
 	typed_ids.assign(artist_ids)
 	return _validator.problems_in(catalog, typed_ids)
 
 
 func _mentions(problems: Array[String], text: String) -> bool:
+	# Plain-English implementation:
+	# 1. Return true as soon as one problem contains the text.
+	# 2. Otherwise print every problem found, to help the reader, and return false.
 	for problem: String in problems:
 		if problem.contains(text):
 			return true

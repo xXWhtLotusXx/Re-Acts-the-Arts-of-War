@@ -230,6 +230,11 @@ func test_global_random_seed_has_no_effect_on_results() -> void:
 ## Starts `session` and answers with the scripted policy until the game ends,
 ## returning the result of the start and of every answer.
 func _play_to_the_end(session: MatchSession, setup: MatchSetup) -> Array[StepResult]:
+	# Plain-English implementation:
+	# 1. Start the session and keep the result.
+	# 2. While the game is in progress and the answer limit is not passed, answer with the
+	#    scripted policy, assert the answer is accepted, stop if it was rejected, else keep it.
+	# 3. Assert the match finished and return every result.
 	var results: Array[StepResult] = [session.start(setup)]
 	while results.back().state.outcome == GameState.Outcome.IN_PROGRESS and results.size() <= ScriptedMatch.MAXIMUM_ANSWERS:
 		var result: StepResult = session.apply(_scripted.answer_for(results.back().state))
@@ -243,6 +248,10 @@ func _play_to_the_end(session: MatchSession, setup: MatchSetup) -> Array[StepRes
 
 ## Checks the scripted match exercises what the guards claim to cover.
 func _assert_the_match_is_substantial(results: Array[StepResult]) -> void:
+	# Plain-English implementation:
+	# 1. Count chain resolutions, Artist hits and first-player choices across every event.
+	# 2. Assert exactly one first-player choice, at least six turns, at least two chains
+	#    and at least one hit.
 	var chains: int = 0
 	var hits: int = 0
 	var coin_flips: int = 0
@@ -261,6 +270,10 @@ func _assert_the_match_is_substantial(results: Array[StepResult]) -> void:
 ## events, the pending question or the rest of the state differed. Returns
 ## whether they matched.
 func _assert_same_step(actual: StepResult, expected: StepResult, label: String) -> bool:
+	# Plain-English implementation:
+	# 1. If the fingerprints match, return true.
+	# 2. Otherwise compare events, question, state and rejection to show what differed.
+	# 3. Fail the test and return false.
 	if actual.fingerprint() == expected.fingerprint():
 		return true
 	assert_eq(_saved_events(actual), _saved_events(expected), "%s should report the same events." % label)
@@ -272,6 +285,8 @@ func _assert_same_step(actual: StepResult, expected: StepResult, label: String) 
 
 
 func _saved_events(result: StepResult) -> Array[Dictionary]:
+	# Plain-English implementation:
+	# 1. Save each of the result's events as a dictionary and return them in order.
 	var saved: Array[Dictionary] = []
 	for event: GameEvent in result.events:
 		saved.append(event.to_dict())
@@ -279,6 +294,8 @@ func _saved_events(result: StepResult) -> Array[Dictionary]:
 
 
 func _saved_question(result: StepResult) -> Variant:
+	# Plain-English implementation:
+	# 1. Return null when no question is pending, otherwise the question's saved form.
 	return null if result.state.pending_choice == null else result.state.pending_choice.to_dict()
 
 
@@ -286,6 +303,14 @@ func _saved_question(result: StepResult) -> Variant:
 ## fields inside every container, not just the containers, so an object or
 ## dictionary shared with another state shows up.
 func _scribble_on(state: GameState) -> void:
+	# Plain-English implementation:
+	# 1. Change every player's hand, deck, damage and Masterpiece supply.
+	# 2. Change every unit's tokens and zone, every zone's tokens and a zone tile.
+	# 3. Change every chain slot's target and source, and the Masterpiece slot owner.
+	# 4. Advance the random number generator and change every queued trigger.
+	# 5. Change the pending question's options, if there is one.
+	# 6. Change the open resolution's answers, source, fingerprints and starting state,
+	#    if there is one.
 	for player: PlayerState in state.players:
 		player.hand.append(&"scribbled_card")
 		player.deck.clear()
@@ -317,6 +342,8 @@ func _scribble_on(state: GameState) -> void:
 
 
 func _is_saved_data(path: String) -> bool:
+	# Plain-English implementation:
+	# 1. Report whether `path` starts with any saved-data folder.
 	for folder: String in SAVED_DATA_FOLDERS:
 		if path.begins_with(folder):
 			return true
@@ -325,6 +352,10 @@ func _is_saved_data(path: String) -> bool:
 
 ## Every path inside `value` whose value is a float or float-based type.
 func _collect_float_paths(value: Variant, path: String, float_paths: Array[String]) -> void:
+	# Plain-English implementation:
+	# 1. If the value is a float type, record `path`.
+	# 2. If it is a dictionary, check each key and each value under an extended path.
+	# 3. If it is an array, check each element under a path extended by its index.
 	if FLOAT_TYPES.has(typeof(value)):
 		float_paths.append(path)
 	elif value is Dictionary:

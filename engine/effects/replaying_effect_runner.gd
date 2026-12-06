@@ -10,11 +10,39 @@ var _context_factory: EffectContextFactory
 
 
 func _init(catalog: CardCatalog, context_factory: EffectContextFactory) -> void:
+	# Plain-English implementation:
+	# 1. Keep the catalog and the context factory.
 	_catalog = catalog
 	_context_factory = context_factory
 
 
 func run(record: ResolutionRecord) -> ResolutionOutcome:
+	# Plain-English implementation:
+	# 1. Rebuild a fresh working state from record.starting_state
+	#    (GameState.from_dict), so earlier runs leave no trace.
+	# 2. Ask the context factory for a context over that working state and a copy
+	#    of record.answers.
+	# 3. Look up the behaviour by record.source.kind:
+	#    CARD_EFFECT    -> the effect box at effect_index on card card_id;
+	#    ARTIST_SETUP   -> the setup behaviour of artist artist_id;
+	#    ARTIST_PASSIVE -> the triggered behaviour of passive passive_index of
+	#                      artist artist_id.
+	# 4. A PAYING_COST record calls pay_cost(context); every other kind calls
+	#    resolve(context). Triggers nested inside run in the same context.
+	# 5. If the context found a replay mismatch, or the events already reported
+	#    (record.reported_event_count of them) don't come out again with the same
+	#    fingerprint, report an error and return an outcome marked
+	#    is_replay_mismatch, with nothing applied.
+	# 6. new_events are this run's events from record.reported_event_count
+	#    onward; total_event_count is how many events this run produced in all.
+	# 7. If the context stopped on a question, the outcome is not finished and
+	#    carries that question; otherwise it is finished.
+	# 8. Set the working state's pending question to that question. When
+	#    finished, clear open_resolution; otherwise store a copy of the record as
+	#    open_resolution with the new reported_event_count, the events'
+	#    fingerprint and the asked-question fingerprints.
+	# 9. The outcome's state is that working state, as it stands after the last
+	#    action (before the question, when stopped).
 	# A fresh working state every run, so earlier runs leave no trace.
 	var working_state: GameState = GameState.from_dict(record.starting_state)
 	var answers: Array[int] = record.answers.duplicate()
@@ -57,6 +85,11 @@ func run(record: ResolutionRecord) -> ResolutionOutcome:
 
 
 func can_pay_cost(record: ResolutionRecord) -> bool:
+	# Plain-English implementation:
+	# 1. Rebuild a fresh working state from the record's starting state.
+	# 2. Ask the context factory for a context over it with no answers.
+	# 3. Look up the record's behaviour and return whether it can pay its cost in that
+	#    context.
 	var working_state: GameState = GameState.from_dict(record.starting_state)
 	var no_answers: Array[int] = []
 	var context: EffectRunContext = _context_factory.create_context(record, working_state, no_answers)
@@ -64,6 +97,13 @@ func can_pay_cost(record: ResolutionRecord) -> bool:
 
 
 func _behaviour_for(source: BehaviourReference) -> CardEffect:
+	# Plain-English implementation:
+	# 1. Match on the reference's kind:
+	#    card effect: the behaviour of effect box effect_index on card card_id;
+	#    Artist setup: the setup behaviour of Artist artist_id;
+	#    Artist passive: the triggered behaviour of passive passive_index of
+	#    Artist artist_id.
+	# 2. Assert (and return null) for any kind without a lookup.
 	match source.kind:
 		BehaviourReference.Kind.CARD_EFFECT:
 			return _catalog.card(source.card_id).effects[source.effect_index].behaviour
@@ -78,6 +118,10 @@ func _behaviour_for(source: BehaviourReference) -> CardEffect:
 ## SHA-256 of the events in order: each one's kind, details (keys sorted) and
 ## private viewer.
 func _fingerprint_of_events(events: Array[GameEvent]) -> String:
+	# Plain-English implementation:
+	# 1. Describe each event, in order, as its kind, its public and private details
+	#    with keys sorted, and its private viewer.
+	# 2. Return the SHA-256 of those descriptions' bytes as hexadecimal text.
 	var described_events: Array = []
 	for event: GameEvent in events:
 		described_events.append([
@@ -93,6 +137,9 @@ func _fingerprint_of_events(events: Array[GameEvent]) -> String:
 
 
 func _describe(record: ResolutionRecord) -> String:
+	# Plain-English implementation:
+	# 1. Name the source by its card id, or by its Artist id when it is not a card effect.
+	# 2. Return "<record kind> of <source name> for player index <controlling player>".
 	var source_name: StringName = record.source.card_id
 	if record.source.kind != BehaviourReference.Kind.CARD_EFFECT:
 		source_name = record.source.artist_id

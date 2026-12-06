@@ -51,15 +51,23 @@ func _init(artist_folder_names: Array[StringName]) -> void:
 ## Every problem found while loading; empty when everything loaded. Also pushed
 ## as errors, because an exported build drops assert().
 func load_problems() -> Array[String]:
+	# Plain-English implementation:
+	# 1. Return a copy of the problems found while loading.
 	return _load_problems.duplicate()
 
 
 func card(card_id: StringName) -> CardDefinition:
+	# Plain-English implementation:
+	# 1. Assert the card is in the catalog.
+	# 2. Return it.
 	assert(_cards.has(card_id), "There is no card %s in the catalog." % card_id)
 	return _cards[card_id]
 
 
 func artist(artist_id: StringName) -> ArtistDefinition:
+	# Plain-English implementation:
+	# 1. Assert the Artist is in the catalog.
+	# 2. Return it.
 	assert(_artists.has(artist_id), "There is no Artist %s in the catalog." % artist_id)
 	return _artists[artist_id]
 
@@ -75,6 +83,9 @@ func card_ids() -> Array[StringName]:
 
 
 func _report(problem: String) -> void:
+	# Plain-English implementation:
+	# 1. Keep the problem for load_problems().
+	# 2. Push it as an error too.
 	_load_problems.append(problem)
 	push_error(problem)
 
@@ -82,6 +93,10 @@ func _report(problem: String) -> void:
 ## The .tres files in a folder, sorted. An exported build lists them as
 ## "<name>.tres.remap"; load() takes the original name either way.
 func _resource_files_in(folder: String) -> Array[String]:
+	# Plain-English implementation:
+	# 1. For each file in the folder, drop a ".remap" suffix.
+	# 2. Keep the names that end in ".tres".
+	# 3. Sort them and return them.
 	var files: Array[String] = []
 	for file_name: String in DirAccess.get_files_at(folder):
 		var original_name: String = file_name.trim_suffix(".remap")

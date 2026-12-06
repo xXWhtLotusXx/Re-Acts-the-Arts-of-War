@@ -96,6 +96,12 @@ func rows_of(document_name: String) -> Array[Dictionary]:
 
 ## The same rows built from card data, for comparing with rows_of().
 func rows_from_catalog(catalog: CardCatalog, artist_id: StringName) -> Array[Dictionary]:
+	# Plain-English implementation:
+	# 1. Gather the Artist's deck card ids, then its Ability card ids, then its Ascended side if
+	#    it has one.
+	# 2. For each card, build its effect boxes (type, label, and printed cost and text with runs
+	#    of spaces collapsed).
+	# 3. Return one row per card with its name, kind, copies and boxes.
 	var artist_definition: ArtistDefinition = catalog.artist(artist_id)
 	var card_ids: Array[StringName] = artist_definition.deck_card_ids.duplicate()
 	card_ids.append_array(artist_definition.ability_card_ids)
@@ -115,6 +121,11 @@ func rows_from_catalog(catalog: CardCatalog, artist_id: StringName) -> Array[Dic
 ## matched as a whole, so a card printed several times (four identical Sealbrush
 ## Spirits) must appear as often on both sides.
 func differences(transcript_rows: Array[Dictionary], data_rows: Array[Dictionary]) -> Array[String]:
+	# Plain-English implementation:
+	# 1. Write every card-data row as text.
+	# 2. For each transcript row, remove one matching card-data row, or report it as only in the
+	#    transcript.
+	# 3. Report every card-data row left over as only in the card data, and return the reports.
 	var found: Array[String] = []
 	var unmatched_data: Array[String] = []
 	for row: Dictionary in data_rows:
@@ -134,6 +145,11 @@ func differences(transcript_rows: Array[Dictionary], data_rows: Array[Dictionary
 ## Adds the card the ability table just read (once per printed copy), then
 ## empties `boxes` for the next card.
 func _add_ability_rows(rows: Array[Dictionary], card_name: String, printed_count: int, boxes: Array[Dictionary]) -> void:
+	# Plain-English implementation:
+	# 1. Stop if no boxes were read.
+	# 2. Assert a card name was read for them.
+	# 3. Add one Ability row with copies of the boxes per printed copy.
+	# 4. Empty the boxes.
 	if boxes.is_empty():
 		return
 	assert(not card_name.is_empty(), "An ability table should follow a card name.")
@@ -143,6 +159,9 @@ func _add_ability_rows(rows: Array[Dictionary], card_name: String, printed_count
 
 
 func _box(type_cell: String, cost_cell: String, label_cell: String, text_cell: String) -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return the box with its type looked up, "(none)" read as no label, and a blank cost bar
+	#    read as an empty cost.
 	return {
 		"type": TYPES[type_cell],
 		"label": "" if label_cell == NO_LABEL else label_cell,
@@ -153,6 +172,10 @@ func _box(type_cell: String, cost_cell: String, label_cell: String, text_cell: S
 
 ## A deck row: Name | Copies | "TYPE — COST — text" | Footer.
 func _deck_row(cells: PackedStringArray) -> Dictionary:
+	# Plain-English implementation:
+	# 1. Split the Effects cell into type, cost and text.
+	# 2. Build the single box from them, with no label.
+	# 3. Return the row: the name without any bracketed suffix, kind Action, the copies, the box.
 	var name_cell: String = cells[0]
 	var bracket: int = name_cell.find(" (")
 	var effect_parts: PackedStringArray = cells[2].split(" — ", true, 2)
@@ -168,6 +191,10 @@ func _deck_row(cells: PackedStringArray) -> Dictionary:
 
 ## 3. Each cell with its runs of spaces collapsed.
 func _cells_of(line: String) -> PackedStringArray:
+	# Plain-English implementation:
+	# 1. Trim the outer bars from the line.
+	# 2. Split it on bars, trimming and collapsing each cell.
+	# 3. Return the cells.
 	var inner: String = line.trim_prefix("|").trim_suffix("|")
 	var cells: PackedStringArray = []
 	for cell: String in inner.split("|"):
@@ -177,6 +204,9 @@ func _cells_of(line: String) -> PackedStringArray:
 
 ## "### Sealbrush Spirit (x4 cards: …)" -> "Sealbrush Spirit".
 func _heading_name(line: String) -> String:
+	# Plain-English implementation:
+	# 1. Drop the "### " prefix.
+	# 2. Return the heading up to any bracketed suffix.
 	var heading: String = line.trim_prefix("### ")
 	var bracket: int = heading.find(" (")
 	return heading if bracket == -1 else heading.substr(0, bracket)
@@ -184,6 +214,9 @@ func _heading_name(line: String) -> String:
 
 ## "(x4 cards: …)" in a heading -> 4; otherwise 1.
 func _printed_count(line: String) -> int:
+	# Plain-English implementation:
+	# 1. Return 1 if the line has no "(x" marker.
+	# 2. Otherwise return the number after it.
 	var marker: int = line.find("(x")
 	if marker == -1:
 		return 1
@@ -191,6 +224,8 @@ func _printed_count(line: String) -> int:
 
 
 func _collapsed(text: String) -> String:
+	# Plain-English implementation:
+	# 1. Replace double spaces with single ones until none are left, and return the text.
 	var collapsed: String = text
 	while collapsed.find("  ") != -1:
 		collapsed = collapsed.replace("  ", " ")

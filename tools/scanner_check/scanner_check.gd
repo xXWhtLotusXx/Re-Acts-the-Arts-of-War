@@ -28,6 +28,14 @@ var _failure_kinds_seen: Dictionary[String, bool] = {}
 
 
 func _ready() -> void:
+	# Plain-English implementation:
+	# 1. Build the screen.
+	# 2. Create the Native Camera plugin node with the frame skip and size settings,
+	#    upright frames, and add it as a child.
+	# 3. Create the QR plugin node and add it as a child.
+	# 4. Connect the permission, frame, read and failure signals to their handlers.
+	# 5. Start the camera if permission is already granted; otherwise say so on screen
+	#    and ask for it.
 	_build_screen()
 	_camera = NativeCamera.new()
 	_camera.frames_to_skip = FRAMES_TO_SKIP
@@ -50,6 +58,10 @@ func _ready() -> void:
 
 
 func _build_screen() -> void:
+	# Plain-English implementation:
+	# 1. Add a black background filling the screen.
+	# 2. Add the camera preview, filling the screen and keeping its aspect centred.
+	# 3. Add the status label along the bottom: wrapped, centred, large and outlined.
 	var background: ColorRect = ColorRect.new()
 	background.color = Color.BLACK
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -71,6 +83,10 @@ func _build_screen() -> void:
 
 
 func _start_camera() -> void:
+	# Plain-English implementation:
+	# 1. Log every camera and remember the first rear-facing one.
+	# 2. Create a feed request, aimed at that rear camera if one was found.
+	# 3. Start the camera, tell the user to point it at the QR code, and log it.
 	var rear_camera_id: String = ""
 	for camera_information: CameraInfo in _camera.get_all_cameras():
 		_log("camera %s, front facing: %s, sensor orientation: %d" % [
@@ -86,11 +102,19 @@ func _start_camera() -> void:
 
 
 func _on_camera_permission_denied() -> void:
+	# Plain-English implementation:
+	# 1. Tell the user to allow camera permission in settings, and log the refusal.
 	_show("Camera permission was refused. Allow it in Android settings and reopen.")
 	_log("camera permission denied")
 
 
 func _on_frame_available(frame: FrameInfo) -> void:
+	# Plain-English implementation:
+	# 1. Count the frame and take its image.
+	# 2. Create the preview texture when there is none or the size changed; otherwise
+	#    update it in place.
+	# 3. Hand the image to the QR reader to scan.
+	# 4. Log the size of the first frame.
 	_frames_received += 1
 	var image: Image = frame.get_image()
 	if _preview_texture == null or _preview_texture.get_size() != Vector2(image.get_size()):
@@ -104,12 +128,17 @@ func _on_frame_available(frame: FrameInfo) -> void:
 
 
 func _on_qr_detected(text: String) -> void:
+	# Plain-English implementation:
+	# 1. Count the read, show the text and the reads so far, and log it.
 	_codes_read += 1
 	_show("Read: %s\n(%d reads so far)" % [text, _codes_read])
 	_log("read \"%s\" (read number %d, after %d frames)" % [text, _codes_read, _frames_received])
 
 
 func _on_qr_scan_failed(error: ScanError) -> void:
+	# Plain-English implementation:
+	# 1. Count the failure.
+	# 2. Log it only the first time this description of failure is seen.
 	_scans_failed += 1
 	var description: String = error.get_description()
 	if not _failure_kinds_seen.has(description):
@@ -118,8 +147,12 @@ func _on_qr_scan_failed(error: ScanError) -> void:
 
 
 func _show(message: String) -> void:
+	# Plain-English implementation:
+	# 1. Put the message on the status label.
 	_status.text = message
 
 
 func _log(message: String) -> void:
+	# Plain-English implementation:
+	# 1. Print the message with the scanner check prefix.
 	print(LOG_PREFIX + message)

@@ -20,6 +20,10 @@ var tokens: Dictionary[StringName, int]
 
 
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return every field above under its own name, keys in sorted order.
+	# 2. Copy `tokens` with its keys sorted and zero counts dropped, so equal units
+	#    serialize identically.
 	var sorted_tokens: Dictionary = {}
 	for token_name: StringName in KeyOrder.sorted_keys(tokens):
 		if tokens[token_name] != 0:
@@ -36,6 +40,8 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> Unit:
+	# Plain-English implementation:
+	# 1. Create a Unit and copy every field from `data`; a missing key stops with a script error.
 	var unit: Unit = Unit.new()
 	unit.definition_id = data["definition_id"]
 	unit.is_exhausted = data["is_exhausted"]

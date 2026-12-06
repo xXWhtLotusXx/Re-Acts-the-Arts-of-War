@@ -43,6 +43,10 @@ func test_engine_tests_use_no_card_data() -> void:
 
 
 func _class_names_under(folder: String) -> Array[String]:
+	# Plain-English implementation:
+	# 1. Read every script under the folder line by line.
+	# 2. Collect the name of each line that starts with class_name.
+	# 3. Return the names.
 	var names: Array[String] = []
 	var class_name_line: RegEx = RegEx.create_from_string("^class_name\\s+(\\w+)")
 	for path: String in _scanner.scripts_under(folder, [] as Array[String]):

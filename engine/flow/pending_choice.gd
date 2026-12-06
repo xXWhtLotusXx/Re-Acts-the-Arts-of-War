@@ -31,6 +31,8 @@ var options: Array[ChoiceOption]
 
 
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return every field, keys sorted, options as their to_dict() in order.
 	var saved_options: Array[Dictionary] = []
 	for option: ChoiceOption in options:
 		saved_options.append(option.to_dict())
@@ -44,6 +46,8 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> PendingChoice:
+	# Plain-English implementation:
+	# 1. Copy every field, rebuilding options; a missing key stops with a script error.
 	var choice: PendingChoice = PendingChoice.new()
 	choice.answering_player = data["answering_player"]
 	choice.choice_id = data["choice_id"]

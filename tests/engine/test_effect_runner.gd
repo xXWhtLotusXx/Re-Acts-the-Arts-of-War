@@ -18,12 +18,22 @@ var _composition: EngineTestComposition = EngineTestComposition.new()
 
 class ChooseDrawMoveMaybeInk extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Offer units 1 and 2 to the controlling player and take the chosen unit.
+		# 2. Draw one random number below 6 and ignore it.
+		# 3. Ask the controlling player for a direction.
+		# 4. Move the chosen unit one zone that way.
+		# 5. Ask the controlling player whether to add Ink; on yes, add 1 Ink to the chosen unit.
 		var candidates: Array[int] = [1, 2]
 		var chosen: int = context.choose_unit(context.controlling_player(), candidates, "Which unit moves?")
 		context.random_integer_below(6)
@@ -35,12 +45,19 @@ class ChooseDrawMoveMaybeInk extends CardEffect:
 
 class MaybeChooseAUnit extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Ask the controlling player whether to move a unit.
+		# 2. On yes, ask them to choose a unit from a list holding only unit 1.
 		if context.choose_yes_or_no(context.controlling_player(), "Move a unit?"):
 			var candidates: Array[int] = [1]
 			context.choose_unit(context.controlling_player(), candidates, "Which unit?")
@@ -49,12 +66,19 @@ class MaybeChooseAUnit extends CardEffect:
 ## Moves unit 1 into (2, 2), then adds 1 Ink to it.
 class MoveIntoWatchedZoneThenInk extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Move unit 1 one zone toward Player 2.
+		# 2. Add 1 Ink to unit 1.
 		context.move_unit(1, Direction.Kind.TOWARD_PLAYER_TWO, 1)
 		context.add_tokens_to_unit(1, &"ink", 1)
 
@@ -64,21 +88,32 @@ class EntersWatchedZone extends TriggerCondition:
 	const WATCHED_ZONE: Vector2i = Vector2i(2, 2)
 
 	func fires_on(event: GameEvent, _state: GameState, _owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Report whether any zone the event says a unit entered is the watched zone.
 		return event.entered_zones().values().has(WATCHED_ZONE)
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new behaviour that may damage the watched zone.
 		return MaybeDamageTheWatchedZone.new()
 
 
 ## "I choose yes or no; on yes, I deal 1 damage to (2, 2)."
 class MaybeDamageTheWatchedZone extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Ask the controlling player whether to deal 1 damage to (2, 2).
+		# 2. On yes, deal damage to the zone (2, 2).
 		if context.choose_yes_or_no(context.controlling_player(), "Deal 1 damage to (2, 2)?"):
 			var zones: Array[Vector2i] = [Vector2i(2, 2)]
 			context.damage_zones(zones)
@@ -86,12 +121,22 @@ class MaybeDamageTheWatchedZone extends CardEffect:
 
 class MoveAskMoveAskMove extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Move unit 1 one zone right.
+		# 2. Ask the controlling player the first yes-or-no question.
+		# 3. Move unit 1 one zone right again.
+		# 4. Ask the second yes-or-no question.
+		# 5. Move unit 1 one zone right a third time.
 		context.move_unit(1, Direction.Kind.RIGHT, 1)
 		context.choose_yes_or_no(context.controlling_player(), "First question")
 		context.move_unit(1, Direction.Kind.RIGHT, 1)
@@ -102,12 +147,22 @@ class MoveAskMoveAskMove extends CardEffect:
 ## "Remove any number of Scales, one zone at a time."
 class RemoveScalesOneZoneAtATime extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Repeat until the player is done:
+		# 2. Gather every zone on the board, in board order, that holds at least one Scale.
+		# 3. Ask the controlling player to pick one of those zones or say they are done.
+		# 4. If they are done, stop.
+		# 5. Otherwise remove every Scale from the picked zone.
 		while true:
 			var candidates: Array[Dictionary] = []
 			for zone: Vector2i in context.board().all_zones_in_order():
@@ -123,12 +178,21 @@ class RemoveScalesOneZoneAtATime extends CardEffect:
 ## and deals damage to the chosen zone.
 class MoveChooseThenInkAndHit extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Move unit 1 one zone toward Player 2.
+		# 2. Ask the controlling player to choose (0, 0) or (4, 5).
+		# 3. Add 1 Ink to unit 1.
+		# 4. Deal damage to the chosen zone.
 		context.move_unit(1, Direction.Kind.TOWARD_PLAYER_TWO, 1)
 		var zones: Array[Vector2i] = [Vector2i(0, 0), Vector2i(4, 5)]
 		var chosen: Vector2i = context.choose_zone(context.controlling_player(), zones, "Which zone is hit?")
@@ -141,12 +205,20 @@ class MoveChooseThenInkAndHit extends CardEffect:
 ## then moves unit 1 that way.
 class MoveIntoWatchedZoneAskDirectionMove extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Move unit 1 one zone toward Player 2.
+		# 2. Ask the controlling player for a direction.
+		# 3. Move unit 1 one zone that way.
 		context.move_unit(1, Direction.Kind.TOWARD_PLAYER_TWO, 1)
 		var direction: Direction.Kind = context.choose_direction(context.controlling_player(), "Which way next?")
 		context.move_unit(1, direction, 1)
@@ -156,12 +228,26 @@ class MoveIntoWatchedZoneAskDirectionMove extends CardEffect:
 ## question that must not be raised.
 class ChooseThenUseEveryVerb extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Offer units 1 and 2 to the controlling player and take the chosen unit.
+		# 2. Draw one random number below 6 and ignore it.
+		# 3. Move, jump and teleport the chosen unit, then swap units 1 and 2.
+		# 4. Summon a spirit for Player 1 in (0, 5).
+		# 5. Add and remove Ink on the chosen unit, add Ink to (0, 0) and remove Ink from (3, 3).
+		# 6. Place a mural tile in (1, 1), exhaust the chosen unit and refresh unit 2.
+		# 7. Have Player 1 draw a card and discard the first card.
+		# 8. Deal damage to the chosen unit's zone, then remove the chosen unit.
+		# 9. Ask a later zone question offering only (0, 0), which must never be raised.
 		var candidates: Array[int] = [1, 2]
 		var chosen: int = context.choose_unit(context.controlling_player(), candidates, "Which unit?")
 		context.random_integer_below(6)
@@ -189,31 +275,48 @@ class ChooseThenUseEveryVerb extends CardEffect:
 ## Fires when any unit enters (1, 1): adds 1 Scale to (1, 1).
 class EntersScaleZone extends TriggerCondition:
 	func fires_on(event: GameEvent, _state: GameState, _owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Report whether any zone the event says a unit entered is (1, 1).
 		return event.entered_zones().values().has(Vector2i(1, 1))
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new behaviour that adds a Scale to the watched zone.
 		return AddScaleToTheWatchedZone.new()
 
 
 class AddScaleToTheWatchedZone extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Add 1 Scale to the zone (1, 1).
 		context.add_tokens_to_zone(Vector2i(1, 1), &"scale", 1)
 
 
 class MoveIntoScaleZoneThenExhaust extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Move unit 1 one zone toward Player 2.
+		# 2. Exhaust unit 1.
 		context.move_unit(1, Direction.Kind.TOWARD_PLAYER_TWO, 1)
 		context.exhaust_unit(1)
 
@@ -222,17 +325,25 @@ class MoveIntoScaleZoneThenExhaust extends CardEffect:
 ## second Artist's adds a Scale there.
 class EntersCentreAddsInk extends TriggerCondition:
 	func fires_on(event: GameEvent, _state: GameState, _owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Report whether any zone the event says a unit entered is (2, 2).
 		return event.entered_zones().values().has(Vector2i(2, 2))
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new behaviour that adds its controller's token to (2, 2).
 		return AddTokenToCentre.new()
 
 
 class EntersCentreAddsScale extends TriggerCondition:
 	func fires_on(event: GameEvent, _state: GameState, _owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Report whether any zone the event says a unit entered is (2, 2).
 		return event.entered_zones().values().has(Vector2i(2, 2))
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new behaviour that adds its controller's token to (2, 2).
 		return AddTokenToCentre.new()
 
 
@@ -240,12 +351,19 @@ class EntersCentreAddsScale extends TriggerCondition:
 ## Player 2.
 class AddTokenToCentre extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Pick Ink if Player 1 controls this effect, otherwise a Scale.
+		# 2. Add 1 of that token to the zone (2, 2).
 		var token: StringName = &"ink" if context.controlling_player() == 0 else &"scale"
 		context.add_tokens_to_zone(Vector2i(2, 2), token, 1)
 
@@ -253,12 +371,18 @@ class AddTokenToCentre extends CardEffect:
 ## Moves unit 1 one space toward Player 2.
 class MoveOneSpace extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Move unit 1 one zone toward Player 2.
 		context.move_unit(1, Direction.Kind.TOWARD_PLAYER_TWO, 1)
 
 
@@ -266,12 +390,20 @@ class MoveOneSpace extends CardEffect:
 ## board it starts from.
 class ChooseAnyUnitOnTheBoard extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Collect the id of every unit on the board.
+		# 2. Ask the controlling player to choose one of them.
+		# 3. Exhaust the chosen unit.
 		var candidates: Array[int] = []
 		for board_unit: Unit in context.units():
 			candidates.append(board_unit.unit_id)
@@ -805,6 +937,10 @@ func test_rerun_with_fewer_events_than_reported_reports_a_mismatch() -> void:
 
 ## A plain start with Player 1's Artist as unit 1 in `zone`.
 func _artist_at(zone: Vector2i) -> GameState:
+	# Plain-English implementation:
+	# 1. Start from the plain two-player example state.
+	# 2. Place Player 1's Artist as unit 1 in `zone`, ready.
+	# 3. Set the next unit id to 2 and return the state.
 	var start: GameState = _examples.two_player_state()
 	start.units[1] = _examples.unit(1, 0, &"first_artist", Unit.Kind.ARTIST, zone, false, {})
 	start.next_unit_id = 2
@@ -812,6 +948,10 @@ func _artist_at(zone: Vector2i) -> GameState:
 
 
 func _kinds_in_order(events: Array[GameEvent], kinds: Array) -> Array:
+	# Plain-English implementation:
+	# 1. Walk the events in order.
+	# 2. Keep the kind name of each event whose kind is in `kinds`.
+	# 3. Return those names.
 	var names: Array = []
 	for event: GameEvent in events:
 		if kinds.has(event.kind):
@@ -820,6 +960,10 @@ func _kinds_in_order(events: Array[GameEvent], kinds: Array) -> Array:
 
 
 func _catalog_for(behaviour: CardEffect) -> InlineCardCatalog:
+	# Plain-English implementation:
+	# 1. Create an empty inline catalog.
+	# 2. Add the two plain Artists, each with its own card.
+	# 3. Add a tested card carrying `behaviour` and return the catalog.
 	var catalog: InlineCardCatalog = InlineCardCatalog.new()
 	catalog.add_artist(_composition.plain_artist(&"first_artist", &"first_card"))
 	catalog.add_artist(_composition.plain_artist(&"second_artist", &"second_card"))
@@ -830,6 +974,11 @@ func _catalog_for(behaviour: CardEffect) -> InlineCardCatalog:
 ## Runs `record`, then answers each question in turn with the next of `answers`,
 ## returning every run's outcome in order. Stops early if a run finishes.
 func _run_answering(runner: EffectRunner, record: ResolutionRecord, answers: Array[int]) -> Array[ResolutionOutcome]:
+	# Plain-English implementation:
+	# 1. Run the record once and keep its outcome.
+	# 2. For each answer, stop if the last run finished; otherwise run again with the
+	#    open resolution plus that answer, and keep the outcome.
+	# 3. Return every outcome in order.
 	var outcomes: Array[ResolutionOutcome] = [runner.run(record)]
 	for answer: int in answers:
 		if outcomes.back().is_finished:
@@ -841,12 +990,18 @@ func _run_answering(runner: EffectRunner, record: ResolutionRecord, answers: Arr
 ## Every event a run of `record` produces, with nothing marked as already
 ## reported.
 func _full_events_of(runner: EffectRunner, record: ResolutionRecord) -> Array[GameEvent]:
+	# Plain-English implementation:
+	# 1. Copy the record through its saved form.
+	# 2. Mark none of its events as already reported.
+	# 3. Run the copy and return every event it produces.
 	var unfiltered: ResolutionRecord = ResolutionRecord.from_dict(record.to_dict())
 	unfiltered.reported_event_count = 0
 	return runner.run(unfiltered).new_events
 
 
 func _all_reported_events(outcomes: Array[ResolutionOutcome]) -> Array[GameEvent]:
+	# Plain-English implementation:
+	# 1. Join the new events of every outcome, in order, and return them.
 	var events: Array[GameEvent] = []
 	for outcome: ResolutionOutcome in outcomes:
 		events.append_array(outcome.new_events)
@@ -855,6 +1010,9 @@ func _all_reported_events(outcomes: Array[ResolutionOutcome]) -> Array[GameEvent
 
 ## Each event as [kind name, public details], for literal comparison.
 func _described(events: Array[GameEvent]) -> Array:
+	# Plain-English implementation:
+	# 1. Turn each event into a pair of its kind name and its public details.
+	# 2. Return the pairs in order.
 	var summary: Array = []
 	for event: GameEvent in events:
 		summary.append([GameEvent.Kind.keys()[event.kind], event.public_details])
@@ -862,6 +1020,8 @@ func _described(events: Array[GameEvent]) -> Array:
 
 
 func _option_values(question: PendingChoice) -> Array:
+	# Plain-English implementation:
+	# 1. Collect the value of each of the question's options, in order, and return them.
 	var values: Array = []
 	for option: ChoiceOption in question.options:
 		values.append(option.value)

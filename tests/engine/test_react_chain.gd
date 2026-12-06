@@ -26,13 +26,21 @@ var _chain: ChainRules
 
 class MarkEffect extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Ask the controlling player to choose zone (2, 4) or (1, 1) to mark.
+		# 2. Store the chosen zone as the chain slot's target zone.
 		var zones: Array[Vector2i] = [Vector2i(2, 4), Vector2i(1, 1)]
 		context.set_chain_target_zone(context.choose_zone(context.controlling_player(), zones, "Mark which zone?"))
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Find the unit standing in the stored target zone.
+		# 2. If there is one, exhaust it.
 		var marked_unit: int = context.unit_in_zone(context.chain_target_zone())
 		if marked_unit != -1:
 			context.exhaust_unit(marked_unit)
@@ -40,12 +48,20 @@ class MarkEffect extends CardEffect:
 
 class DodgeEffect extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Ask the controlling player to choose a direction to dodge.
+		# 2. Store it as the chain slot's direction.
 		context.set_chain_direction(context.choose_direction(context.controlling_player(), "Dodge which way?"))
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Look through every unit on the board.
+		# 2. Move each Artist the controlling player owns 1 space in the stored direction.
 		for board_unit: Unit in context.units():
 			if board_unit.owner_player == context.controlling_player() and board_unit.kind == Unit.Kind.ARTIST:
 				context.move_unit(board_unit.unit_id, context.chain_direction(), 1)
@@ -54,49 +70,75 @@ class DodgeEffect extends CardEffect:
 ## Like the mark, but its effect deals 1 damage to the target zone.
 class StrikeEffect extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Ask the controlling player to choose zone (2, 4) or (1, 1) to strike.
+		# 2. Store the chosen zone as the chain slot's target zone.
 		var zones: Array[Vector2i] = [Vector2i(2, 4), Vector2i(1, 1)]
 		context.set_chain_target_zone(context.choose_zone(context.controlling_player(), zones, "Strike which zone?"))
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Put the stored target zone in a list.
+		# 2. Deal damage to that zone.
 		var hit_zones: Array[Vector2i] = [context.chain_target_zone()]
 		context.damage_zones(hit_zones)
 
 
 class GuardEffect extends CardEffect:
 	func can_pay_cost(context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can be paid only while the source unit is not exhausted.
 		return not context.unit(context.source_unit_id()).is_exhausted
 
 	func pay_cost(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Exhaust the source unit.
 		context.exhaust_unit(context.source_unit_id())
 
 	func resolve(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; the guard has no effect beyond its cost.
 		pass
 
 
 ## A Reaction whose effect asks its player yes or no when it resolves.
 class PonderEffect extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Ask the controlling player yes or no whether to ponder.
 		context.choose_yes_or_no(context.controlling_player(), "Ponder?")
 
 
 ## A Reaction whose effect draws its player 1 card.
 class OverdrawEffect extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Draw the controlling player 1 card.
 		context.draw_cards(context.controlling_player(), 1)
 
 
@@ -481,6 +523,12 @@ func test_ascended_artist_offers_the_ascended_side_instead_of_the_normal_side() 
 # --- Helpers ---
 
 func before_each() -> void:
+	# Plain-English implementation:
+	# 1. Make a fresh inline card catalog.
+	# 2. Add two plain Artists whose card is the mark.
+	# 3. Add the mark and strike Intentions; the dodge, brace, ponder and overdraw Action
+	#    Reactions; and the guard and ward Ability Reactions of the second Artist.
+	# 4. Build the effect runner and the chain rules over that catalog.
 	_catalog = InlineCardCatalog.new()
 	_catalog.add_artist(_composition.plain_artist(&"first_artist", &"mark"))
 	_catalog.add_artist(_composition.plain_artist(&"second_artist", &"mark"))
@@ -499,6 +547,10 @@ func before_each() -> void:
 ## Main phase of turn 1, Player 1 the Turn Player, with Player 1's Artist (unit 1)
 ## at (2, 1) and Player 2's Artist (unit 2) at (2, 4). Nothing is asked yet.
 func _main_phase_state() -> GameState:
+	# Plain-English implementation:
+	# 1. Start from the two-player example state.
+	# 2. Put Player 1's refreshed Artist (unit 1) at (2, 1) and Player 2's (unit 2) at (2, 4).
+	# 3. Set the next unit id to 3 and return the state.
 	var state: GameState = _examples.two_player_state()
 	state.units[1] = _examples.unit(1, 0, &"first_artist", Unit.Kind.ARTIST, Vector2i(2, 1), false, {})
 	state.units[2] = _examples.unit(2, 1, &"second_artist", Unit.Kind.ARTIST, Vector2i(2, 4), false, {})
@@ -508,11 +560,17 @@ func _main_phase_state() -> GameState:
 
 ## Asks Player 1, who plays the mark and targets (2, 4).
 func _start_with_mark(state: GameState) -> GameState:
+	# Plain-English implementation:
+	# 1. Start the chain with the mark.
 	return _start_with(state, &"mark")
 
 
 ## Asks Player 1, who plays `card_id` (a mark or a strike) and targets (2, 4).
 func _start_with(state: GameState, card_id: StringName) -> GameState:
+	# Plain-English implementation:
+	# 1. Ask Player 1 whether to play or pass.
+	# 2. Answer by playing `card_id`.
+	# 3. Answer its cost's zone question with (2, 4) and return the resulting state.
 	var events: Array[GameEvent] = []
 	var asked: GameState = _chain.ask_play_or_pass(state, 0)
 	var paying: GameState = _answer(asked, _option_index(asked, card_id), events)
@@ -521,6 +579,9 @@ func _start_with(state: GameState, card_id: StringName) -> GameState:
 
 ## Whoever has priority plays a dodge and chooses RIGHT.
 func _play_dodge(state: GameState, events: Array[GameEvent]) -> GameState:
+	# Plain-English implementation:
+	# 1. Answer the pending question by playing the dodge.
+	# 2. Answer the direction question with RIGHT and return the resulting state.
 	var paying: GameState = _answer(state, _option_index(state, &"dodge"), events)
 	return _answer(paying, DIRECTION_RIGHT, events)
 
@@ -528,6 +589,13 @@ func _play_dodge(state: GameState, events: Array[GameEvent]) -> GameState:
 ## What RulesEngine.apply_answer does for the chain: answer the pending
 ## question with option `option_index` and carry on.
 func _answer(state: GameState, option_index: int, events: Array[GameEvent]) -> GameState:
+	# Plain-English implementation:
+	# 1. Work on a copy of the state.
+	# 2. If an effect resolution is open, re-run it with the new answer and collect its events.
+	# 3. If it paused on another question, return that state; otherwise tell the chain rules
+	#    the resolution finished.
+	# 4. With no open resolution, hand the chosen option of the pending play-or-pass
+	#    question to the chain rules for its answering player.
 	var working: GameState = state.copy()
 	if working.open_resolution != null:
 		var record: ResolutionRecord = _examples.with_answer(working.open_resolution, option_index)
@@ -542,6 +610,11 @@ func _answer(state: GameState, option_index: int, events: Array[GameEvent]) -> G
 
 ## A state whose chain holds 5 braces, Player 2 asked.
 func _full_chain_state() -> GameState:
+	# Plain-English implementation:
+	# 1. Start from the main phase state and give Player 2 a brace in hand.
+	# 2. Fill every slot of a standard chain with a brace: odd slots owned by Player 2,
+	#    even slots by Player 1.
+	# 3. Return the state.
 	var state: GameState = _main_phase_state()
 	state.players[1].hand.assign([&"brace"])
 	for slot_number: int in range(1, Chain.STANDARD_CAPACITY + 1):
@@ -554,6 +627,11 @@ func _full_chain_state() -> GameState:
 
 
 func _card(card_id: StringName, kind: CardDefinition.Kind, type: EffectDefinition.Type, behaviour: CardEffect, unit_definition_id: StringName) -> CardDefinition:
+	# Plain-English implementation:
+	# 1. Make a card definition with `behaviour` as its single effect.
+	# 2. Set its kind, 1 copy for an Action card or none for an Ability card, and its unit
+	#    definition.
+	# 3. Set its effect's type and return the card.
 	var definition: CardDefinition = _examples.card_with_effect(card_id, behaviour)
 	definition.kind = kind
 	definition.copies = 1 if kind == CardDefinition.Kind.ACTION else 0
@@ -563,14 +641,21 @@ func _card(card_id: StringName, kind: CardDefinition.Kind, type: EffectDefinitio
 
 
 func _play(card_id: StringName) -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return the play value for `card_id` with no unit attached.
 	return _play_for_unit(card_id, EffectReference.NO_UNIT)
 
 
 func _play_for_unit(card_id: StringName, unit_id: int) -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return a play-or-pass value that plays the first effect of `card_id` for `unit_id`.
 	return {"card_id": card_id, "effect_index": 0, "unit_id": unit_id, "play_or_pass": ChainRules.PlayOrPass.PLAY}
 
 
 func _option_index(state: GameState, card_id: StringName) -> int:
+	# Plain-English implementation:
+	# 1. Return the index of the first pending option naming `card_id`.
+	# 2. If none does, fail the test and return -1.
 	for option_index: int in range(state.pending_choice.options.size()):
 		if state.pending_choice.options[option_index].value.get("card_id") == card_id:
 			return option_index
@@ -579,10 +664,14 @@ func _option_index(state: GameState, card_id: StringName) -> int:
 
 
 func _pass_index(state: GameState) -> int:
+	# Plain-English implementation:
+	# 1. Return the index of the last pending option, which is the pass.
 	return state.pending_choice.options.size() - 1
 
 
 func _option_values(question: PendingChoice) -> Array:
+	# Plain-English implementation:
+	# 1. Collect each option's value, in order, and return the list.
 	var values: Array = []
 	for option: ChoiceOption in question.options:
 		values.append(option.value)
@@ -591,6 +680,10 @@ func _option_values(question: PendingChoice) -> Array:
 
 ## Each slot as [slot number, owner, card id], in slot order.
 func _slots(state: GameState) -> Array:
+	# Plain-English implementation:
+	# 1. Walk the chain's slot numbers from 1 to its capacity.
+	# 2. For each filled slot, record [slot number, owner, card id].
+	# 3. Return the list.
 	var described: Array = []
 	for slot_number: int in range(1, state.chain.capacity + 1):
 		var slot: ChainSlot = state.chain.slot_at(slot_number)
@@ -601,6 +694,10 @@ func _slots(state: GameState) -> Array:
 
 ## The chain's own events, and any exhaustion, as [kind name, public details].
 func _chain_events(events: Array[GameEvent]) -> Array:
+	# Plain-English implementation:
+	# 1. List the kinds to keep: the chain's own events, unit exhaustion and phase changes.
+	# 2. Turn each event of those kinds into [kind name, public details], in order, and
+	#    return the list.
 	var chain_kinds: Array[GameEvent.Kind] = [
 		GameEvent.Kind.CARD_PLAYED_TO_CHAIN, GameEvent.Kind.PRIORITY_PASSED,
 		GameEvent.Kind.CHAIN_RESOLUTION_STARTED, GameEvent.Kind.CHAIN_SLOT_RESOLVED,

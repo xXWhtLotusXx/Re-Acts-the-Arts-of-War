@@ -13,20 +13,31 @@ var _catalog: InlineCardCatalog
 ## Player 1, a Scale for Player 2), so the order the passives ran in shows.
 class MarksTurnStart extends TriggerCondition:
 	func fires_on(event: GameEvent, _state: GameState, _owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Fire on every turn-started event.
 		return event.kind == GameEvent.Kind.TURN_STARTED
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new effect that adds its owner's token to (0, 0).
 		return AddMyTokenToTheCorner.new()
 
 
 class AddMyTokenToTheCorner extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Add 1 token to zone (0, 0): Ink if the controlling player is Player 1, otherwise
+		#    a Scale.
 		context.add_tokens_to_zone(Vector2i(0, 0), &"ink" if context.controlling_player() == 0 else &"scale", 1)
 
 
@@ -34,20 +45,31 @@ class AddMyTokenToTheCorner extends CardEffect:
 ## is refreshed when it runs.
 class ChecksUnitsAtTurnEnd extends TriggerCondition:
 	func fires_on(event: GameEvent, _state: GameState, owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Fire only on a turn-ending event, and only for Player 1's passive.
 		return event.kind == GameEvent.Kind.TURN_ENDING and owner_player == 0
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new effect that marks (4, 5) if every unit is refreshed.
 		return MarkIfAllRefreshed.new()
 
 
 class MarkIfAllRefreshed extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Look through every unit; if any is exhausted, stop without placing anything.
+		# 2. Otherwise place a "refreshed" tile in zone (4, 5).
 		for board_unit: Unit in context.units():
 			if board_unit.is_exhausted:
 				return
@@ -58,20 +80,31 @@ class MarkIfAllRefreshed extends CardEffect:
 ## to (0, 0).
 class AsksAtTurnStart extends TriggerCondition:
 	func fires_on(event: GameEvent, _state: GameState, _owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Fire on every turn-started event.
 		return event.kind == GameEvent.Kind.TURN_STARTED
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new effect that may add a Scale.
 		return MaybeAddScale.new()
 
 
 class MaybeAddScale extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Ask the controlling player yes or no whether to add a Scale.
+		# 2. On yes, add 1 Scale to zone (0, 0).
 		if context.choose_yes_or_no(context.controlling_player(), "Add a Scale?"):
 			context.add_tokens_to_zone(Vector2i(0, 0), &"scale", 1)
 
@@ -79,32 +112,48 @@ class MaybeAddScale extends CardEffect:
 ## Fires when its owner Ascends; places a "crowned" tile in (4, 0).
 class MarksAscension extends TriggerCondition:
 	func fires_on(event: GameEvent, _state: GameState, owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Fire only on an Artist-ascended event whose player is this passive's owner.
 		return event.kind == GameEvent.Kind.ARTIST_ASCENDED and event.public_details["player"] == owner_player
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new effect that places a crown tile.
 		return PlaceCrown.new()
 
 
 class PlaceCrown extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Place a "crowned" tile in zone (4, 0).
 		context.place_zone_tile(Vector2i(4, 0), &"crowned")
 
 
 ## An Intention: "End my turn."
 class EndMyTurn extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. End the current turn.
 		context.end_turn()
 
 
@@ -432,6 +481,10 @@ func test_every_main_phase_answer_leads_to_the_next_question() -> void:
 # --- Helpers ---
 
 func before_each() -> void:
+	# Plain-English implementation:
+	# 1. Make a fresh inline card catalog.
+	# 2. Add two plain Artists, each with their own card.
+	# 3. Add both cards, each doing nothing, with 30 copies apiece.
 	_catalog = InlineCardCatalog.new()
 	_catalog.add_artist(_composition.plain_artist(&"first_artist", &"first_card"))
 	_catalog.add_artist(_composition.plain_artist(&"second_artist", &"second_card"))
@@ -446,6 +499,12 @@ func before_each() -> void:
 ## Turn 2 at the start of `phase`, `turn_player` the Turn Player, both Artists on
 ## their stars, each player holding 2 cards with 10 in the deck.
 func _state_at(phase: Phase.Kind, turn_player: int) -> GameState:
+	# Plain-English implementation:
+	# 1. Start from the two-player example state.
+	# 2. Set turn 2, `turn_player` as the Turn Player, and the first step of `phase`.
+	# 3. Put Player 1's refreshed Artist (unit 1) at (2, 0) and Player 2's (unit 2) at
+	#    (2, 5), and set the next unit id to 3.
+	# 4. Give each player 2 cards in hand and 10 in the deck, and return the state.
 	var state: GameState = _examples.two_player_state()
 	state.turn_number = 2
 	state.turn_player = turn_player
@@ -461,6 +520,8 @@ func _state_at(phase: Phase.Kind, turn_player: int) -> GameState:
 
 
 func _cards(count: int) -> Array[StringName]:
+	# Plain-English implementation:
+	# 1. Return a list of `count` copies of the first card.
 	var cards: Array[StringName] = []
 	for card_number: int in range(count):
 		cards.append(&"first_card")
@@ -468,12 +529,17 @@ func _cards(count: int) -> Array[StringName]:
 
 
 func _set_zone(state: GameState, slots: Array) -> void:
+	# Plain-English implementation:
+	# 1. For each slot from left to right, copy its owner and card position from `slots`
+	#    into the state's Masterpiece zone.
 	for slot: int in range(MasterpieceZone.SLOT_COUNT):
 		state.masterpiece.slot_owner[slot] = slots[slot][0]
 		state.masterpiece.slot_card_position[slot] = slots[slot][1]
 
 
 func _offers_do_nothing(question: PendingChoice) -> bool:
+	# Plain-English implementation:
+	# 1. Report true as soon as an option's progress is do nothing; otherwise false.
 	for option: ChoiceOption in question.options:
 		if option.value["progress"] == MasterpieceRules.Progress.DO_NOTHING:
 			return true
@@ -482,6 +548,9 @@ func _offers_do_nothing(question: PendingChoice) -> bool:
 
 ## The events of the given kinds, as [kind name, public details].
 func _described(events: Array[GameEvent], kinds: Array) -> Array:
+	# Plain-English implementation:
+	# 1. Keep only the events whose kind is in `kinds`.
+	# 2. Turn each into [kind name, public details], in order, and return the list.
 	var described: Array = []
 	for event: GameEvent in events:
 		if kinds.has(event.kind):

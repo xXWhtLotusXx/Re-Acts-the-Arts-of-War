@@ -141,3 +141,50 @@ every later Artist.
 
 The beats, timing, banner and gold are shared; the signature, colours,
 material and character art are each Artist's own.
+
+## 5. Music: one theme per Artist, one house style
+
+The maintainer (2026-12-06): a theme "unique to each character", but
+"cohesive ... They cant be completely different music genres or styles. Think
+Guilty Gear or Dragonball Fighterz", and loopable, because "games may last a
+while".
+
+- **House style (identical in every prompt):** instrumental, high-energy anime
+  fighting-game rock, about 160 BPM, punchy live drums, heavy distorted
+  electric guitars, a pulsing synth bass, a bold catchy lead melody, a big
+  confident chorus, polished modern mix, loopable.
+- **Each Artist's signature on top:** their own lead instruments and motif
+  (the Calligrapher: shamisen and koto riffs, taiko accents, a precise
+  pentatonic lead, a shakuhachi breakdown; the Dancer: violin and bamboo flute
+  lead, rippling harp and piano arpeggios, a swinging dance groove, a
+  shimmering water breakdown).
+- **Making it:** Gemini's Create music tool, Vocals set to Instrumental, a
+  fresh chat per Artist; prompt: "Instrumental character battle theme for a 2D
+  anime fighting game, for <Artist>, <one line about them>. Shared house style
+  used by every character in this game: <house style>. Their own signature on
+  top of that: <signature>. <Three mood words>." Ask for no fade-out and no
+  ending, the last bar leading straight back into the first.
+- **Making it loop (as fighting games do: an intro once, then a body
+  forever):** download the MP3, then measure where the song repeats from its
+  loudness envelope (the Calligrapher's theme repeats every 60.004 s, 40 bars
+  at 160 BPM, looping from 11.650 s; the Dancer's every 72.000 s, 48 bars,
+  looping from 8.804 s), loop from a downbeat after the intro, and blend the last 80 ms
+  before the loop end into the audio that precedes the loop start, so the
+  jump is seamless. Export OGG Vorbis (Godot loops it sample-accurately) and
+  set its loop offset to the intro's length. The scripts (plain Python and
+  ffmpeg) are kept with the maintainer's references:
+  `find_loop.py` (the period), `refine.py` (the downbeat and the matching
+  sample), `make_loop.py` (the blended loop and a three-loop listening test).
+  Always listen to the test at each join before using a loop.
+
+## 6. Sound effects
+
+The maintainer (2026-12-06) also wants sound for every game event: hits,
+summons, cards played, effects resolving, Artists and Summons moving around the
+board, and so on. Same principle as the visuals and music: one shared sound
+style (crisp, punchy, anime fighting-game sound design, the same loudness and
+length per kind of event), and each Artist's material inside it (the
+Calligrapher: brush swishes, paper, wooden seal knocks, ink splats; the
+Dancer: water splashes, flowing whooshes, chimes, fish flicks). Sounds of the
+same kind last about as long and peak at the same moment as their visual
+effect, so sound and picture land together.

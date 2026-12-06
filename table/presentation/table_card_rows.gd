@@ -2,14 +2,18 @@ class_name TableCardRows
 extends CardRowsDisplay
 
 ## The React Chain and the Masterpiece row as two columns of five 3D card
-## slots beside the board, the chain on the right and the Masterpiece on the
-## left, cards lying face up, each edged in its owner's colour. Slot 1 of the
-## chain (and slot 0 of the Masterpiece) is nearest player 0.
+## slots beside the board, cards lying face up, each edged in its owner's
+## colour. The chain is on the right, slot 1 nearest player 0. The
+## Masterpiece is on the left, its cards turned sideways and touching edge to
+## edge, slot 0 nearest player 0, so a player's three cards in order join into
+## one mural (the maintainer, 2026-12-06: they are laid out in landscape).
 
 const SLOT_COUNT: int = 5
 ## Large enough to read on a TV (the user found smaller ones hard to see).
 const CARD_SIZE: Vector2 = Vector2(1.08, 1.5)
 const SLOT_SPACING: float = 1.6
+## Turned Masterpiece cards touch, with only a hairline between them.
+const MASTERPIECE_SPACING: float = 1.11
 ## How far beside the board each column lies, in zones from its middle: just
 ## off the mats' edges (4 zones out).
 const CHAIN_COLUMN_X: float = 4.85
@@ -32,10 +36,11 @@ func _ready() -> void:
 	#    "Masterpiece".
 	for slot_index: int in range(SLOT_COUNT):
 		add_child(_outline_at(chain_slot_position(slot_index + 1)))
-		add_child(_outline_at(masterpiece_slot_position(slot_index)))
-	var title_z: float = _slot_z(SLOT_COUNT - 1) - CARD_SIZE.y * 0.5 - 0.25
-	add_child(_title("React Chain", Vector3(CHAIN_COLUMN_X, 0.02, title_z)))
-	add_child(_title("Masterpiece", Vector3(MASTERPIECE_COLUMN_X, 0.02, title_z)))
+		var masterpiece_outline: MeshInstance3D = _outline_at(masterpiece_slot_position(slot_index))
+		masterpiece_outline.rotation.y = PI * 0.5
+		add_child(masterpiece_outline)
+	add_child(_title("React Chain", Vector3(CHAIN_COLUMN_X, 0.02, _slot_z(SLOT_COUNT - 1) - CARD_SIZE.y * 0.5 - 0.25)))
+	add_child(_title("Masterpiece", Vector3(MASTERPIECE_COLUMN_X, 0.02, masterpiece_slot_position(SLOT_COUNT - 1).z - CARD_SIZE.x * 0.5 - 0.25)))
 
 
 func show_chain_card(slot_number: int, face: Texture2D, owner_player: int, owner_colour: Color) -> void:
@@ -71,7 +76,9 @@ func clear_chain() -> void:
 func show_masterpiece_card(slot: int, face: Texture2D, owner_player: int, owner_colour: Color) -> void:
 	# Plain-English implementation:
 	# 1. Free the slot's card; when face isn't null, lay one showing it, edged
-	#    in the owner's colour, and remember the owner; otherwise forget it.
+	#    in the owner's colour and turned a quarter turn so its left edge
+	#    faces player 0 (each card continues the mural of the one below it);
+	#    remember the owner. Otherwise forget it.
 	if _masterpiece_cards.has(slot):
 		_masterpiece_cards[slot].queue_free()
 		_masterpiece_cards.erase(slot)
@@ -81,6 +88,7 @@ func show_masterpiece_card(slot: int, face: Texture2D, owner_player: int, owner_
 		return
 	var card: Node3D = _card(face, owner_colour)
 	card.position = masterpiece_slot_position(slot)
+	card.rotation.y = PI * 0.5
 	add_child(card)
 	_masterpiece_cards[slot] = card
 	_masterpiece_owners[slot] = owner_player
@@ -121,9 +129,10 @@ func chain_slot_position(slot_number: int) -> Vector3:
 
 func masterpiece_slot_position(slot: int) -> Vector3:
 	# Plain-English implementation:
-	# 1. Return the centre of the slot in the Masterpiece column (slot 0
-	#    nearest player 0).
-	return Vector3(MASTERPIECE_COLUMN_X, 0.0, _slot_z(slot))
+	# 1. Return the centre of the slot in the Masterpiece column: turned
+	#    cards spaced MASTERPIECE_SPACING apart about the board's middle, slot
+	#    0 nearest player 0.
+	return Vector3(MASTERPIECE_COLUMN_X, 0.0, MASTERPIECE_SPACING * ((SLOT_COUNT - 1) * 0.5 - slot))
 
 
 func _slot_z(slot_index: int) -> float:

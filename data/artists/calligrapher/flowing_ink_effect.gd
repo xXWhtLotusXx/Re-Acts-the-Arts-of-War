@@ -21,5 +21,5 @@ func pay_cost(_context: EffectContext) -> void:
 func resolve(_context: EffectContext) -> void:
 	# Plain-English implementation:
 	# 1. Ask me to choose any 1 Artist or Summon on the board, and place 1 Ink on it (fails if her Ink has run out).
-	# 2. Move every Inked Artist and Summon 1 space in the stored direction together, in one shift (ruling R31, OPEN: proposed reading: an Inked unit moves if its destination is on the board and empty or held by an Inked unit that is itself moving; one blocked by the edge or a non-Inked unit stays, and so do Inked units lined up behind it).
+	# 2. Move every Inked Artist and Summon 1 space in the stored direction together, in one shift (ruling R31: an Inked unit moves if its destination is on the board and empty or held by an Inked unit that is itself moving; one blocked by the edge or a non-Inked unit stays, and so do Inked units lined up behind it).
 	assert(false, "not implemented: step 2.3")

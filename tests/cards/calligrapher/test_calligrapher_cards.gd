@@ -23,7 +23,9 @@ func test_the_calligrapher_a_inks_every_unit() -> void:
 	#   board, none Inked
 	# When she plays A
 	# Then she is exhausted and every unit carries exactly 1 Ink (her supply
-	#   drops from 20 to 17)
+	#   drops from 20 to 17), with no question asked
+	# And when only 2 of her Ink are left for those 3 units, she is asked which
+	#   unit gets each one, and the third unit gets none (ruling R32)
 	# And when she is already exhausted, A is not offered
 	fail_test("not implemented: step 2.3")
 

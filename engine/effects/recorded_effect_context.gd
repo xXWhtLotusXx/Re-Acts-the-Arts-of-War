@@ -300,8 +300,7 @@ func jump_unit(unit_id: int, direction: Direction.Kind) -> bool:
 
 
 func move_units_together(unit_ids: Array[int], direction: Direction.Kind) -> Array[int]:
-	# Plain-English implementation (ruling R31, open; this is the proposed
-	# reading):
+	# Plain-English implementation (ruling R31):
 	# 1. Do nothing if stopped; ignore ids not on the board.
 	# 2. Work out which units can move: a unit can if the zone beyond it is on
 	#    the board and is empty or held by another unit in the list that can

@@ -112,7 +112,7 @@ const SUMMON_FAILED: int = -1
 
 ## Moves all of `unit_ids` 1 space in `direction` as one shift (Flowing Ink's
 ## "simultaneously"); returns the ids that moved. Which units can move is ruling
-## R31 (open).
+## R31.
 @abstract func move_units_together(unit_ids: Array[int], direction: Direction.Kind) -> Array[int]
 
 ## Teleports a unit along its row or column to `zone`, not blocked by units on

@@ -13,7 +13,7 @@ var _scanner: SourceScanner = SourceScanner.new()
 
 
 # Requirement: every function with a body, outside the add-ons, starts its body
-# with a "# Plain-English implementation" block. Test cases (test_* in a test_*
+# with a "# Plain-English implementation" block holding at least a step "1.". Test cases (test_* in a test_*
 # file) tell their given/when/then story instead, and @abstract declarations
 # have no body.
 func test_every_function_opens_with_plain_english_steps() -> void:
@@ -42,7 +42,8 @@ func _functions_without_steps(path: String) -> Array[String]:
 	#    @abstract, not a test case in a test file), find where its signature
 	#    ends: the line whose code, outside quotes and comments, ends with ":".
 	# 3. The first non-blank line after the signature must start with the
-	#    steps heading; otherwise record "path:line function".
+	#    steps heading, and the comment lines that follow it must include a
+	#    step "1."; otherwise record "path:line function".
 	# 4. Return what was recorded.
 	var declaration: RegEx = RegEx.create_from_string("^\\s*(static\\s+)?func\\s+(\\w+)\\s*\\(")
 	var is_test_file: bool = path.get_file().begins_with("test_")
@@ -63,7 +64,7 @@ func _functions_without_steps(path: String) -> Array[String]:
 		if is_test_file and function_name.begins_with("test_"):
 			continue
 		var body_index: int = _first_body_line(lines, line_index)
-		if body_index >= lines.size() or not lines[body_index].strip_edges().begins_with(STEPS_HEADING):
+		if not _has_steps_at(lines, body_index):
 			findings.append("%s:%d %s" % [path, line_index + 1, function_name])
 	return findings
 
@@ -82,3 +83,20 @@ func _first_body_line(lines: PackedStringArray, declaration_index: int) -> int:
 	while index < lines.size() and lines[index].strip_edges().is_empty():
 		index += 1
 	return index
+
+
+func _has_steps_at(lines: PackedStringArray, body_index: int) -> bool:
+	# Plain-English implementation:
+	# 1. The line at body_index must start with the steps heading.
+	# 2. Walk the comment lines from there (the heading may run over several
+	#    lines) and return true at the first one that is step "1.".
+	# 3. Return false when the comments end without one.
+	if body_index >= lines.size() or not lines[body_index].strip_edges().begins_with(STEPS_HEADING):
+		return false
+	var first_step: RegEx = RegEx.create_from_string("^#\\s*1\\.\\s")
+	var index: int = body_index + 1
+	while index < lines.size() and lines[index].strip_edges().begins_with("#"):
+		if first_step.search(lines[index].strip_edges()) != null:
+			return true
+		index += 1
+	return false

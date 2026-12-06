@@ -36,10 +36,17 @@ func problems_in(catalog: CardCatalog, artist_ids: Array[StringName]) -> Array[S
 	#    its name; carried from step 1.4).
 	# 8. Card ids are unique across all the Artists checked, and no Artist lists
 	#    a card twice; each card is checked once.
+	# 9. An Artist or card id that isn't in the catalog is reported once, and
+	#    the checks go on without it (rules 2-6 skip an unknown card), so a typo
+	#    never hides the other problems.
 	var problems: Array[String] = []
 	var card_owners: Dictionary[StringName, StringName] = {}
 	var token_owners: Dictionary[StringName, StringName] = {}
 	for artist_id: StringName in artist_ids:
+		# 9. An unknown Artist.
+		if not catalog.has_artist(artist_id):
+			problems.append("There is no Artist %s in the catalog." % artist_id)
+			continue
 		var artist_definition: ArtistDefinition = catalog.artist(artist_id)
 		# 1. The Artist.
 		_check_artist(artist_definition, problems)
@@ -60,6 +67,10 @@ func problems_in(catalog: CardCatalog, artist_ids: Array[StringName]) -> Array[S
 					problems.append("Card id %s is used by both %s and %s." % [card_id, card_owners[card_id], artist_id])
 				continue
 			card_owners[card_id] = artist_id
+			# 9. An unknown card.
+			if not catalog.has_card(card_id):
+				problems.append("Artist %s lists card %s, which is not in the catalog." % [artist_id, card_id])
+				continue
 			_check_card(catalog.card(card_id), problems)
 	return problems
 
@@ -82,7 +93,8 @@ func _check_artist(artist_definition: ArtistDefinition, problems: Array[String])
 func _check_deck(catalog: CardCatalog, artist_definition: ArtistDefinition, problems: Array[String]) -> void:
 	# Plain-English implementation:
 	# 1. An Artist without a deck: report any listed deck cards, and stop.
-	# 2. For each deck card: report it if listed twice, if it is not an Action card,
+	# 2. For each deck card: report it if listed twice; skip it if it is not in the
+	#    catalog (problems_in reports that); report it if it is not an Action card,
 	#    or if its copies are not above 0; add its copies to the total.
 	# 3. Report a total that is not DECK_SIZE.
 	var artist_id: StringName = artist_definition.id
@@ -96,6 +108,8 @@ func _check_deck(catalog: CardCatalog, artist_definition: ArtistDefinition, prob
 		if seen.has(card_id):
 			problems.append("Artist %s lists deck card %s twice." % [artist_id, card_id])
 		seen[card_id] = true
+		if not catalog.has_card(card_id):
+			continue
 		var deck_card: CardDefinition = catalog.card(card_id)
 		if deck_card.kind != CardDefinition.Kind.ACTION:
 			problems.append("Deck card %s of %s is not an Action card." % [card_id, artist_id])
@@ -139,7 +153,8 @@ func _check_card(card_definition: CardDefinition, problems: Array[String]) -> vo
 
 
 func _check_ability_cards(catalog: CardCatalog, artist_definition: ArtistDefinition, problems: Array[String]) -> void:
-	# Plain-English implementation:
+	# Plain-English implementation (a card not in the catalog is skipped here;
+	# problems_in reports it):
 	# 1. Report each listed Ability card that is not an ABILITY card.
 	# 2. Report a Normal side that is not one of the listed Ability cards.
 	# 3. When an Ascended side is set, report it if it is not an ABILITY card or if
@@ -148,17 +163,19 @@ func _check_ability_cards(catalog: CardCatalog, artist_definition: ArtistDefinit
 	#    neither the Artist nor one of its summons.
 	var artist_id: StringName = artist_definition.id
 	for card_id: StringName in artist_definition.ability_card_ids:
-		if catalog.card(card_id).kind != CardDefinition.Kind.ABILITY:
+		if catalog.has_card(card_id) and catalog.card(card_id).kind != CardDefinition.Kind.ABILITY:
 			problems.append("Ability card %s of %s is not an Ability card." % [card_id, artist_id])
 	if not artist_definition.ability_card_ids.has(artist_definition.artist_ability_card_id):
 		problems.append("The Normal side %s of %s is not one of its Ability cards." % [artist_definition.artist_ability_card_id, artist_id])
 	var ascended_id: StringName = artist_definition.ascended_ability_card_id
 	if ascended_id != &"":
-		if catalog.card(ascended_id).kind != CardDefinition.Kind.ABILITY:
+		if catalog.has_card(ascended_id) and catalog.card(ascended_id).kind != CardDefinition.Kind.ABILITY:
 			problems.append("The Ascended side %s of %s is not an Ability card." % [ascended_id, artist_id])
 		if artist_definition.ability_card_ids.has(ascended_id):
 			problems.append("The Ascended side %s of %s is also listed as an Ability card." % [ascended_id, artist_id])
 	for card_id: StringName in _all_ability_card_ids(artist_definition):
+		if not catalog.has_card(card_id):
+			continue
 		var unit_id: StringName = catalog.card(card_id).unit_definition_id
 		if unit_id != &"" and unit_id != artist_id and not artist_definition.summon_pool.has(unit_id):
 			problems.append("Ability card %s of %s names unit %s, which is neither the Artist nor one of its summons." % [card_id, artist_id, unit_id])
@@ -167,13 +184,14 @@ func _check_ability_cards(catalog: CardCatalog, artist_definition: ArtistDefinit
 func _check_summons(catalog: CardCatalog, artist_definition: ArtistDefinition, problems: Array[String]) -> void:
 	# Plain-English implementation:
 	# 1. For each summon in the pool, report a pool count not above 0.
-	# 2. Count the listed Ability cards naming it, and report a count other than 1.
+	# 2. Count the listed Ability cards naming it (a card not in the catalog names
+	#    nothing; problems_in reports it), and report a count other than 1.
 	for summon_id: StringName in artist_definition.summon_pool:
 		if artist_definition.summon_pool[summon_id] <= 0:
 			problems.append("Summon %s of %s has a pool count of %d." % [summon_id, artist_definition.id, artist_definition.summon_pool[summon_id]])
 		var naming_cards: int = 0
 		for card_id: StringName in artist_definition.ability_card_ids:
-			if catalog.card(card_id).unit_definition_id == summon_id:
+			if catalog.has_card(card_id) and catalog.card(card_id).unit_definition_id == summon_id:
 				naming_cards += 1
 		if naming_cards != 1:
 			problems.append("Summon %s of %s has %d Ability cards naming it, not 1." % [summon_id, artist_definition.id, naming_cards])

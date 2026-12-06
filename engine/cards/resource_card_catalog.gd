@@ -72,6 +72,18 @@ func artist(artist_id: StringName) -> ArtistDefinition:
 	return _artists[artist_id]
 
 
+func has_card(card_id: StringName) -> bool:
+	# Plain-English implementation:
+	# 1. Return whether a card with this id was loaded.
+	return _cards.has(card_id)
+
+
+func has_artist(artist_id: StringName) -> bool:
+	# Plain-English implementation:
+	# 1. Return whether an Artist with this id was loaded.
+	return _artists.has(artist_id)
+
+
 ## Every card id loaded, for the validator and the transcript tests.
 func card_ids() -> Array[StringName]:
 	# Plain-English implementation:

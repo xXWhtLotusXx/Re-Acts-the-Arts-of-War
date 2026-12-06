@@ -106,6 +106,34 @@ func test_setup_behaviour_and_unique_card_ids() -> void:
 			"A card id listed by two Artists should be named.")
 
 
+# Requirement: an Artist or card id missing from the catalog is reported as a
+# problem, and validation goes on to report every other problem instead of
+# stopping at the first missing id.
+func test_a_missing_id_is_reported_and_the_rest_still_checked() -> void:
+	# Given the sound catalog whose deck, Ability cards and Ascended side each
+	#   list a card id the catalog doesn't have
+	var catalog: InlineCardCatalog = _sound_catalog(&"artist_one", &"token_one")
+	var artist_definition: ArtistDefinition = catalog.artist(&"artist_one")
+	artist_definition.deck_card_ids.append(&"artist_one.missing_deck_card")
+	artist_definition.ability_card_ids.append(&"artist_one.missing_ability_card")
+	artist_definition.ascended_ability_card_id = &"artist_one.missing_ascended_side"
+	# And its setup behaviour left empty, a problem found after the deck checks
+	artist_definition.setup_behaviour = null
+	# When it is validated together with an Artist id the catalog doesn't have
+	var problems: Array[String] = _problems(catalog, [&"artist_one", &"missing_artist"])
+	# Then each missing card is named once
+	for missing_id: String in ["artist_one.missing_deck_card", "artist_one.missing_ability_card", "artist_one.missing_ascended_side"]:
+		var naming: Array[String] = problems.filter(func(problem: String) -> bool: return problem.contains(missing_id))
+		assert_eq(naming, ["Artist artist_one lists card %s, which is not in the catalog." % missing_id] as Array[String],
+				"A missing card should be reported once, as not in the catalog.")
+	# And the missing Artist is named
+	assert_true(_mentions(problems, "There is no Artist missing_artist in the catalog."), "A missing Artist should be reported.")
+	# And the other problems are still reported
+	assert_true(_mentions(problems, "artist_one has no setup behaviour"), "Validation should go on past missing ids.")
+	# But a card that is in the catalog is not reported as missing
+	assert_false(_mentions(problems, "artist_one.big_card, which is not in the catalog"), "A card in the catalog should not be reported missing.")
+
+
 # --- Helpers ---
 
 func _sound_catalog(artist_id: StringName, token: StringName) -> InlineCardCatalog:

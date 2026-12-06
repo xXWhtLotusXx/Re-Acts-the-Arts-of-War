@@ -107,6 +107,28 @@ tool, fresh chat, the same two references.
 
 ## 4. The Ascension sequence in the game
 
+**One rhythm for every Artist** (the maintainer, 2026-12-06: the in-game
+effects should be "similar in animation length and similar in key moments as
+far as rhythm and cadence"). Each Artist's awakening has the same total length
+and hits the same beats at the same times; only what happens inside each beat
+is their own. The same holds for the card effects: effects of the same kind
+(a strike, a move, a summon) last about as long and peak at the same moment,
+whichever Artist plays them.
+
+| Time | Beat | Shared | Each Artist's own |
+|---|---|---|---|
+| 0.0–0.3 s | Wipe into their world | The wipe's speed and easing | Their world's backdrop |
+| 0.3–1.2 s | The signature forms | Its length; it is fully formed at 1.2 s | The signature (the ensō painted, the whirlpool rising) |
+| 1.2–2.4 s | The character enters | The entry lands at 2.0 s, the eyes ignite at 2.2 s | Their pose and motion |
+| 2.4–3.6 s | Gold rushes in, banner slams down | The banner lands at 2.6 s with the impact flash; the gold sparks | Their emblem on the banner |
+| 3.6–4.6 s | Hold | Everything keeps moving (no still frame) | Their secondary motion (hair, sash, ink, water, fish) |
+| 4.6–5.0 s | White-gold flash back to the table | The flash | — |
+| 5.0–6.0 s | The gold column on their standee | Its length and timing | Their colours in the outer sparks |
+
+These times are the starting point; once the first two are built and
+recorded, tune them once for both Artists together, then copy the result to
+every later Artist.
+
 1. A quick wipe takes the whole screen into the Artist's own world (the table
    is not shown during the splash).
 2. The Artist's awakening signature forms, animated (painted, flowing, ...).

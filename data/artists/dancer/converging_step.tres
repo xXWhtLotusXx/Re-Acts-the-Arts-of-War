@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/card_definition.gd" id="card_script"]
+[ext_resource type="Script" path="res://engine/cards/effect_definition.gd" id="effect_script"]
+[ext_resource type="Script" path="res://data/artists/dancer/converging_step_effect.gd" id="behaviour_script_0"]
+
+[sub_resource type="Resource" id="behaviour_0"]
+script = ExtResource("behaviour_script_0")
+
+[sub_resource type="Resource" id="effect_0"]
+script = ExtResource("effect_script")
+type = 1
+label = ""
+printed_cost = "TARGET ANY 1 ZONE [target-zone icon] CONTAINING A SCALE"
+printed_text = "Remove up to 7 **Scales** from anywhere on the board. If 3 or more **Scales** were removed, summon a **Dancing Fish** in the target zone [target-zone icon]. If 7 **Scales** were removed, I also draw 1 card."
+behaviour = SubResource("behaviour_0")
+
+[resource]
+script = ExtResource("card_script")
+id = &"dancer.converging_step"
+name = "Converging Step"
+kind = 0
+copies = 6
+unit_definition_id = &""
+effects = Array[ExtResource("effect_script")]([SubResource("effect_0")])

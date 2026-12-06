@@ -44,6 +44,10 @@ const SUMMON_FAILED: int = -1
 ## The direction chosen when this chain slot's cost was paid.
 @abstract func chain_direction() -> Direction.Kind
 
+## The event that fired the passive now resolving (a copy), or null when the
+## behaviour wasn't fired by an event (a card on the chain, or setup).
+@abstract func triggering_event() -> GameEvent
+
 # --- Reading the board (copies; changing them changes nothing) ---
 
 @abstract func unit(unit_id: int) -> Unit
@@ -57,6 +61,10 @@ const SUMMON_FAILED: int = -1
 @abstract func zone_token_count(zone: Vector2i, token: StringName) -> int
 
 @abstract func board() -> Board
+
+## The card ids in `player`'s hand, in hand order (a copy). Hidden information:
+## only an effect of that player's should act on it.
+@abstract func hand(player: int) -> Array[StringName]
 
 # --- Recording choices made while paying a cost ---
 
@@ -73,6 +81,14 @@ const SUMMON_FAILED: int = -1
 
 ## Offers all four directions, including blocked ones (deliberate failure is allowed).
 @abstract func choose_direction(player: int, prompt: String) -> Direction.Kind
+
+## Like choose_direction, but offers only `directions`, in Direction order (for
+## example the Dancer's "without backtracking").
+@abstract func choose_direction_among(player: int, directions: Array[Direction.Kind], prompt: String) -> Direction.Kind
+
+## Asks `player` to pick one of `card_ids` (for example a card in hand to
+## discard). Only that player sees the options.
+@abstract func choose_card(player: int, card_ids: Array[StringName], prompt: String) -> StringName
 
 @abstract func choose_number(player: int, numbers: Array[int], prompt: String) -> int
 
@@ -93,6 +109,16 @@ const SUMMON_FAILED: int = -1
 
 ## Moves to the first empty zone in `direction`, skipping occupied zones (rulebook).
 @abstract func jump_unit(unit_id: int, direction: Direction.Kind) -> bool
+
+## Moves all of `unit_ids` 1 space in `direction` as one shift (Flowing Ink's
+## "simultaneously"); returns the ids that moved. Which units can move is ruling
+## R31 (open).
+@abstract func move_units_together(unit_ids: Array[int], direction: Direction.Kind) -> Array[int]
+
+## Teleports a unit along its row or column to `zone`, not blocked by units on
+## the way. It enters only the destination; the event lists the zones it passed
+## (ruling R24, Diving Step).
+@abstract func teleport_unit_through(unit_id: int, zone: Vector2i) -> bool
 
 ## Swapping counts as entering the new zone; riding tokens travel along (rulebook).
 @abstract func swap_units(first_unit_id: int, second_unit_id: int) -> bool
@@ -132,5 +158,9 @@ const SUMMON_FAILED: int = -1
 @abstract func refresh_unit(unit_id: int) -> bool
 
 @abstract func progress_masterpiece(player: int) -> void
+
+## Turns `player`'s Artist Ability card back to its Normal side. Fails when they
+## aren't Ascended.
+@abstract func descend(player: int) -> bool
 
 @abstract func end_turn() -> void

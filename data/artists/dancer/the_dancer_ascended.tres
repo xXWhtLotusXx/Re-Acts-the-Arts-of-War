@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/card_definition.gd" id="card_script"]
+[ext_resource type="Script" path="res://engine/cards/effect_definition.gd" id="effect_script"]
+
+[sub_resource type="Resource" id="effect_0"]
+script = ExtResource("effect_script")
+type = 2
+label = ""
+printed_cost = ""
+printed_text = "When I **Ascend**, Place 3 **Frenzy** tokens on me, then **Descend** me. I cannot have more than 5 **Frenzy** tokens."
+
+[resource]
+script = ExtResource("card_script")
+id = &"dancer.the_dancer_ascended"
+name = "The Dancer Ascended"
+kind = 1
+copies = 0
+unit_definition_id = &"dancer"
+effects = Array[ExtResource("effect_script")]([SubResource("effect_0")])

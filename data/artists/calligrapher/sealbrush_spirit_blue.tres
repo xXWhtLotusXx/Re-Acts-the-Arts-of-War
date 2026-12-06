@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="CardDefinition" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/card_definition.gd" id="card_script"]
+[ext_resource type="Script" path="res://engine/cards/effect_definition.gd" id="effect_script"]
+[ext_resource type="Script" path="res://data/artists/calligrapher/sealbrush_spirit_move_effect.gd" id="behaviour_script_0"]
+[ext_resource type="Script" path="res://data/artists/calligrapher/sealbrush_spirit_strike_effect.gd" id="behaviour_script_1"]
+
+[sub_resource type="Resource" id="behaviour_0"]
+script = ExtResource("behaviour_script_0")
+
+[sub_resource type="Resource" id="effect_0"]
+script = ExtResource("effect_script")
+type = 0
+label = "A"
+printed_cost = "EXHAUST ME"
+printed_text = "I move 1 space [adjacent icon]."
+behaviour = SubResource("behaviour_0")
+
+[sub_resource type="Resource" id="behaviour_1"]
+script = ExtResource("behaviour_script_1")
+
+[sub_resource type="Resource" id="effect_1"]
+script = ExtResource("effect_script")
+type = 0
+label = "B"
+printed_cost = "EXHAUST ME / TARGET AN ADJACENT ZONE [adjacent icon]"
+printed_text = "If I am **Inked**, I deal 1 damage to the target zone [target-zone icon]."
+behaviour = SubResource("behaviour_1")
+
+[resource]
+script = ExtResource("card_script")
+id = &"calligrapher.sealbrush_spirit_blue"
+name = "Sealbrush Spirit"
+kind = 1
+copies = 0
+unit_definition_id = &"calligrapher.sealbrush_spirit_blue"
+effects = Array[ExtResource("effect_script")]([SubResource("effect_0"), SubResource("effect_1")])

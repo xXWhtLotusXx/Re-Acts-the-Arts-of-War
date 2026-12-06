@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="ArtistDefinition" load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/artist_definition.gd" id="artist_script"]
+[ext_resource type="Script" path="res://engine/effects/trigger_condition.gd" id="trigger_base"]
+[ext_resource type="Script" path="res://data/artists/dancer/dancer_setup_effect.gd" id="setup_script"]
+[ext_resource type="Script" path="res://data/artists/dancer/scale_trail_trigger.gd" id="trigger_script_0"]
+[ext_resource type="Script" path="res://data/artists/dancer/place_scales_behind_effect.gd" id="trigger_behaviour_script_0"]
+[ext_resource type="Script" path="res://data/artists/dancer/third_scale_trigger.gd" id="trigger_script_1"]
+[ext_resource type="Script" path="res://data/artists/dancer/third_scale_effect.gd" id="trigger_behaviour_script_1"]
+[ext_resource type="Script" path="res://data/artists/dancer/ascension_frenzy_trigger.gd" id="trigger_script_2"]
+[ext_resource type="Script" path="res://data/artists/dancer/frenzy_on_ascension_effect.gd" id="trigger_behaviour_script_2"]
+
+[sub_resource type="Resource" id="setup"]
+script = ExtResource("setup_script")
+
+[sub_resource type="Resource" id="trigger_behaviour_0"]
+script = ExtResource("trigger_behaviour_script_0")
+
+[sub_resource type="Resource" id="trigger_0"]
+script = ExtResource("trigger_script_0")
+behaviour = SubResource("trigger_behaviour_0")
+
+[sub_resource type="Resource" id="trigger_behaviour_1"]
+script = ExtResource("trigger_behaviour_script_1")
+
+[sub_resource type="Resource" id="trigger_1"]
+script = ExtResource("trigger_script_1")
+behaviour = SubResource("trigger_behaviour_1")
+
+[sub_resource type="Resource" id="trigger_behaviour_2"]
+script = ExtResource("trigger_behaviour_script_2")
+
+[sub_resource type="Resource" id="trigger_2"]
+script = ExtResource("trigger_script_2")
+behaviour = SubResource("trigger_behaviour_2")
+
+[resource]
+script = ExtResource("artist_script")
+id = &"dancer"
+name = "The Dancer"
+has_deck = true
+deck_card_ids = Array[StringName]([&"dancer.pivoting_step", &"dancer.diving_step", &"dancer.calling_step", &"dancer.converging_step"])
+ability_card_ids = Array[StringName]([&"dancer.the_dancer", &"dancer.dancing_fish_golden", &"dancer.dancing_fish_magenta", &"dancer.dancing_fish_cyan"])
+artist_ability_card_id = &"dancer.the_dancer"
+ascended_ability_card_id = &"dancer.the_dancer_ascended"
+summon_pool = Dictionary[StringName, int]({&"dancer.dancing_fish_golden": 1, &"dancer.dancing_fish_magenta": 1, &"dancer.dancing_fish_cyan": 1})
+token_pool = Dictionary[StringName, int]({&"scale": 30, &"frenzy": 5})
+setup_behaviour = SubResource("setup")
+passive_triggers = Array[ExtResource("trigger_base")]([SubResource("trigger_0"), SubResource("trigger_1"), SubResource("trigger_2")])

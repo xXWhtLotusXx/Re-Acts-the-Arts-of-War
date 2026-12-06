@@ -109,6 +109,17 @@ func chain_direction() -> Direction.Kind:
 	return slot.direction
 
 
+func triggering_event() -> GameEvent:
+	# Plain-English implementation:
+	# 1. Keep a stack of the events that fired the nested triggers now
+	#    resolving, pushed and popped with the controlling player.
+	# 2. Return a copy of the innermost one, or null when no trigger is
+	#    resolving (a top-level RESOLVING_TRIGGER record's event is stored on
+	#    the record, so the re-run sees the same event).
+	assert(false, "not implemented: step 2.2")
+	return null
+
+
 # --- Reading the board ---
 
 func unit(unit_id: int) -> Unit:
@@ -139,6 +150,13 @@ func zone_token_count(zone: Vector2i, token: StringName) -> int:
 
 func board() -> Board:
 	return Board.from_dict(_working_state.board.to_dict())
+
+
+func hand(player: int) -> Array[StringName]:
+	# Plain-English implementation:
+	# 1. Return a copy of the player's hand, in hand order.
+	assert(false, "not implemented: step 2.2")
+	return []
 
 
 # --- Recording choices made while paying a cost ---
@@ -186,6 +204,23 @@ func choose_direction(player: int, prompt: String) -> Direction.Kind:
 		options.append(_option({"direction": direction}, Direction.Kind.keys()[direction].capitalize()))
 	var picked: int = _ask(player, PendingChoice.Kind.CHOOSE_DIRECTION, prompt, options)
 	return directions[0] if picked == NO_ANSWER else directions[picked]
+
+
+func choose_direction_among(player: int, directions: Array[Direction.Kind], prompt: String) -> Direction.Kind:
+	# Plain-English implementation:
+	# 1. Same pattern as choose_direction, offering only `directions`, sorted
+	#    into Direction order; assert there is at least one.
+	assert(false, "not implemented: step 2.2")
+	return Direction.Kind.TOWARD_PLAYER_TWO
+
+
+func choose_card(player: int, card_ids: Array[StringName], prompt: String) -> StringName:
+	# Plain-English implementation:
+	# 1. Same pattern as choose_zone, with options {"card_id": id} in the order
+	#    given and kind CHOOSE_CARD. The view already hides a question's options
+	#    from everyone but the answering player.
+	assert(false, "not implemented: step 2.2")
+	return &""
 
 
 func choose_number(player: int, numbers: Array[int], prompt: String) -> int:
@@ -262,6 +297,32 @@ func jump_unit(unit_id: int, direction: Direction.Kind) -> bool:
 	jumping.zone = landing_zone
 	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": landing_zone, "skipped_zones": skipped_zones})
 	return true
+
+
+func move_units_together(unit_ids: Array[int], direction: Direction.Kind) -> Array[int]:
+	# Plain-English implementation (ruling R31, open; this is the proposed
+	# reading):
+	# 1. Do nothing if stopped; ignore ids not on the board.
+	# 2. Work out which units can move: a unit can if the zone beyond it is on
+	#    the board and is empty or held by another unit in the list that can
+	#    itself move (checked from the front of each line backwards).
+	# 3. Move all of those at once, then record one UNIT_MOVED per unit, in
+	#    unit-id order, and only then run the triggers those events fire.
+	# 4. Units that couldn't move record UNIT_MOVE_FAILED. Return the moved ids.
+	assert(false, "not implemented: step 2.2")
+	return []
+
+
+func teleport_unit_through(unit_id: int, zone: Vector2i) -> bool:
+	# Plain-English implementation:
+	# 1. Fail if stopped, the unit is gone, `zone` is off the board, occupied,
+	#    or not in the unit's row or column.
+	# 2. Move the unit straight there; record UNIT_MOVED with skipped_zones set
+	#    to every zone strictly between (whatever stands in them) and
+	#    "teleported": true, so entered_zones() reports only the destination
+	#    (ruling R24). Then run triggers.
+	assert(false, "not implemented: step 2.2")
+	return false
 
 
 func swap_units(first_unit_id: int, second_unit_id: int) -> bool:
@@ -487,6 +548,15 @@ func progress_masterpiece(player: int) -> void:
 	var progress_events: Array[GameEvent] = []
 	_masterpiece_rules.apply_progress(_working_state, question.options[picked], player, progress_events)
 	_record_events(progress_events)
+
+
+func descend(player: int) -> bool:
+	# Plain-English implementation:
+	# 1. Fail if stopped or the player isn't Ascended.
+	# 2. Clear is_ascended and record ARTIST_DESCENDED; their completed mural
+	#    may now Ascend them again at a later progress step (ruling R21).
+	assert(false, "not implemented: step 2.2")
+	return false
 
 
 func end_turn() -> void:

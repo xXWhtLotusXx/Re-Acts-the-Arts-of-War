@@ -16,6 +16,7 @@ enum Kind {
 	CHOOSE_DIRECTION,
 	CHOOSE_NUMBER,
 	CHOOSE_YES_OR_NO,
+	CHOOSE_CARD,
 	## Repeated for "any number" and "up to N" choices: each answer picks one
 	## more item or says done, so option lists stay small.
 	PICK_ONE_OR_DONE,

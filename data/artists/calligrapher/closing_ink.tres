@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/card_definition.gd" id="card_script"]
+[ext_resource type="Script" path="res://engine/cards/effect_definition.gd" id="effect_script"]
+[ext_resource type="Script" path="res://data/artists/calligrapher/closing_ink_effect.gd" id="behaviour_script_0"]
+
+[sub_resource type="Resource" id="behaviour_0"]
+script = ExtResource("behaviour_script_0")
+
+[sub_resource type="Resource" id="effect_0"]
+script = ExtResource("effect_script")
+type = 0
+label = ""
+printed_cost = "CHOOSE A DIRECTION [direction icon]"
+printed_text = "**Ink** any 1 **Artist or Summon**. I may remove 1 **Ink** from 1 **Artist or Summon** to move it 1 space in the chosen direction [direction icon] OR remove 3 **ink** to move it 2 spaces in the chosen direction [direction icon]."
+behaviour = SubResource("behaviour_0")
+
+[resource]
+script = ExtResource("card_script")
+id = &"calligrapher.closing_ink"
+name = "Closing Ink"
+kind = 0
+copies = 6
+unit_definition_id = &""
+effects = Array[ExtResource("effect_script")]([SubResource("effect_0")])

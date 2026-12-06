@@ -35,8 +35,6 @@ function Find-GodotExecutable {
 	throw 'Godot 4.7.2 not found. Set GODOT_BIN to the Godot executable (on Windows, the _console.exe).'
 }
 
-$godotExecutable = Find-GodotExecutable
-Write-Host "Using Godot: $godotExecutable"
 
 $guardFailures = New-Object System.Collections.Generic.List[string]
 
@@ -113,6 +111,10 @@ if ($ScanLogOnly) {
 	$guardFailures | ForEach-Object { Write-Host "  - $_" }
 	exit 1
 }
+
+# Only a real run needs Godot; scanning a saved log doesn't.
+$godotExecutable = Find-GodotExecutable
+Write-Host "Using Godot: $godotExecutable"
 
 # 1. Import the project, so a fresh clone has its class-name cache.
 Write-Section 'Importing project'

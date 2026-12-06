@@ -12,6 +12,10 @@ signal remove_seat_requested(seat: int)
 signal new_lobby_requested
 signal end_match_requested
 
+const NEW_LOBBY_LABEL: String = "New lobby"
+const END_MATCH_LABEL: String = "End the paused match"
+const REMOVE_LABEL: String = "Remove player %d"
+
 var _remove_buttons: Array[Button] = []
 var _new_lobby_button: Button
 var _end_match_button: Button
@@ -19,10 +23,27 @@ var _end_match_button: Button
 
 func _ready() -> void:
 	# Plain-English implementation:
-	# 1. Build a small panel in a corner with a "Remove player N" button per
-	#    seat, "New lobby" and "End the paused match", each focusable for a
-	#    remote, each emitting its request signal when pressed.
-	assert(false, "not implemented: step 4.6")
+	# 1. Build a small panel in the bottom-left corner with a "Remove player
+	#    N" button per seat, "New lobby" and "End the paused match", each
+	#    focusable for a remote, each emitting its request signal when
+	#    pressed, all hidden until update_for() shows them.
+	set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	grow_vertical = Control.GROW_DIRECTION_BEGIN
+	position += Vector2(20.0, -20.0)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	add_child(column)
+	for seat: int in range(MatchCoordinator.SEAT_COUNT):
+		var remove_button: Button = _button(REMOVE_LABEL % [seat + 1])
+		remove_button.pressed.connect(_request_removal.bind(seat))
+		column.add_child(remove_button)
+		_remove_buttons.append(remove_button)
+	_new_lobby_button = _button(NEW_LOBBY_LABEL)
+	_new_lobby_button.pressed.connect(_request_new_lobby)
+	column.add_child(_new_lobby_button)
+	_end_match_button = _button(END_MATCH_LABEL)
+	_end_match_button.pressed.connect(_request_end_of_match)
+	column.add_child(_end_match_button)
 
 
 ## Shows only the controls that apply now.
@@ -33,15 +54,22 @@ func update_for(summary: LobbySummary) -> void:
 	# 2. "New lobby": in CREATING, LOBBY or FINISHED.
 	# 3. "End the paused match": only while PAUSED.
 	# 4. Nothing while PLAYING, or before the first phone.
-	assert(false, "not implemented: step 4.6")
+	var is_lobby: bool = summary.stage in [MatchCoordinator.Stage.CREATING, MatchCoordinator.Stage.LOBBY]
+	for seat: int in range(MatchCoordinator.SEAT_COUNT):
+		_remove_buttons[seat].visible = is_lobby and summary.seated_players.has(seat) and not summary.artist_choices.has(seat)
+	_new_lobby_button.visible = is_lobby or summary.stage == MatchCoordinator.Stage.FINISHED
+	_end_match_button.visible = summary.stage == MatchCoordinator.Stage.PAUSED
 
 
 ## The labels of the controls shown now, for tests.
 func controls_shown() -> Array[String]:
 	# Plain-English implementation:
 	# 1. Return the text of every visible button, in order.
-	assert(false, "not implemented: step 4.6")
-	return []
+	var shown: Array[String] = []
+	for button: Button in _all_buttons():
+		if button.visible:
+			shown.append(button.text)
+	return shown
 
 
 ## Presses a shown control by its label, as a host would; false when no such
@@ -50,5 +78,48 @@ func press(label: String) -> bool:
 	# Plain-English implementation:
 	# 1. Find the visible button with that text; emit its pressed signal and
 	#    return true, or return false.
-	assert(false, "not implemented: step 4.6")
+	for button: Button in _all_buttons():
+		if button.visible and button.text == label:
+			button.pressed.emit()
+			return true
 	return false
+
+
+func _all_buttons() -> Array[Button]:
+	# Plain-English implementation:
+	# 1. Return the remove buttons, then "New lobby", then "End the paused
+	#    match".
+	var buttons: Array[Button] = _remove_buttons.duplicate()
+	buttons.append(_new_lobby_button)
+	buttons.append(_end_match_button)
+	return buttons
+
+
+func _request_removal(seat: int) -> void:
+	# Plain-English implementation:
+	# 1. Ask for that seat to be freed.
+	remove_seat_requested.emit(seat)
+
+
+func _request_new_lobby() -> void:
+	# Plain-English implementation:
+	# 1. Ask for a new lobby.
+	new_lobby_requested.emit()
+
+
+func _request_end_of_match() -> void:
+	# Plain-English implementation:
+	# 1. Ask for the paused match to end.
+	end_match_requested.emit()
+
+
+func _button(label: String) -> Button:
+	# Plain-English implementation:
+	# 1. Return a hidden, focusable button with the label, large enough to
+	#    read from a sofa.
+	var button: Button = Button.new()
+	button.text = label
+	button.focus_mode = Control.FOCUS_ALL
+	button.add_theme_font_size_override("font_size", 22)
+	button.visible = false
+	return button

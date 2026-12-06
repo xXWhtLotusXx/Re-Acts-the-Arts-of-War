@@ -26,7 +26,7 @@ func open(ticket: JoinTicket) -> Error:
 func change_ticket(ticket: JoinTicket) -> void:
 	# Plain-English implementation:
 	# 1. Keep the ticket, as open() does.
-	assert(false, "not implemented: step 4.6")
+	_opened_with = ticket
 
 
 func advertise(listing: LobbyListing) -> void:

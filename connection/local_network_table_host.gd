@@ -92,7 +92,8 @@ func change_ticket(ticket: JoinTicket) -> void:
 	# Plain-English implementation:
 	# 1. Keep the new ticket, so discovery replies answer only its session
 	#    token, and advertise it as waiting for a creator until told otherwise.
-	assert(false, "not implemented: step 4.6")
+	_ticket = ticket
+	_listing = LobbyListing.new(ticket.session_token, "", LobbyListing.Visibility.WAITING_FOR_CREATOR, 2)
 
 
 func advertise(listing: LobbyListing) -> void:

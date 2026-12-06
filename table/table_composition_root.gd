@@ -31,11 +31,11 @@ func _ready() -> void:
 	#    playmat board, the card rows, the camera, the character parent, the
 	#    scene visual effect player and the announcement layer; then the
 	#    standee factory and the animated presenter over them. Hide the table.
-	#    (The 3D table arrives with step 4.2.)
 	# 4. Connect the table controls' requests to the coordinator's
-	#    remove_seat, end_match and new_lobby. (Step 4.6.)
+	#    remove_seat, end_match and new_lobby.
 	# 5. Open the coordinator; on failure show it on the lobby screen.
 	var catalog: CardCatalog = ResourceCardCatalog.new(IMPLEMENTED_ARTISTS)
+	var visuals: VisualsCatalog = ResourceVisualsCatalog.new(IMPLEMENTED_ARTISTS)
 
 	var codec: MessageCodec = VariantMessageCodec.new()
 	var discovery: LocalNetworkDiscoveryMessages = LocalNetworkDiscoveryTextMessages.new()
@@ -48,8 +48,33 @@ func _ready() -> void:
 	var artist_names: Dictionary[StringName, String] = {}
 	for artist_id: StringName in IMPLEMENTED_ARTISTS:
 		artist_names[artist_id] = catalog.artist(artist_id).name
+	_table = Node3D.new()
+	add_child(_table)
+	_table.add_child(TableLighting.new())
+	var board: PlaymatBoard = PlaymatBoard.new()
+	_table.add_child(board)
+	var card_rows: TableCardRows = TableCardRows.new()
+	_table.add_child(card_rows)
+	var camera: TableCamera = TableCamera.new()
+	_table.add_child(camera)
+	var characters: Node3D = Node3D.new()
+	_table.add_child(characters)
+	var effects: SceneVisualEffectPlayer = SceneVisualEffectPlayer.new(visuals, IMPLEMENTED_ARTISTS)
+	_table.add_child(effects)
+	var overlay: CanvasLayer = CanvasLayer.new()
+	add_child(overlay)
+	var announcements: TableAnnouncementLayer = TableAnnouncementLayer.new()
+	overlay.add_child(announcements)
+	_presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, visuals)
+	_table.visible = false
+
 	_lobby = TableLobbyScreen.new(artist_names)
-	add_child(_lobby)
+	overlay.add_child(_lobby)
+	_controls = TableControls.new()
+	overlay.add_child(_controls)
+	_controls.remove_seat_requested.connect(func(seat: int) -> void: _coordinator.remove_seat(seat))
+	_controls.end_match_requested.connect(func() -> void: _coordinator.end_match())
+	_controls.new_lobby_requested.connect(func() -> void: _coordinator.new_lobby())
 
 	var opened: Error = _coordinator.open()
 	if opened != OK:
@@ -63,15 +88,14 @@ func _process(delta: float) -> void:
 	# 2. Before the match: show the lobby summary and the QR text the join
 	#    method makes from the coordinator's ticket.
 	# 3. When the match starts: hide the lobby, show the table, and show the
-	#    first table view at once. (Step 4.2.)
+	#    first table view at once.
 	# 4. During the match: when events arrived since the last frame, present
 	#    them with the table view after them (never an empty batch, so the
 	#    presenter settles only after real changes); advance the presenter
-	#    every frame. (Step 4.2.)
+	#    every frame.
 	# 5. When the coordinator goes back to a lobby stage (the match was ended
 	#    or a new lobby started): hide the table and show the lobby again.
-	#    (Step 4.6.)
-	# 6. Update the table controls for the coordinator's summary. (Step 4.6.)
+	# 6. Update the table controls for the coordinator's summary.
 	_leftover_milliseconds += delta * 1000.0
 	var elapsed_milliseconds: int = int(_leftover_milliseconds)
 	_leftover_milliseconds -= elapsed_milliseconds
@@ -79,7 +103,24 @@ func _process(delta: float) -> void:
 
 	var summary: LobbySummary = _coordinator.lobby_summary()
 	if _is_lobby_stage(summary.stage):
+		if not _is_lobby_stage(_shown_stage) or not _lobby.visible:
+			_table.visible = false
+			_lobby.visible = true
+			_has_shown_first_view = false
 		_lobby.show_lobby(summary, _join_method.qr_text_for(_coordinator.ticket()))
+	else:
+		if not _has_shown_first_view:
+			_lobby.visible = false
+			_table.visible = true
+			_coordinator.take_table_events()
+			_presenter.show_view(_coordinator.table_view())
+			_has_shown_first_view = true
+		else:
+			var events: Array[GameEvent] = _coordinator.take_table_events()
+			if not events.is_empty():
+				_presenter.present(events, _coordinator.table_view())
+		_presenter.advance(elapsed_milliseconds)
+	_controls.update_for(summary)
 	_shown_stage = summary.stage
 
 

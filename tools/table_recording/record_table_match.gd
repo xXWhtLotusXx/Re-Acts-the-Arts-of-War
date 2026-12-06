@@ -6,36 +6,92 @@ extends Node
 ## verification for pull request 4). The tool's entry script, so it is a
 ## composition root. Run with Godot's Movie Maker mode:
 ##
-##   godot --path . --write-movie build/table_match.avi --fixed-fps 30 res://tools/table_recording/record_table_match.tscn
+##   godot --path . --write-movie build/table_match.avi --fixed-fps 60 res://tools/table_recording/record_table_match.tscn
 ##
-## Every frame advances exactly 1000 / 30 milliseconds, so the recording is the
-## same on every computer.
+## Movie Maker gives every frame the same time step, so the recording is the
+## same on every computer; run without it, the match plays live in real time.
+## Uses the tests' in-memory phones and scripted answers, so it runs only from
+## the project, never in an exported build.
 
-const FRAMES_PER_SECOND: int = 30
 ## The golden game recorded; the first of the three golden seeds.
 const MATCH_SEED: int = 20261295
-## Answers recorded at most, to keep the video a few minutes long.
-const MOST_ANSWERS: int = 150
-## Frames held on the final position before quitting.
-const FINAL_HOLD_FRAMES: int = 90
+## Answers recorded at most; the golden game ends well before this.
+const MOST_ANSWERS: int = 1000
+## Frames held on the first and the final position.
+const HOLD_FRAMES: int = 60
+const ARTISTS: Array[StringName] = [&"calligrapher", &"dancer"]
+
+var _presenter: MatchPresenter
+var _table: TableWithPhones
+var _phones: Array[InMemoryConnection] = []
+var _answers: VariedScriptedAnswers = VariedScriptedAnswers.new()
+var _answers_given: int = 0
+var _frames_held: int = 0
+var _has_finished: bool = false
+var _frame_milliseconds_left: float = 0.0
 
 
 func _ready() -> void:
 	# Plain-English implementation:
-	# 1. Build the 3D table as the table's composition root does (board, card
-	#    rows, camera, standees, effects, announcements, presenter), with the
-	#    real visuals.
+	# 1. Build the 3D table as the table's composition root does (lighting,
+	#    board, card rows, camera, standees, effects, announcements,
+	#    presenter), with the real visuals.
 	# 2. Start a match over in-memory phones answered by the golden games'
 	#    varied scripted answers, and show its first view.
-	assert(false, "not implemented: step 4.6")
+	var visuals: VisualsCatalog = ResourceVisualsCatalog.new(ARTISTS)
+	var world: Node3D = Node3D.new()
+	add_child(world)
+	world.add_child(TableLighting.new())
+	var board: PlaymatBoard = PlaymatBoard.new()
+	world.add_child(board)
+	var card_rows: TableCardRows = TableCardRows.new()
+	world.add_child(card_rows)
+	var camera: TableCamera = TableCamera.new()
+	world.add_child(camera)
+	var characters: Node3D = Node3D.new()
+	world.add_child(characters)
+	var effects: SceneVisualEffectPlayer = SceneVisualEffectPlayer.new(visuals, ARTISTS)
+	world.add_child(effects)
+	var overlay: CanvasLayer = CanvasLayer.new()
+	add_child(overlay)
+	var announcements: TableAnnouncementLayer = TableAnnouncementLayer.new()
+	overlay.add_child(announcements)
+	_presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, visuals)
+
+	_table = TableWithPhones.new(null, "7ab1e", MATCH_SEED)
+	_phones = _table.start_match()
+	# The first view already shows the setup, so its events are dropped.
+	_table.coordinator.take_table_events()
+	_presenter.show_view(_table.coordinator.table_view())
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# Plain-English implementation:
-	# 1. Advance the presenter by one frame's milliseconds (1000 /
-	#    FRAMES_PER_SECOND, not the real delta, so the video is the same on
-	#    every computer).
-	# 2. When it is idle, give the next scripted answer and present its events
-	#    and view; after MOST_ANSWERS or the match's end, hold
-	#    FINAL_HOLD_FRAMES frames and quit.
-	assert(false, "not implemented: step 4.6")
+	# 1. Advance the presenter by the frame's time in whole milliseconds,
+	#    carrying the fraction (Movie Maker makes every frame's time the same).
+	# 2. Hold the first position for HOLD_FRAMES frames.
+	# 3. When the presenter is idle, give the next scripted answer and present
+	#    its events and view; after MOST_ANSWERS or the match's end, hold
+	#    HOLD_FRAMES frames and quit.
+	_frame_milliseconds_left += delta * 1000.0
+	var elapsed_milliseconds: int = int(_frame_milliseconds_left)
+	_frame_milliseconds_left -= elapsed_milliseconds
+	_presenter.advance(elapsed_milliseconds)
+
+	if _frames_held < HOLD_FRAMES and _answers_given == 0:
+		_frames_held += 1
+		return
+	if not _presenter.is_idle():
+		return
+	if not _has_finished:
+		var is_over: bool = _table.coordinator.stage() == MatchCoordinator.Stage.FINISHED or _answers_given >= MOST_ANSWERS
+		if not is_over:
+			_table.answer_by(_answers, _phones)
+			_answers_given += 1
+			_presenter.present(_table.coordinator.take_table_events(), _table.coordinator.table_view())
+			return
+		_has_finished = true
+		_frames_held = 0
+	_frames_held += 1
+	if _frames_held >= HOLD_FRAMES:
+		get_tree().quit()

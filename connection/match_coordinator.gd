@@ -245,8 +245,15 @@ func remove_seat(seat: int) -> bool:
 	#    reset to WAITING_FOR_CREATOR (as when the creator leaves); otherwise
 	#    send everyone LOBBY_UPDATE and advertise the free seat.
 	# 4. Return true.
-	assert(false, "not implemented: step 4.6")
-	return false
+	if _stage not in [Stage.CREATING, Stage.LOBBY] or not _seat_connections.has(seat) or _artist_choices.has(seat):
+		return false
+	_seat_connections[seat].send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_REJECTED, {"reason": ProtocolMessage.JoinRejection.REMOVED_BY_TABLE}))
+	_free_seat(seat)
+	if _stage == Stage.CREATING or _seat_connections.is_empty():
+		_reset_to_waiting_for_creator(false)
+	else:
+		_lobby_changed()
+	return true
 
 
 ## The host ends a match that stays paused because a phone never came back
@@ -263,8 +270,27 @@ func end_match() -> bool:
 	# 5. If no phone is left seated, reset to WAITING_FOR_CREATOR; otherwise go
 	#    to LOBBY, send everyone LOBBY_UPDATE and advertise. Return true. The
 	#    next match starts afresh when both seats choose again.
-	assert(false, "not implemented: step 4.6")
-	return false
+	if _stage != Stage.PAUSED:
+		return false
+	_tell_present_phones(ProtocolMessage.new(ProtocolMessage.Kind.MATCH_ENDED_BY_TABLE, {}))
+	for seat: int in _absent_seats:
+		if _seat_connections.has(seat):
+			if not _seat_connections[seat].is_closed():
+				_seat_connections[seat].send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_REJECTED, {"reason": ProtocolMessage.JoinRejection.REMOVED_BY_TABLE}))
+			_free_seat(seat)
+	_controllers.clear()
+	_carried_answers.clear()
+	_artist_choices.clear()
+	_table_events.clear()
+	_absent_seats.clear()
+	for seat: int in _seat_connections:
+		_seat_silences[seat] = 0
+	if _seat_connections.is_empty():
+		_reset_to_waiting_for_creator(false)
+	else:
+		_stage = Stage.LOBBY
+		_lobby_changed()
+	return true
 
 
 ## The host starts over with a new lobby and a new QR code (step 4.6): when a
@@ -284,8 +310,30 @@ func new_lobby() -> Error:
 	# 4. Make a new ticket from the session secrets and give it to the host
 	#    (so old QR codes and session tokens stop working), go to
 	#    WAITING_FOR_CREATOR, advertise, and return OK.
-	assert(false, "not implemented: step 4.6")
-	return FAILED
+	if _stage in [Stage.PLAYING, Stage.PAUSED]:
+		return ERR_UNAVAILABLE
+	for seat: int in _seat_connections.keys():
+		if not _seat_connections[seat].is_closed():
+			_seat_connections[seat].send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_REJECTED, {"reason": ProtocolMessage.JoinRejection.REMOVED_BY_TABLE}))
+		_free_seat(seat)
+	for connection: PlayerConnection in _waiting_connections:
+		_refuse(connection, ProtocolMessage.JoinRejection.REMOVED_BY_TABLE)
+	_waiting_connections.clear()
+	_waiting_ages.clear()
+	_controllers.clear()
+	_carried_answers.clear()
+	_artist_choices.clear()
+	_table_events.clear()
+	_absent_seats.clear()
+	_stage = Stage.WAITING_FOR_CREATOR
+	_lobby_name = ""
+	_visibility = LobbyListing.Visibility.WAITING_FOR_CREATOR
+	_password = ""
+	_creating_milliseconds = 0
+	_ticket = _secrets.new_ticket()
+	_host.change_ticket(_ticket)
+	_advertise()
+	return OK
 
 
 ## A JOIN on a waiting connection: {"session_token", "password"}.
@@ -734,19 +782,23 @@ func _advertise() -> void:
 	_host.advertise(LobbyListing.new(_ticket.session_token, _lobby_name, _visibility, seats_free))
 
 
-func _reset_to_waiting_for_creator() -> void:
+## `forgets_lock_outs` is false when the host emptied the table (a removed
+## seat, an ended match): that mustn't reward a stranger who was guessing.
+func _reset_to_waiting_for_creator(forgets_lock_outs: bool = true) -> void:
 	# Plain-English implementation:
-	# 1. Free every seat, forget the lobby's settings and every device's password
-	#    counts and lock-outs, and advertise the table as waiting for a creator.
+	# 1. Free every seat, forget the lobby's settings (and, unless told not
+	#    to, every device's password counts and lock-outs), and advertise the
+	#    table as waiting for a creator.
 	for seat: int in _seat_connections.keys():
 		_free_seat(seat)
 	_stage = Stage.WAITING_FOR_CREATOR
 	_lobby_name = ""
 	_visibility = LobbyListing.Visibility.WAITING_FOR_CREATOR
 	_password = ""
-	_wrong_passwords.clear()
-	_lock_outs.clear()
-	_locked_out_milliseconds.clear()
+	if forgets_lock_outs:
+		_wrong_passwords.clear()
+		_lock_outs.clear()
+		_locked_out_milliseconds.clear()
 	_advertise()
 
 

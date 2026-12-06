@@ -13,23 +13,34 @@ var _composition: EngineTestComposition = EngineTestComposition.new()
 ## placing a "marker" tile in (0, 5).
 class EntersAWatchedZone extends TriggerCondition:
 	func fires_on(event: GameEvent, _state: GameState, _owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Walk every zone the event says a unit entered.
+		# 2. Report true as soon as one is (1, 2) or (3, 3); otherwise report false.
 		for entered_zone: Vector2i in event.entered_zones().values():
 			if entered_zone == Vector2i(1, 2) or entered_zone == Vector2i(3, 3):
 				return true
 		return false
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new behaviour that places a marker tile.
 		return PlaceAMarker.new()
 
 
 class PlaceAMarker extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Place a marker tile in the zone (0, 5).
 		context.place_zone_tile(Vector2i(0, 5), &"marker")
 
 
@@ -262,6 +273,9 @@ func test_second_zone_tile_in_a_zone_fails() -> void:
 # --- Helpers ---
 
 func _plain_catalog() -> InlineCardCatalog:
+	# Plain-English implementation:
+	# 1. Create an empty inline catalog.
+	# 2. Add the two plain Artists, each with its own card, and return the catalog.
 	var catalog: InlineCardCatalog = InlineCardCatalog.new()
 	catalog.add_artist(_composition.plain_artist(&"first_artist", &"first_card"))
 	catalog.add_artist(_composition.plain_artist(&"second_artist", &"second_card"))
@@ -271,6 +285,10 @@ func _plain_catalog() -> InlineCardCatalog:
 ## A context over a working copy of `state`, as the runner would create it for
 ## Player 1's effect with no answers.
 func _context_over(state: GameState, catalog: CardCatalog) -> EffectRunContext:
+	# Plain-English implementation:
+	# 1. Build a record of Player 1's tested card effect over `state`.
+	# 2. Create an effect context from that record, a copy of `state` and no answers.
+	# 3. Return the context.
 	var record: ResolutionRecord = _examples.card_effect_record(state, &"tested_card", 0)
 	var no_answers: Array[int] = []
 	return _composition.build_effect_context_factory(catalog).create_context(record, state.copy(), no_answers)
@@ -278,6 +296,9 @@ func _context_over(state: GameState, catalog: CardCatalog) -> EffectRunContext:
 
 ## Each event as [kind name, public details], for literal comparison.
 func _described(events: Array[GameEvent]) -> Array:
+	# Plain-English implementation:
+	# 1. Turn each event into a pair of its kind name and its public details.
+	# 2. Return the pairs in order.
 	var summary: Array = []
 	for event: GameEvent in events:
 		summary.append([GameEvent.Kind.keys()[event.kind], event.public_details])

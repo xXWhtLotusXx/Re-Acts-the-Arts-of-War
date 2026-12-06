@@ -10,6 +10,9 @@ extends RefCounted
 
 ## The dictionary's keys, ordered by their text (integers numerically, before text).
 static func sorted_keys(dictionary: Dictionary) -> Array:
+	# Plain-English implementation:
+	# 1. Take the dictionary's keys.
+	# 2. Sort them with _comes_before and return them.
 	var keys: Array = dictionary.keys()
 	keys.sort_custom(_comes_before)
 	return keys
@@ -18,6 +21,12 @@ static func sorted_keys(dictionary: Dictionary) -> Array:
 ## A copy of `value` with every dictionary inside it, at every depth, rebuilt with
 ## its keys in sorted_keys order. Arrays keep their order (it is meaningful).
 static func sorted_copy(value: Variant) -> Variant:
+	# Plain-English implementation:
+	# 1. For a dictionary, build a new one inserting its keys in sorted_keys order, each
+	#    with a sorted copy of its value, and return it.
+	# 2. For an array, duplicate it, replace each element with its sorted copy in
+	#    place (order kept), and return it.
+	# 3. Return any other value unchanged.
 	if value is Dictionary:
 		var sorted_dictionary: Dictionary = {}
 		for key: Variant in sorted_keys(value):
@@ -32,6 +41,11 @@ static func sorted_copy(value: Variant) -> Variant:
 
 
 static func _comes_before(first_key: Variant, second_key: Variant) -> bool:
+	# Plain-English implementation:
+	# 1. If both keys are integers, compare them numerically.
+	# 2. If only one is an integer, it comes first.
+	# 3. If both are Vector2i, compare in reading order: row, then column.
+	# 4. Otherwise compare their spellings as text.
 	var first_is_number: bool = first_key is int
 	var second_is_number: bool = second_key is int
 	if first_is_number and second_is_number:

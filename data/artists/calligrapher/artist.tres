@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ArtistDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/artist_definition.gd" id="artist_script"]
+[ext_resource type="Script" path="res://engine/effects/trigger_condition.gd" id="trigger_base"]
+[ext_resource type="Script" path="res://data/artists/calligrapher/calligrapher_setup_effect.gd" id="setup_script"]
+
+[sub_resource type="Resource" id="setup"]
+script = ExtResource("setup_script")
+
+[resource]
+script = ExtResource("artist_script")
+id = &"calligrapher"
+name = "The Calligrapher"
+has_deck = true
+deck_card_ids = Array[StringName]([&"calligrapher.flowing_ink", &"calligrapher.aligning_ink", &"calligrapher.closing_ink", &"calligrapher.summoning_ink"])
+ability_card_ids = Array[StringName]([&"calligrapher.the_calligrapher", &"calligrapher.sealbrush_spirit_blue", &"calligrapher.sealbrush_spirit_green", &"calligrapher.sealbrush_spirit_purple", &"calligrapher.sealbrush_spirit_yellow", &"calligrapher.sheathing_respite"])
+artist_ability_card_id = &"calligrapher.the_calligrapher"
+ascended_ability_card_id = &"calligrapher.the_calligrapher_ascended"
+summon_pool = Dictionary[StringName, int]({&"calligrapher.sealbrush_spirit_blue": 1, &"calligrapher.sealbrush_spirit_green": 1, &"calligrapher.sealbrush_spirit_purple": 1, &"calligrapher.sealbrush_spirit_yellow": 1})
+token_pool = Dictionary[StringName, int]({&"ink": 20})
+setup_behaviour = SubResource("setup")
+passive_triggers = Array[ExtResource("trigger_base")]([])

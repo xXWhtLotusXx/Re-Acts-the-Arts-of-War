@@ -151,6 +151,10 @@ func test_copy_is_independent_of_the_original() -> void:
 
 
 func _collect_float_paths(value: Variant, path: String, float_paths: Array[String]) -> void:
+	# Plain-English implementation:
+	# 1. If the value is a float, record `path`.
+	# 2. If it is a dictionary, check each value under a path extended by its key.
+	# 3. If it is an array, check each element under a path extended by its index.
 	if value is float:
 		float_paths.append(path)
 	elif value is Dictionary:

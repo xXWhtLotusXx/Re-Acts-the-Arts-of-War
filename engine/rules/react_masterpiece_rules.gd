@@ -5,6 +5,17 @@ extends MasterpieceRules
 
 
 func progress_question(working_state: GameState, player: int) -> PendingChoice:
+	# Plain-English implementation:
+	# 1. If the player has a card in supply and an empty slot exists: offer
+	#    "place card <position> in slot <slot>" for every supply card and empty
+	#    slot. Required, so there is no "do nothing" option.
+	# 2. Else if the player has a card in supply and the zone is full: offer
+	#    "replace slot <slot> with card <position>" for every opponent-owned slot,
+	#    plus "do nothing" (optional).
+	# 3. Else (all three placed): offer "swap slots <a> and <b>" for every pair
+	#    (a card and a card, or a card and an empty slot), plus "do nothing".
+	# 4. If no option exists at all, return null and the phase moves on.
+	# 5. Options are listed in slot order, then card order, so they never vary.
 	var zone: MasterpieceZone = working_state.masterpiece
 	var supply: Array[int] = working_state.players[player].masterpiece_supply
 	var options: Array[ChoiceOption] = []
@@ -42,6 +53,18 @@ func progress_question(working_state: GameState, player: int) -> PendingChoice:
 
 
 func apply_progress(working_state: GameState, option: ChoiceOption, player: int, events: Array[GameEvent]) -> void:
+	# Plain-English implementation:
+	# 1. Place: remove the card from the supply, put it in the slot, and record
+	#    MASTERPIECE_CARD_PLACED.
+	# 2. Replace: the replaced card returns to its owner's supply (ruling Q2),
+	#    recording MASTERPIECE_CARD_RETURNED; the player's card takes the slot,
+	#    recording MASTERPIECE_CARD_PLACED.
+	# 3. Swap: exchange the two slots' contents and record
+	#    MASTERPIECE_SLOTS_SWAPPED. Do nothing changes nothing.
+	# 4. Then, for the progressing player first and then the other player (even
+	#    after "do nothing", ruling R21): if that player has a completed mural and
+	#    is not Ascended, return its cards to their supply, set is_ascended and
+	#    record ARTIST_ASCENDED. If already Ascended, the completed cards stay.
 	var zone: MasterpieceZone = working_state.masterpiece
 	var supply: Array[int] = working_state.players[player].masterpiece_supply
 	match option.value["progress"]:
@@ -84,6 +107,11 @@ func apply_progress(working_state: GameState, option: ChoiceOption, player: int,
 ## A completed mural leaves the zone and Ascends its Artist. While already
 ## Ascended it simply stays, ready for a later Ascension (rulebook).
 func _ascend_if_complete(working_state: GameState, player: int, events: Array[GameEvent]) -> void:
+	# Plain-English implementation:
+	# 1. Find the player's completed slots; stop if there are none or the Artist is
+	#    already Ascended.
+	# 2. Return each completed card to the player's supply and empty its slot.
+	# 3. Sort the supply, mark the Artist Ascended and record ARTIST_ASCENDED.
 	var player_state: PlayerState = working_state.players[player]
 	var completed_slots: Array[int] = working_state.masterpiece.completed_slots_for(player)
 	if completed_slots.is_empty() or player_state.is_ascended:
@@ -97,11 +125,15 @@ func _ascend_if_complete(working_state: GameState, player: int, events: Array[Ga
 
 
 func _fill(zone: MasterpieceZone, slot: int, owner_player: int, card_position: int) -> void:
+	# Plain-English implementation:
+	# 1. Set the slot's owner and card position.
 	zone.slot_owner[slot] = owner_player
 	zone.slot_card_position[slot] = card_position
 
 
 func _option(value: Dictionary, description: String) -> ChoiceOption:
+	# Plain-English implementation:
+	# 1. Make a choice option with the value and description, and return it.
 	var option: ChoiceOption = ChoiceOption.new()
 	option.value = value
 	option.description = description
@@ -109,6 +141,9 @@ func _option(value: Dictionary, description: String) -> ChoiceOption:
 
 
 func _event(kind: GameEvent.Kind, public_details: Dictionary) -> GameEvent:
+	# Plain-English implementation:
+	# 1. Make a public event of the given kind with the given details and no
+	#    private viewer, and return it.
 	var event: GameEvent = GameEvent.new()
 	event.kind = kind
 	event.public_details = public_details

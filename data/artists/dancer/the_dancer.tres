@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="CardDefinition" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/card_definition.gd" id="card_script"]
+[ext_resource type="Script" path="res://engine/cards/effect_definition.gd" id="effect_script"]
+[ext_resource type="Script" path="res://data/artists/dancer/double_jump_effect.gd" id="behaviour_script_0"]
+[ext_resource type="Script" path="res://data/artists/dancer/progress_and_jump_effect.gd" id="behaviour_script_1"]
+
+[sub_resource type="Resource" id="behaviour_0"]
+script = ExtResource("behaviour_script_0")
+
+[sub_resource type="Resource" id="effect_0"]
+script = ExtResource("effect_script")
+type = 0
+label = "A"
+printed_cost = "EXHAUST ME"
+printed_text = "I **Jump** once in any direction [direction icon]. I then **Jump** once again in any direction [direction icon] without backtracking."
+behaviour = SubResource("behaviour_0")
+
+[sub_resource type="Resource" id="behaviour_1"]
+script = ExtResource("behaviour_script_1")
+
+[sub_resource type="Resource" id="effect_1"]
+script = ExtResource("effect_script")
+type = 0
+label = "B"
+printed_cost = "EXHAUST ME"
+printed_text = "Progress my **Masterpiece**. I **Jump** once in any direction [direction icon]."
+behaviour = SubResource("behaviour_1")
+
+[resource]
+script = ExtResource("card_script")
+id = &"dancer.the_dancer"
+name = "The Dancer"
+kind = 1
+copies = 0
+unit_definition_id = &"dancer"
+effects = Array[ExtResource("effect_script")]([SubResource("effect_0"), SubResource("effect_1")])

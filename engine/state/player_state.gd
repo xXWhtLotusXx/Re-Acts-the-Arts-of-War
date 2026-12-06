@@ -24,6 +24,9 @@ var is_ascended: bool
 
 
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return every field above under its own name, keys sorted.
+	# 2. Keep array order as-is: hand, deck and discard order are game state.
 	return {
 		"artist_id": artist_id,
 		"damage": damage,
@@ -38,6 +41,8 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> PlayerState:
+	# Plain-English implementation:
+	# 1. Create a PlayerState and copy every field; a missing key stops with a script error.
 	var player: PlayerState = PlayerState.new()
 	player.artist_id = data["artist_id"]
 	player.damage = data["damage"]

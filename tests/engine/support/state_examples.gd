@@ -20,6 +20,17 @@ extends RefCounted
 ## - An open resolution paying slot 1's cost, with answers [1, 0].
 ## - Player 2's first passive queued to resolve; Main phase step 1.
 func mid_game_state() -> GameState:
+	# Plain-English implementation:
+	# 1. Set the turn, phase, outcome and counters.
+	# 2. Build both players' hands, decks, discard piles, damage and Masterpiece supplies.
+	# 3. Place the three units, then the board's Scales and Mural tile.
+	# 4. Build the chain with Player 1's slot 1 targeting (2, 4).
+	# 5. Fill Masterpiece slot 1 with Player 1's card 0, leaving the other slots empty.
+	# 6. Seed the generator with 81723 and advance it 3 draws.
+	# 7. Set Player 2's pending play-or-pass question with two options.
+	# 8. Open a resolution record paying slot 1's cost with answers [1, 0].
+	# 9. Queue Player 2's first passive, fired by Player 2 drawing a card (the card
+	#    id private to Player 2), then return the state.
 	var state: GameState = GameState.new()
 	state.turn_number = 3
 	state.turn_player = 0
@@ -120,6 +131,11 @@ func mid_game_state() -> GameState:
 	queued.player = 1
 	queued.artist_id = &"second_artist"
 	queued.passive_index = 0
+	queued.event = GameEvent.new()
+	queued.event.kind = GameEvent.Kind.CARD_DRAWN
+	queued.event.public_details = {"player": 1}
+	queued.event.private_details = {"card_id": &"second_card"}
+	queued.event.private_viewer = 1
 	state.queued_triggers.assign([queued])
 	return state
 
@@ -129,6 +145,11 @@ func mid_game_state() -> GameState:
 ## board, chain and Masterpiece zone, the generator seeded with 2026, turn 1,
 ## Main phase, Player 1 the Turn Player, nothing pending.
 func two_player_state() -> GameState:
+	# Plain-English implementation:
+	# 1. Set turn 1, Main phase, Player 1 the Turn Player, game in progress.
+	# 2. Add the two players with their Artist ids, a deck flag and a full Masterpiece supply.
+	# 3. Make an empty board, an empty standard chain, and an all-empty Masterpiece zone.
+	# 4. Seed the generator with 2026 and return the state.
 	var state: GameState = GameState.new()
 	state.turn_number = 1
 	state.turn_player = 0
@@ -158,6 +179,10 @@ func two_player_state() -> GameState:
 
 ## Adds a unit to `state` with the next unit id and returns that id.
 func place_unit(state: GameState, owner_player: int, definition_id: StringName, zone: Vector2i) -> int:
+	# Plain-English implementation:
+	# 1. Take the next unit id.
+	# 2. Add a fresh, ready summon unit with that id, owner and definition in the zone.
+	# 3. Advance the next unit id and return the id used.
 	var unit_id: int = state.next_unit_id
 	state.units[unit_id] = unit(unit_id, owner_player, definition_id, Unit.Kind.SUMMON, zone, false, {})
 	state.next_unit_id += 1
@@ -167,6 +192,10 @@ func place_unit(state: GameState, owner_player: int, definition_id: StringName, 
 ## A fresh record for resolving card `card_id`'s first effect box from `state`,
 ## controlled by `controlling_player`, with no answers yet.
 func card_effect_record(state: GameState, card_id: StringName, controlling_player: int) -> ResolutionRecord:
+	# Plain-English implementation:
+	# 1. Make a record resolving chain slot 1 for the given controlling player.
+	# 2. Point its source at the card's first effect box, with no unit and no passive.
+	# 3. Save the state as the record's starting state and return the record.
 	var record: ResolutionRecord = ResolutionRecord.new()
 	record.kind = ResolutionRecord.Kind.RESOLVING_CHAIN_SLOT
 	record.source = BehaviourReference.new()
@@ -184,6 +213,9 @@ func card_effect_record(state: GameState, card_id: StringName, controlling_playe
 ## A copy of `record` with one more answer, as applying a player's answer would
 ## make it.
 func with_answer(record: ResolutionRecord, option_index: int) -> ResolutionRecord:
+	# Plain-English implementation:
+	# 1. Copy the record through its dictionary form.
+	# 2. Append the answer to the copy and return it.
 	var answered: ResolutionRecord = ResolutionRecord.from_dict(record.to_dict())
 	answered.answers.append(option_index)
 	return answered
@@ -191,6 +223,9 @@ func with_answer(record: ResolutionRecord, option_index: int) -> ResolutionRecor
 
 ## A card with one Intention effect box carrying `behaviour`.
 func card_with_effect(card_id: StringName, behaviour: CardEffect) -> CardDefinition:
+	# Plain-English implementation:
+	# 1. Make an Intention effect box carrying the behaviour.
+	# 2. Make a one-copy Action card with that id and name, holding only that box, and return it.
 	var effect: EffectDefinition = EffectDefinition.new()
 	effect.type = EffectDefinition.Type.INTENTION
 	effect.behaviour = behaviour
@@ -211,6 +246,9 @@ func unit(
 		zone: Vector2i,
 		is_exhausted: bool,
 		tokens: Dictionary) -> Unit:
+	# Plain-English implementation:
+	# 1. Make a unit with the given id, owner, definition, kind, zone and exhaustion.
+	# 2. Copy each token count onto it and return it.
 	var new_unit: Unit = Unit.new()
 	new_unit.unit_id = unit_id
 	new_unit.owner_player = owner_player
@@ -224,6 +262,8 @@ func unit(
 
 
 func option(value: Dictionary, description: String) -> ChoiceOption:
+	# Plain-English implementation:
+	# 1. Make a choice option with the given value and description and return it.
 	var new_option: ChoiceOption = ChoiceOption.new()
 	new_option.value = value
 	new_option.description = description

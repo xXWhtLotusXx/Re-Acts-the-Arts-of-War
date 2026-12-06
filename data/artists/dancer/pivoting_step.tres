@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/card_definition.gd" id="card_script"]
+[ext_resource type="Script" path="res://engine/cards/effect_definition.gd" id="effect_script"]
+[ext_resource type="Script" path="res://data/artists/dancer/pivoting_step_effect.gd" id="behaviour_script_0"]
+
+[sub_resource type="Resource" id="behaviour_0"]
+script = ExtResource("behaviour_script_0")
+
+[sub_resource type="Resource" id="effect_0"]
+script = ExtResource("effect_script")
+type = 1
+label = ""
+printed_cost = ""
+printed_text = "I swap with an adjacent [adjacent icon] **Artist or Summon** up to 3 consecutive times. I cannot swap with the same **Artist or Summon** twice."
+behaviour = SubResource("behaviour_0")
+
+[resource]
+script = ExtResource("card_script")
+id = &"dancer.pivoting_step"
+name = "Pivoting Step"
+kind = 0
+copies = 8
+unit_definition_id = &""
+effects = Array[ExtResource("effect_script")]([SubResource("effect_0")])

@@ -11,12 +11,19 @@ var _composition: EngineTestComposition = EngineTestComposition.new()
 ## An Intention whose cost targets (2, 4) and which hits that zone once.
 class StrikeEffect extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Store zone (2, 4) as the chain slot's target zone.
 		context.set_chain_target_zone(Vector2i(2, 4))
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Put the stored target zone in a list.
+		# 2. Deal damage to that zone.
 		var zones: Array[Vector2i] = [context.chain_target_zone()]
 		context.damage_zones(zones)
 
@@ -24,12 +31,19 @@ class StrikeEffect extends CardEffect:
 ## Hits both Artists' zones in one effect.
 class HitBothArtists extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. List both Artists' zones, (2, 1) and (2, 4).
+		# 2. Deal damage to both zones in one hit.
 		var zones: Array[Vector2i] = [Vector2i(2, 1), Vector2i(2, 4)]
 		context.damage_zones(zones)
 
@@ -37,32 +51,49 @@ class HitBothArtists extends CardEffect:
 ## Fires when its owner's Artist is damaged; its owner then answers yes or no.
 class AsksWhenDamaged extends TriggerCondition:
 	func fires_on(event: GameEvent, _state: GameState, owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Fire only on an Artist-damaged event whose damaged player is this passive's owner.
 		return event.kind == GameEvent.Kind.ARTIST_DAMAGED and event.public_details["player"] == owner_player
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new effect that asks yes or no.
 		return AskYesOrNo.new()
 
 
 class AskYesOrNo extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Ask the controlling player yes or no whether to respond to the damage.
 		context.choose_yes_or_no(context.controlling_player(), "Respond to the damage?")
 
 
 ## An Intention that asks yes or no as it resolves, then hits (2, 4).
 class PonderThenStrike extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Store zone (2, 4) as the chain slot's target zone.
 		context.set_chain_target_zone(Vector2i(2, 4))
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Ask the controlling player yes or no whether to strike now.
+		# 2. Deal damage to the stored target zone, whatever the answer.
 		context.choose_yes_or_no(context.controlling_player(), "Strike now?")
 		var zones: Array[Vector2i] = [context.chain_target_zone()]
 		context.damage_zones(zones)
@@ -331,6 +362,10 @@ func test_game_ending_after_a_paused_slot_effect_stops_the_chain() -> void:
 # --- Helpers ---
 
 func _catalog() -> InlineCardCatalog:
+	# Plain-English implementation:
+	# 1. Make an empty inline card catalog.
+	# 2. Add a plain first Artist and second Artist, each with their own card.
+	# 3. Return the catalog.
 	var catalog: InlineCardCatalog = InlineCardCatalog.new()
 	catalog.add_artist(_composition.plain_artist(&"first_artist", &"first_card"))
 	catalog.add_artist(_composition.plain_artist(&"second_artist", &"second_card"))
@@ -339,6 +374,10 @@ func _catalog() -> InlineCardCatalog:
 
 ## Main phase, Player 1's Artist (unit 1) at (2, 1), Player 2's (unit 2) at (2, 4).
 func _artists_state() -> GameState:
+	# Plain-English implementation:
+	# 1. Start from the two-player example state.
+	# 2. Put Player 1's refreshed Artist (unit 1) at (2, 1) and Player 2's (unit 2) at (2, 4).
+	# 3. Set the next unit id to 3 and return the state.
 	var state: GameState = _examples.two_player_state()
 	state.units[1] = _examples.unit(1, 0, &"first_artist", Unit.Kind.ARTIST, Vector2i(2, 1), false, {})
 	state.units[2] = _examples.unit(2, 1, &"second_artist", Unit.Kind.ARTIST, Vector2i(2, 4), false, {})
@@ -349,6 +388,11 @@ func _artists_state() -> GameState:
 ## A context for `controlling_player`'s effect, working on `state` itself, so the
 ## test can read the state afterwards.
 func _context_over(state: GameState, catalog: CardCatalog, controlling_player: int) -> EffectRunContext:
+	# Plain-English implementation:
+	# 1. Build a card effect resolution record for `controlling_player` over `state`.
+	# 2. Mark the record as not coming from a chain slot.
+	# 3. Create an effect context through the catalog's context factory, with no recorded
+	#    answers, and return it.
 	var record: ResolutionRecord = _examples.card_effect_record(state, &"tested_card", controlling_player)
 	record.chain_slot_index = -1
 	var no_answers: Array[int] = []
@@ -356,10 +400,15 @@ func _context_over(state: GameState, catalog: CardCatalog, controlling_player: i
 
 
 func _damage_of(state: GameState) -> Array[int]:
+	# Plain-English implementation:
+	# 1. Return both players' damage, Player 1's first.
 	return [state.players[0].damage, state.players[1].damage]
 
 
 func _option_for(state: GameState, card_id: StringName) -> ChoiceOption:
+	# Plain-English implementation:
+	# 1. Return the first pending option whose value names `card_id`.
+	# 2. If none does, fail the test and return null.
 	for option: ChoiceOption in state.pending_choice.options:
 		if option.value.get("card_id") == card_id:
 			return option
@@ -368,6 +417,8 @@ func _option_for(state: GameState, card_id: StringName) -> ChoiceOption:
 
 
 func _described(events: Array[GameEvent]) -> Array:
+	# Plain-English implementation:
+	# 1. Turn each event into [kind name, public details], in order, and return the list.
 	var described: Array = []
 	for event: GameEvent in events:
 		described.append([GameEvent.Kind.keys()[event.kind], event.public_details])

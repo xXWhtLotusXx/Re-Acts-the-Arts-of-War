@@ -7,6 +7,13 @@ extends RefCounted
 
 
 func format_entry(entry_number: int, entry: Dictionary) -> String:
+	# Plain-English implementation:
+	# 1. Read the logged question and answer from `entry`.
+	# 2. Find the chosen option by the answer's option_index in the question's
+	#    options.
+	# 3. Return "#<entry_number> Player <answer.player + 1> <question kind name>
+	#    -> <option value in readable form> \"<question prompt>\"", where a zone
+	#    prints as (x, y), a card as its id, a direction by name, Pass as Pass.
 	var question: Dictionary = entry["question"]
 	var answer: Dictionary = entry["answer"]
 	var chosen: Dictionary = question["options"][answer["option_index"]]
@@ -21,6 +28,9 @@ func format_entry(entry_number: int, entry: Dictionary) -> String:
 
 ## The whole log, one line per answer, preceded by the setup.
 func format_log(setup: MatchSetup, logged_answers: Array[Dictionary]) -> String:
+	# Plain-English implementation:
+	# 1. First line: "SETUP <artist ids>, seed <seed>, first player <selection>".
+	# 2. Then format_entry for each entry in logged_answers, numbered from 1, joined by newlines.
 	var lines: Array[String] = ["SETUP %s vs %s, seed %d, first player %s" % [
 		setup.player_one_artist_id,
 		setup.player_two_artist_id,
@@ -35,6 +45,12 @@ func format_log(setup: MatchSetup, logged_answers: Array[Dictionary]) -> String:
 ## An option by its value: a zone as (x, y), a card by its id, a direction by
 ## name, a pass as Pass; anything else by its description.
 func _readable(option: Dictionary) -> String:
+	# Plain-English implementation:
+	# 1. A value with a zone: return it as (x, y).
+	# 2. A Pass: return "Pass".
+	# 3. A value with a card id: return the id.
+	# 4. A value with a direction: return the direction's name.
+	# 5. Anything else: return the option's description.
 	var value: Dictionary = option["value"]
 	if value.has("zone"):
 		var zone: Vector2i = value["zone"]

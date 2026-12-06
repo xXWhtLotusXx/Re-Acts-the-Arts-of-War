@@ -18,6 +18,8 @@ var is_face_down: bool
 
 
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return every field, keys sorted, with `source` as its own to_dict().
 	return {
 		"direction": direction,
 		"has_direction": has_direction,
@@ -31,6 +33,8 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> ChainSlot:
+	# Plain-English implementation:
+	# 1. Copy every field, rebuilding `source` with EffectReference.from_dict.
 	var slot: ChainSlot = ChainSlot.new()
 	slot.direction = data["direction"]
 	slot.has_direction = data["has_direction"]

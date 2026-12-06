@@ -13,6 +13,8 @@ var unit_id: int
 
 
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return {"card_id", "effect_index", "unit_id"}, keys sorted.
 	return {
 		"card_id": card_id,
 		"effect_index": effect_index,
@@ -21,6 +23,8 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> EffectReference:
+	# Plain-English implementation:
+	# 1. Copy the three fields; a missing key stops with a script error.
 	var reference: EffectReference = EffectReference.new()
 	reference.card_id = data["card_id"]
 	reference.effect_index = data["effect_index"]

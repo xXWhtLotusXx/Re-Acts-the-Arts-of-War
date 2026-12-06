@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="ExhaustMeCost" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://engine/effects/exhaust_me_cost.gd" id="exhaust_me_cost_script"]
+
+[resource]
+script = ExtResource("exhaust_me_cost_script")

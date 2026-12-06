@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/card_definition.gd" id="card_script"]
+[ext_resource type="Script" path="res://engine/cards/effect_definition.gd" id="effect_script"]
+[ext_resource type="Script" path="res://data/artists/calligrapher/aligning_ink_effect.gd" id="behaviour_script_0"]
+
+[sub_resource type="Resource" id="behaviour_0"]
+script = ExtResource("behaviour_script_0")
+
+[sub_resource type="Resource" id="effect_0"]
+script = ExtResource("effect_script")
+type = 1
+label = ""
+printed_cost = ""
+printed_text = "**Ink** any 1 **Artist or Summon**. I may remove 2 **Ink** from 1 **Artist or Summon** to exhaust it OR remove 3 **Ink** to refresh it. (Note: You cannot exhaust something that already exhausted themselves as a cost.)"
+behaviour = SubResource("behaviour_0")
+
+[resource]
+script = ExtResource("card_script")
+id = &"calligrapher.aligning_ink"
+name = "Aligning Ink"
+kind = 0
+copies = 8
+unit_definition_id = &""
+effects = Array[ExtResource("effect_script")]([SubResource("effect_0")])

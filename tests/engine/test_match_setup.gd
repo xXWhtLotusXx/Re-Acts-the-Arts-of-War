@@ -12,12 +12,18 @@ var _examples: StateExamples = StateExamples.new()
 ## Records which player's setup ran by placing a "setup" tile in (player, 2).
 class MarkMySetup extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Place a setup tile in column (controlling player), row 2.
 		context.place_zone_tile(Vector2i(context.controlling_player(), 2), &"setup")
 
 
@@ -133,6 +139,12 @@ func test_opening_hands_are_four_cards_for_players_with_a_deck() -> void:
 ## Two plain Artists; a deck size of 0 means that Artist has no deck. Every card
 ## in a deck is a different card, so a shuffle's order can be checked.
 func _catalog(first_deck_size: int, second_deck_size: int) -> InlineCardCatalog:
+	# Plain-English implementation:
+	# 1. Create an empty inline catalog.
+	# 2. For each of the two Artists, build its unshuffled deck of the given size.
+	# 3. Add a plain Artist that has a deck only when the deck is not empty.
+	# 4. Add each deck card as a card that does nothing.
+	# 5. Return the catalog.
 	var catalog: InlineCardCatalog = InlineCardCatalog.new()
 	var deck_sizes: Array[int] = [first_deck_size, second_deck_size]
 	var artist_ids: Array[StringName] = [&"first_artist", &"second_artist"]
@@ -148,11 +160,17 @@ func _catalog(first_deck_size: int, second_deck_size: int) -> InlineCardCatalog:
 
 
 func _setup(selection: RuleSettings.FirstPlayerSelection) -> MatchSetup:
+	# Plain-English implementation:
+	# 1. Return a match setup of the two Artists with the fixed seed and the given
+	#    way of choosing the first player.
 	return MatchSetup.new(&"first_artist", &"second_artist", SEED, RuleSettings.new(selection))
 
 
 ## The deck in listed order: "player_<index>_card_<number>", one copy each.
 func _unshuffled_deck(artist_index: int, size: int) -> Array[StringName]:
+	# Plain-English implementation:
+	# 1. Build one card id per number below `size`, named after the Artist and number.
+	# 2. Return them in that order.
 	var deck: Array[StringName] = []
 	for card_number: int in range(size):
 		deck.append(StringName("player_%d_card_%02d" % [artist_index, card_number]))
@@ -160,4 +178,6 @@ func _unshuffled_deck(artist_index: int, size: int) -> Array[StringName]:
 
 
 func _kinds(events: Array[GameEvent]) -> Array:
+	# Plain-English implementation:
+	# 1. Map each event to its kind name and return the names in order.
 	return events.map(func(event: GameEvent) -> String: return GameEvent.Kind.keys()[event.kind])

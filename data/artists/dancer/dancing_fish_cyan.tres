@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/card_definition.gd" id="card_script"]
+[ext_resource type="Script" path="res://engine/cards/effect_definition.gd" id="effect_script"]
+[ext_resource type="Script" path="res://data/artists/dancer/dancing_fish_jump_effect.gd" id="behaviour_script_0"]
+
+[sub_resource type="Resource" id="behaviour_0"]
+script = ExtResource("behaviour_script_0")
+
+[sub_resource type="Resource" id="effect_0"]
+script = ExtResource("effect_script")
+type = 0
+label = ""
+printed_cost = "EXHAUST ME / CHOOSE A DIRECTION [direction icon]"
+printed_text = "I **Jump** once in the chosen direction [direction icon]. I may then spend 1 of the Dancer's **Frenzy** tokens to deal 1 damage to an adjacent zone [adjacent icon]."
+behaviour = SubResource("behaviour_0")
+
+[resource]
+script = ExtResource("card_script")
+id = &"dancer.dancing_fish_cyan"
+name = "Dancing Fish"
+kind = 1
+copies = 0
+unit_definition_id = &"dancer.dancing_fish_cyan"
+effects = Array[ExtResource("effect_script")]([SubResource("effect_0")])

@@ -12,6 +12,8 @@ var description: String
 
 
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return {"description", "value"} with value's keys sorted.
 	return {
 		"description": description,
 		"value": KeyOrder.sorted_copy(value),
@@ -19,6 +21,8 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> ChoiceOption:
+	# Plain-English implementation:
+	# 1. Copy both fields (value deep-copied); a missing key stops with a script error.
 	var option: ChoiceOption = ChoiceOption.new()
 	option.description = data["description"]
 	option.value = (data["value"] as Dictionary).duplicate(true)

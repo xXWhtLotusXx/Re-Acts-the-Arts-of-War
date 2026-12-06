@@ -15,4 +15,6 @@ var first_player_selection: FirstPlayerSelection
 
 
 func _init(selection: FirstPlayerSelection) -> void:
+	# Plain-English implementation:
+	# 1. Keep how the first player is selected.
 	first_player_selection = selection

@@ -10,12 +10,19 @@ var _formatter: CommandLogFormatter = CommandLogFormatter.new()
 ## Player 1's setup asks two zone questions, then summons nothing.
 class TwoQuestionSetup extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing: this effect has no cost to pay.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Offer zones (0, 1), (1, 1) and (2, 1).
+		# 2. Ask the controlling player to choose a first zone, then a second zone.
 		var zones: Array[Vector2i] = [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)]
 		context.choose_zone(context.controlling_player(), zones, "First zone?")
 		context.choose_zone(context.controlling_player(), zones, "Second zone?")
@@ -156,6 +163,11 @@ func test_log_formatter_prints_setup_then_numbered_answers() -> void:
 # --- Helpers ---
 
 func _catalog() -> InlineCardCatalog:
+	# Plain-English implementation:
+	# 1. Create an empty inline catalog with the two plain Artists.
+	# 2. Give the first Artist the two-question setup.
+	# 3. Add the first and second cards, each doing nothing, with 30 copies each.
+	# 4. Return the catalog.
 	var catalog: InlineCardCatalog = InlineCardCatalog.new()
 	catalog.add_artist(_composition.plain_artist(&"first_artist", &"first_card"))
 	catalog.add_artist(_composition.plain_artist(&"second_artist", &"second_card"))
@@ -168,4 +180,6 @@ func _catalog() -> InlineCardCatalog:
 
 
 func _setup() -> MatchSetup:
+	# Plain-English implementation:
+	# 1. Return a match setup of the two Artists with seed 7 and Player 1 going first.
 	return MatchSetup.new(&"first_artist", &"second_artist", 7, RuleSettings.new(RuleSettings.FirstPlayerSelection.PLAYER_ONE))

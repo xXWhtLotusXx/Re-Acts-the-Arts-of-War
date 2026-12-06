@@ -52,6 +52,9 @@ var outcome: Outcome
 ## Simple and obviously correct; optimize only if a measurement says so (step 6.6
 ## records timings).
 func copy() -> GameState:
+	# Plain-English implementation:
+	# 1. Return GameState.from_dict(to_dict()). Simple and obviously correct;
+	#    optimize only if a measurement says so (step 6.6 records timings).
 	return GameState.from_dict(to_dict())
 
 
@@ -59,6 +62,11 @@ func copy() -> GameState:
 ## states always produce identical bytes (var_to_bytes keeps insertion order). No
 ## floats are stored anywhere in state.
 func to_dict() -> Dictionary:
+	# Plain-English implementation:
+	# 1. Build a dictionary of every field above; nested objects use their own
+	#    to_dict(); `units` is keyed by unit id in ascending order.
+	# 2. Insert keys in sorted order at every level (var_to_bytes keeps
+	#    insertion order, so this is what makes the fingerprint stable).
 	var saved_players: Array[Dictionary] = []
 	for player: PlayerState in players:
 		saved_players.append(player.to_dict())
@@ -93,6 +101,9 @@ func to_dict() -> Dictionary:
 
 
 static func from_dict(data: Dictionary) -> GameState:
+	# Plain-English implementation:
+	# 1. Rebuild every field with the matching from_dict (open_resolution and
+	#    pending_choice may be null); a missing key stops with a script error.
 	var state: GameState = GameState.new()
 	state.artists_set_up = data["artists_set_up"]
 	state.board = Board.from_dict(data["board"])
@@ -123,6 +134,9 @@ static func from_dict(data: Dictionary) -> GameState:
 
 ## SHA-256 (hex) of var_to_bytes(to_dict()).
 func fingerprint() -> String:
+	# Plain-English implementation:
+	# 1. Feed var_to_bytes(to_dict()) to a HashingContext set to SHA-256.
+	# 2. Return the digest as lowercase hex.
 	var hashing: HashingContext = HashingContext.new()
 	hashing.start(HashingContext.HASH_SHA256)
 	hashing.update(var_to_bytes(to_dict()))
@@ -141,6 +155,30 @@ func fingerprint() -> String:
 ## Everything else is public: board, tokens, discard piles, Masterpiece zone,
 ## damage, exhausted units.
 func view_for(viewer: int) -> GameView:
+	# Plain-English implementation:
+	# 1. Start from to_dict() and remove the random number generator (PCG32 can be
+	#    run backwards, which would reveal past and future shuffles).
+	# 2. For every player, replace the deck with deck_size (deck order is secret
+	#    even from the owner) and add hand_size; remove the hand unless the viewer
+	#    owns it (the table owns no hand, so it sees only sizes).
+	# 3. If a question is pending and the viewer isn't the one answering it,
+	#    replace it with answering_player, choice_id, kind, prompt and
+	#    option_count (a play-or-pass question lists that player's hand cards).
+	# 4. For every face-down chain slot the viewer does not own, blank the
+	#    source's card_id, effect_index and unit_id, but keep the slot number and
+	#    owner (Fortune Teller, ruling R6).
+	# 5. Reduce the open resolution, if any, to exactly "kind",
+	#    "controlling_player", "chain_slot_index" and "source" (the source's
+	#    to_dict(), with the card identity blanked the same way when its chain
+	#    slot was hidden in step 4). Everything else is dropped: starting_state
+	#    (a full copy of the hidden information), answers (they can reveal private
+	#    choices) and the question and event bookkeeping.
+	# 6. Show each queued trigger's event only as the viewer may see it
+	#    (GameEvent.as_seen_by): a passive can fire on a draw, whose card id is
+	#    private.
+	# 7. Everything else stays public: board, tokens, discard piles, Masterpiece
+	#    zone, damage, exhausted units.
+	# 8. Wrap a key-sorted copy of the result in a GameView for `viewer`.
 	var visible_state: Dictionary = to_dict()
 	visible_state.erase("random_number_generator")
 
@@ -181,6 +219,13 @@ func view_for(viewer: int) -> GameView:
 			"source": visible_source,
 		}
 
+	var visible_triggers: Array[Dictionary] = []
+	for trigger: QueuedTrigger in queued_triggers:
+		var visible_trigger: Dictionary = trigger.to_dict()
+		visible_trigger["event"] = trigger.event.as_seen_by(viewer).to_dict()
+		visible_triggers.append(visible_trigger)
+	visible_state["queued_triggers"] = visible_triggers
+
 	var view: GameView = GameView.new()
 	view.viewer = viewer
 	view.visible_state = KeyOrder.sorted_copy(visible_state)
@@ -190,6 +235,8 @@ func view_for(viewer: int) -> GameView:
 ## Blanks every field of a saved card reference that could identify the card:
 ## its id, which effect box, and which unit's Ability card it is.
 func _hide_card_identity(saved_reference: Dictionary) -> void:
+	# Plain-English implementation:
+	# 1. Blank the card id, and set the effect index and unit id to -1.
 	saved_reference["card_id"] = &""
 	saved_reference["effect_index"] = -1
 	saved_reference["unit_id"] = -1

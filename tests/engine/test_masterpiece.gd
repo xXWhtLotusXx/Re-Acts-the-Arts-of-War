@@ -15,32 +15,48 @@ var _rules: MasterpieceRules = _composition.build_masterpiece_rules()
 ## "Progress my Masterpiece", as an Ability effect might say.
 class ProgressMyMasterpiece extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Progress the controlling player's Masterpiece.
 		context.progress_masterpiece(context.controlling_player())
 
 
 ## Fires when its owner Ascends; marks it by placing a "marker" tile in (0, 5).
 class MarksAscension extends TriggerCondition:
 	func fires_on(event: GameEvent, _state: GameState, owner_player: int) -> bool:
+		# Plain-English implementation:
+		# 1. Fire only on an Artist-ascended event whose player is this passive's owner.
 		return event.kind == GameEvent.Kind.ARTIST_ASCENDED and event.public_details["player"] == owner_player
 
 	func triggered_behaviour() -> CardEffect:
+		# Plain-English implementation:
+		# 1. Return a new effect that places a marker tile.
 		return PlaceAMarker.new()
 
 
 class PlaceAMarker extends CardEffect:
 	func can_pay_cost(_context: EffectContext) -> bool:
+		# Plain-English implementation:
+		# 1. Report that the cost can always be paid.
 		return true
 
 	func pay_cost(_context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Do nothing; this effect has no cost.
 		pass
 
 	func resolve(context: EffectContext) -> void:
+		# Plain-English implementation:
+		# 1. Place a "marker" tile in zone (0, 5).
 		context.place_zone_tile(Vector2i(0, 5), &"marker")
 
 
@@ -261,10 +277,15 @@ func test_card_effect_progress_asks_then_ascends_and_fires_passives() -> void:
 # --- Helpers ---
 
 func _place(slot: int, card_position: int) -> Dictionary:
+	# Plain-English implementation:
+	# 1. Return the answer value that places card position `card_position` in `slot`.
 	return {"progress": MasterpieceRules.Progress.PLACE, "slot": slot, "card_position": card_position}
 
 
 func _option(question: PendingChoice, value: Dictionary) -> ChoiceOption:
+	# Plain-English implementation:
+	# 1. Return the first option of `question` whose value equals `value`.
+	# 2. If none does, fail the test and return null.
 	for option: ChoiceOption in question.options:
 		if option.value == value:
 			return option
@@ -273,10 +294,14 @@ func _option(question: PendingChoice, value: Dictionary) -> ChoiceOption:
 
 
 func _offers_do_nothing(question: PendingChoice) -> bool:
+	# Plain-English implementation:
+	# 1. Report whether any option's value is the do-nothing progress.
 	return _values(question).has({"progress": MasterpieceRules.Progress.DO_NOTHING})
 
 
 func _values(question: PendingChoice) -> Array:
+	# Plain-English implementation:
+	# 1. Collect each option's value, in order, and return the list.
 	var values: Array = []
 	for option: ChoiceOption in question.options:
 		values.append(option.value)
@@ -285,6 +310,9 @@ func _values(question: PendingChoice) -> Array:
 
 ## Each slot as [owner, card position], left to right.
 func _zone(state: GameState) -> Array:
+	# Plain-English implementation:
+	# 1. For each slot from left to right, record [owner, card position].
+	# 2. Return the list.
 	var slots: Array = []
 	for slot: int in range(MasterpieceZone.SLOT_COUNT):
 		slots.append([state.masterpiece.slot_owner[slot], state.masterpiece.slot_card_position[slot]])
@@ -292,12 +320,17 @@ func _zone(state: GameState) -> Array:
 
 
 func _set_zone(state: GameState, slots: Array) -> void:
+	# Plain-English implementation:
+	# 1. For each slot from left to right, copy its owner and card position from `slots`
+	#    into the state's Masterpiece zone.
 	for slot: int in range(MasterpieceZone.SLOT_COUNT):
 		state.masterpiece.slot_owner[slot] = slots[slot][0]
 		state.masterpiece.slot_card_position[slot] = slots[slot][1]
 
 
 func _described(events: Array[GameEvent]) -> Array:
+	# Plain-English implementation:
+	# 1. Turn each event into [kind name, public details], in order, and return the list.
 	var described: Array = []
 	for event: GameEvent in events:
 		described.append([GameEvent.Kind.keys()[event.kind], event.public_details])

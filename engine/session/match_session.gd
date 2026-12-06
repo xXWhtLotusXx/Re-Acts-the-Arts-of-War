@@ -15,10 +15,15 @@ var _command_log: Array[Dictionary]
 
 
 func _init(rules: RulesEngine) -> void:
+	# Plain-English implementation:
+	# 1. Keep the rules engine for later use.
 	_rules = rules
 
 
 func start(setup: MatchSetup) -> StepResult:
+	# Plain-English implementation:
+	# 1. Remember the setup, clear the log, ask the rules to start the match,
+	#    keep the result as current, and return it.
 	_setup = setup
 	_command_log.clear()
 	_current = _rules.start_match(setup)
@@ -26,6 +31,11 @@ func start(setup: MatchSetup) -> StepResult:
 
 
 func apply(answer: Command) -> StepResult:
+	# Plain-English implementation:
+	# 1. Ask the rules to apply the answer to the current state.
+	# 2. If accepted, log {"question", "answer"} (the question that was pending
+	#    before this answer) and keep the result as current.
+	# 3. Return the result either way (a rejection leaves current unchanged).
 	var answered_question: PendingChoice = _current.state.pending_choice
 	var result: StepResult = _rules.apply_answer(_current.state, answer)
 	if result.rejection == StepResult.Rejection.NONE:
@@ -35,14 +45,20 @@ func apply(answer: Command) -> StepResult:
 
 
 func current() -> StepResult:
+	# Plain-English implementation:
+	# 1. Return the current result.
 	return _current
 
 
 func setup() -> MatchSetup:
+	# Plain-English implementation:
+	# 1. Return the setup the match was started with.
 	return _setup
 
 
 func command_log() -> Array[Dictionary]:
+	# Plain-English implementation:
+	# 1. Return a deep copy, so callers can't change the session's log.
 	var copied_log: Array[Dictionary] = []
 	for entry: Dictionary in _command_log:
 		copied_log.append(entry.duplicate(true))
@@ -53,6 +69,13 @@ func command_log() -> Array[Dictionary]:
 ## order, returning the result after each one, so callers can compare every step.
 ## Stops at the first rejected answer, whose result is the last one returned.
 func replay(replay_setup: MatchSetup, logged_answers: Array[Dictionary]) -> Array[StepResult]:
+	# Plain-English implementation:
+	# 1. start(replay_setup) and keep that first result.
+	# 2. For each entry, apply Command.from_dict(entry["answer"]) and keep each
+	#    result.
+	# 3. If an answer is rejected, report an error and return at once; the
+	#    rejected result is the last one returned.
+	# 4. Otherwise return every result in order.
 	var results: Array[StepResult] = [start(replay_setup)]
 	for entry: Dictionary in logged_answers:
 		var result: StepResult = apply(Command.from_dict(entry["answer"]))

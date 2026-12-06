@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="CalligrapherMoves" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/artists/calligrapher/calligrapher_moves.gd" id="calligrapher_moves_script"]
+
+[resource]
+script = ExtResource("calligrapher_moves_script")

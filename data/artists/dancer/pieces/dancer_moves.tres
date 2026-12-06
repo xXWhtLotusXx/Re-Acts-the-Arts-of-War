@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="DancerMoves" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/artists/dancer/dancer_moves.gd" id="dancer_moves_script"]
+
+[resource]
+script = ExtResource("dancer_moves_script")

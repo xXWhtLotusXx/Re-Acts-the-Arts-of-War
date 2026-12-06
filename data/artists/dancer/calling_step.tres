@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://engine/cards/card_definition.gd" id="card_script"]
+[ext_resource type="Script" path="res://engine/cards/effect_definition.gd" id="effect_script"]
+[ext_resource type="Script" path="res://data/artists/dancer/calling_step_effect.gd" id="behaviour_script_0"]
+
+[sub_resource type="Resource" id="behaviour_0"]
+script = ExtResource("behaviour_script_0")
+
+[sub_resource type="Resource" id="effect_0"]
+script = ExtResource("effect_script")
+type = 0
+label = ""
+printed_cost = ""
+printed_text = "Choose another **Artist or Summon** in my row or column and make it **Jump** once towards me. I **Jump** once in any direction [direction icon]."
+behaviour = SubResource("behaviour_0")
+
+[resource]
+script = ExtResource("card_script")
+id = &"dancer.calling_step"
+name = "Calling Step"
+kind = 0
+copies = 8
+unit_definition_id = &""
+effects = Array[ExtResource("effect_script")]([SubResource("effect_0")])

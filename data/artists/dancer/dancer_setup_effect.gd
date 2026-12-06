@@ -20,5 +20,5 @@ func pay_cost(_context: EffectContext) -> void:
 func resolve(_context: EffectContext) -> void:
 	# Plain-English implementation:
 	# 1. Find my Artist unit (the Dancer).
-	# 2. Place 1 Scale in each on-board zone adjacent to him ("each of my 3 adjacent zones": from his star he has exactly 3).
+	# 2. Place 1 Scale in each zone adjacent to him that is on the board; zones off the board are skipped. (From his star, as the printed "each of my 3 adjacent zones" assumes, that is 3.)
 	assert(false, "not implemented: step 2.4")

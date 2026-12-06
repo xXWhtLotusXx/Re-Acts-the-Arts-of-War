@@ -12,9 +12,11 @@ const EVERYONE_ON_THE_WI_FI: String = "255.255.255.255"
 ## stays listed.
 const LIST_ASK_EVERY_MILLISECONDS: int = 1000
 const FORGET_AFTER_MILLISECONDS: int = 4000
-## The most tables listed at once; one device answering for many sessions
-## (forged replies) can't fill a phone's list or slow it down.
+## The most tables listed at once, and from one address: one device answering
+## for many sessions (forged replies) can't fill a phone's list or slow it
+## down, while a table answering from two network adapters is still listed.
 const MOST_LISTINGS: int = 32
+const MOST_LISTINGS_PER_ADDRESS: int = 2
 
 var _factory: LocalNetworkConnectionFactory
 var _discovery: LocalNetworkDiscoveryMessages
@@ -25,7 +27,7 @@ var _searching: bool = false
 var _since_asked_milliseconds: int = 0
 var _listings: Array[LobbyListing] = []
 var _listing_ages: Array[int] = []
-## The address each listing's reply came from: one listing per device.
+## The address each listing's reply came from (for the per-address limit).
 var _listing_sources: Array[String] = []
 
 
@@ -59,9 +61,11 @@ func poll(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
 	# 1. While searching, every LIST_ASK_EVERY_MILLISECONDS ask the question for
 	#    any table at the question address and port.
-	# 2. Read each reply (anything that doesn't read as one is ignored). A device
-	#    has one listing: replace the listing from that address, or add it while
-	#    fewer than MOST_LISTINGS are listed; reset its age.
+	# 2. Read each reply (anything that doesn't read as one is ignored). A
+	#    session has one listing: replace the listing with that session token
+	#    (the same table answering from another adapter collapses into it), or
+	#    add it while fewer than MOST_LISTINGS are listed and fewer than
+	#    MOST_LISTINGS_PER_ADDRESS come from that address; reset its age.
 	# 3. Age every listing; forget those older than FORGET_AFTER_MILLISECONDS
 	#    (the table closed and stopped answering).
 	if not _searching:
@@ -78,11 +82,11 @@ func poll(elapsed_milliseconds: int) -> void:
 		var source: String = _asking.get_packet_ip()
 		if answer == null:
 			continue
-		var found_at: int = _listing_sources.find(source)
+		var found_at: int = _listings.find_custom(func(known: LobbyListing) -> bool: return known.session_token == answer.listing.session_token)
 		if found_at != -1:
 			_listings[found_at] = answer.listing
 			_listing_ages[found_at] = 0
-		elif _listings.size() < MOST_LISTINGS:
+		elif _listings.size() < MOST_LISTINGS and _listing_sources.count(source) < MOST_LISTINGS_PER_ADDRESS:
 			_listings.append(answer.listing)
 			_listing_ages.append(0)
 			_listing_sources.append(source)

@@ -233,8 +233,9 @@ func test_a_connection_that_never_opens_gives_up() -> void:
 
 
 # Requirement: one device answering for many sessions can't fill a phone's
-# lobby list: each device has one listing.
-func test_one_device_has_one_listing() -> void:
+# lobby list: one address lists at most MOST_LISTINGS_PER_ADDRESS sessions
+# (two, so a table answering from two network adapters is still listed once).
+func test_one_address_lists_only_a_few_sessions() -> void:
 	# Given a device answering a phone's search with 40 different sessions
 	var responder: PacketPeerUDP = PacketPeerUDP.new()
 	assert_eq(responder.bind(0, LOOPBACK), OK, "The responder should bind.")
@@ -253,10 +254,32 @@ func test_one_device_has_one_listing() -> void:
 	for settle: int in range(20):
 		finder.poll(POLL_MILLISECONDS)
 		OS.delay_msec(1)
-	# Then the list holds one listing for it
-	assert_eq(finder.lobbies_found().size(), 1, "One device should have one listing.")
+	# Then the list holds at most MOST_LISTINGS_PER_ADDRESS listings for it
+	assert_eq(finder.lobbies_found().size(), LocalNetworkTableFinder.MOST_LISTINGS_PER_ADDRESS, "One address should list only a few sessions.")
 	finder.stop_searching()
 	responder.close()
+
+
+# Requirement: a phone reads a table's reply only within the table's own limits,
+# so a forged reply can't put an endless name or impossible seats in its list.
+func test_replies_beyond_the_tables_limits_are_ignored() -> void:
+	# Given replies with a 25-character name, 3 free seats, -1 free seats, and a
+	#   port of 0, and a reply within every limit
+	var too_long: LobbyListing = LobbyListing.new("5e55a1", "x".repeat(LobbyListing.LONGEST_LOBBY_NAME + 1), LobbyListing.Visibility.PUBLIC, 1)
+	var too_many_seats: LobbyListing = LobbyListing.new("5e55a1", "Open Table", LobbyListing.Visibility.PUBLIC, LobbyListing.MOST_SEATS_FREE + 1)
+	var negative_seats: LobbyListing = LobbyListing.new("5e55a1", "Open Table", LobbyListing.Visibility.PUBLIC, -1)
+	var good: LobbyListing = LobbyListing.new("5e55a1", "x".repeat(LobbyListing.LONGEST_LOBBY_NAME), LobbyListing.Visibility.PRIVATE, 2)
+	# When the phone reads each
+	# Then only the reply within every limit is read
+	assert_null(_discovery.read_reply(_discovery.reply(too_long, 4000)), "A name longer than a table allows should be refused.")
+	assert_null(_discovery.read_reply(_discovery.reply(too_many_seats, 4000)), "More free seats than a table has should be refused.")
+	assert_null(_discovery.read_reply(_discovery.reply(negative_seats, 4000)), "Negative free seats should be refused.")
+	assert_null(_discovery.read_reply(_discovery.reply(good, 0)), "Port 0 should be refused.")
+	var read: LocalNetworkDiscoveryReply = _discovery.read_reply(_discovery.reply(good, 4000))
+	assert_not_null(read, "A reply within every limit should be read.")
+	if read != null:
+		assert_eq([read.listing.session_token, read.listing.lobby_name, read.listing.visibility, read.listing.seats_free, read.port],
+				["5e55a1", good.lobby_name, LobbyListing.Visibility.PRIVATE, 2, 4000], "Its fields should read back unchanged.")
 
 # --- Helpers ---
 

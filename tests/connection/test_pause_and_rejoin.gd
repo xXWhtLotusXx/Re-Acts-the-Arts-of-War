@@ -202,6 +202,34 @@ func test_a_bad_rejoin_is_refused() -> void:
 	assert_eq(_table.coordinator.stage(), MatchCoordinator.Stage.PLAYING, "The match should resume.")
 
 
+
+# Requirement: an answer a phone sent just before it dropped is not lost: once
+# the phone rejoins, it is applied without being sent again.
+func test_an_answer_sent_just_before_a_drop_is_kept() -> void:
+	# Given a match where Player 1 must answer
+	var phones: Array[InMemoryConnection] = _table.start_match()
+	_play_until_player_must_answer(phones, 0)
+	var token: String = _table.seat_token_of(phones[0])
+	var command: Command = _answers.answer_for(_table.session.current().state)
+	var choices_before: int = _table.session.current().state.choices_asked
+	# When Player 1's phone sends its answer and drops before the table has
+	#   applied it (the table reads it, but the drop pauses the match first)
+	_table.send(phones[0], ProtocolMessage.Kind.ANSWER, {"choice_id": command.choice_id, "option_index": command.option_index})
+	phones[0].close()
+	_table.tick()
+	assert_eq(_table.coordinator.stage(), MatchCoordinator.Stage.PAUSED, "The drop should pause the match.")
+	assert_eq(_table.session.current().state.choices_asked, choices_before, "The answer waits while paused.")
+	# And the phone rejoins without sending the answer again
+	var back: InMemoryConnection = _table.rejoin(token)
+	_table.tick()
+	# Then the answer has been applied
+	assert_gt(_table.session.current().state.choices_asked, choices_before, "The kept answer should be applied after the rejoin.")
+	# And a resent copy of it is refused as old, changing nothing
+	var after: String = _table.session.current().fingerprint()
+	_table.send(back, ProtocolMessage.Kind.ANSWER, {"choice_id": command.choice_id, "option_index": command.option_index})
+	_table.tick()
+	assert_eq(_table.session.current().fingerprint(), after, "A resent copy should change nothing.")
+
 # --- Helpers ---
 
 ## Answers by the scripted answers until `player` must answer.

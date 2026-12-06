@@ -56,7 +56,9 @@ func read_reply(bytes: PackedByteArray) -> LocalNetworkDiscoveryReply:
 	# Plain-English implementation:
 	# 1. Read the fields after the reply prefix; require exactly port, token,
 	#    name, visibility and seats_free, with whole numbers where numbers belong,
-	#    a non-empty token, a port from 1 to 65535 and a known visibility.
+	#    a non-empty token, a port from 1 to 65535, a known visibility, a name of
+	#    at most LONGEST_LOBBY_NAME characters and 0 to MOST_SEATS_FREE free
+	#    seats (the table's own limits).
 	# 2. Return the reply, or null for anything else.
 	var values: Dictionary = _fields_after(bytes, REPLY_PREFIX)
 	if values.has(NOT_OURS):
@@ -70,9 +72,12 @@ func read_reply(bytes: PackedByteArray) -> LocalNetworkDiscoveryReply:
 			return null
 	var port: int = values["port"].to_int()
 	var visibility: int = values["visibility"].to_int()
+	var seats_free: int = values["seats_free"].to_int()
 	if values["token"].is_empty() or port < 1 or port > 65535 or not LobbyListing.Visibility.values().has(visibility):
 		return null
-	return LocalNetworkDiscoveryReply.new(LobbyListing.new(values["token"], values["name"], visibility, values["seats_free"].to_int()), port)
+	if values["name"].length() > LobbyListing.LONGEST_LOBBY_NAME or seats_free < 0 or seats_free > LobbyListing.MOST_SEATS_FREE:
+		return null
+	return LocalNetworkDiscoveryReply.new(LobbyListing.new(values["token"], values["name"], visibility, seats_free), port)
 
 
 ## The decoded key=value fields of a text starting with `prefix` (empty when

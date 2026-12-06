@@ -81,6 +81,10 @@ var _seat_silences: Dictionary[int, int] = {}
 var _table_events: Array[GameEvent] = []
 ## The seats absent while PAUSED.
 var _absent_seats: Array[int] = []
+## Seat -> answers a replaced controller had received but not yet given, kept
+## when its phone rejoins so they aren't lost (taken before the new
+## controller's).
+var _carried_answers: Dictionary[int, Array] = {}
 
 
 ## `artist_ids` are the Artists phones may choose (those in the card catalog).
@@ -291,7 +295,9 @@ func _rejoin_with(connection: PlayerConnection, message: ProtocolMessage) -> voi
 	#    JOIN_ACCEPTED with the seat and its new token, and creates_lobby true
 	#    only while that seat is still creating the lobby.
 	# 3. LOBBY: every seated phone gets LOBBY_UPDATE (_lobby_changed). From the
-	#    match on: make the seat a new controller for the new
+	#    match on: keep any answers the old controller received but hadn't given
+	#    (an answer sent just before the drop isn't lost; a resent copy is then
+	#    refused as old; at most MOST_WAITING_ANSWERS are kept), make the seat a new controller for the new
 	#    connection, and send it the current view (with any open question, so it
 	#    can answer it now); no events are replayed, the view is the whole truth.
 	# 4. If the match is PAUSED: once every seat is present again, resume;
@@ -320,6 +326,14 @@ func _rejoin_with(connection: PlayerConnection, message: ProtocolMessage) -> voi
 	if _stage == Stage.LOBBY:
 		_lobby_changed()
 	if _stage in [Stage.PLAYING, Stage.PAUSED, Stage.FINISHED]:
+		var carried: Array = _carried_answers.get(seat, [])
+		var unanswered: SeatAnswer = _controllers[seat].take_answer()
+		while unanswered != null:
+			carried.append(unanswered)
+			unanswered = _controllers[seat].take_answer()
+		while carried.size() > PhonePlayerController.MOST_WAITING_ANSWERS:
+			carried.pop_front()
+		_carried_answers[seat] = carried
 		_controllers[seat] = _controller_factory.phone_controller(connection)
 		connection.send(ProtocolMessage.new(ProtocolMessage.Kind.VIEW_UPDATE, {"view": _session.current().state.view_for(seat).visible_state}))
 	if _stage == Stage.PAUSED:
@@ -631,16 +645,16 @@ func _poll_match(elapsed_milliseconds: int) -> void:
 	# 3. PLAYING with an absent seat: pause for the absent seats.
 	# 4. PAUSED: see whether the absent seats changed or all came back
 	#    (_update_pause); answers wait in the controllers.
-	# 5. PLAYING: seat 0 then seat 1, apply each waiting answer while still
-	#    playing.
+	# 5. PLAYING: seat 0 then seat 1, apply each waiting answer (answers carried
+	#    over a rejoin first) while still playing.
 	for seat: int in _controllers:
 		_controllers[seat].poll(elapsed_milliseconds)
 	if _stage == Stage.FINISHED:
 		for seat: int in _controllers:
-			var late: SeatAnswer = _controllers[seat].take_answer()
+			var late: SeatAnswer = _next_answer(seat)
 			while late != null:
 				_send_rejection(seat, late.choice_id, StepResult.Rejection.GAME_ALREADY_OVER)
-				late = _controllers[seat].take_answer()
+				late = _next_answer(seat)
 		return
 	if _stage == Stage.PLAYING:
 		var absent_seats: Array[int] = []
@@ -653,7 +667,7 @@ func _poll_match(elapsed_milliseconds: int) -> void:
 		_update_pause(false)
 	for seat: int in range(SEAT_COUNT):
 		while _stage == Stage.PLAYING:
-			var answer: SeatAnswer = _controllers[seat].take_answer()
+			var answer: SeatAnswer = _next_answer(seat)
 			if answer == null:
 				break
 			_apply(seat, answer)
@@ -727,3 +741,15 @@ func close() -> void:
 	_waiting_ages.clear()
 	_refused_connections.clear()
 	_refused_ages.clear()
+
+
+## The seat's next answer: one carried over a rejoin first, then its
+## controller's; null when there is none.
+func _next_answer(seat: int) -> SeatAnswer:
+	# Plain-English implementation:
+	# 1. Return and forget the oldest carried answer, if any.
+	# 2. Otherwise return the controller's next answer.
+	var carried: Array = _carried_answers.get(seat, [])
+	if not carried.is_empty():
+		return carried.pop_front()
+	return _controllers[seat].take_answer()

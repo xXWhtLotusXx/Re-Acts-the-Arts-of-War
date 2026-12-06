@@ -31,5 +31,7 @@ extends RefCounted
 ## Which device is at the other end, as an opaque key that stays the same
 ## across that device's connections (on the Wi-Fi, its address), so the table
 ## can hold a device to account (wrong passwords) without knowing what the key
-## means. "" when unknown.
+## means. "" when unknown. On the local Wi-Fi every phone has its own
+## address; behind a shared address (a NAT, as internet play may meet) several
+## phones would share a key, so an internet connection must supply a better one.
 @abstract func sender_key() -> String

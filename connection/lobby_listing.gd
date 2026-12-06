@@ -19,6 +19,8 @@ enum Visibility {
 const LONGEST_LOBBY_NAME: int = 24
 const SHORTEST_PASSWORD: int = 4
 const LONGEST_PASSWORD: int = 64
+## A table has two seats, so a listing never has more free.
+const MOST_SEATS_FREE: int = 2
 
 ## Which table session this is (the same token as the table's QR code).
 var session_token: String

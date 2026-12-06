@@ -5,7 +5,7 @@ Every folder under `addons/` comes from outside this project. Each is kept at a 
 | Folder | What it is | Version | Source | License |
 |---|---|---|---|---|
 | `gut/` | GUT, the test framework | 9.7.1 | https://github.com/bitwes/Gut | MIT |
-| `godot_ai/` | Godot AI editor add-on (development only; its game helper is stripped from exported builds) | 4.5.0 | https://github.com/godot-ai | see its folder |
+| `godot_ai/` | Godot AI editor add-on (development only; its game helper is stripped from exported builds) | 4.5.0 | https://github.com/hi-godot/godot-ai | MIT |
 | `NativeCameraPlugin/` | Native Camera: live camera frames on Android | 3.0 | https://github.com/godot-mobile-plugins/godot-native-camera/releases/tag/v3.0 | MIT |
 | `QRPlugin/` | godot-qr: reads and makes QR codes on Android (Google ML Kit, ZXing) | 1.2 | https://github.com/godot-mobile-plugins/godot-qr/releases/tag/v1.2 | MIT |
 | `GMPShared/` | Helper classes shared by the two plugins above (both ship it) | with them | as above | MIT |

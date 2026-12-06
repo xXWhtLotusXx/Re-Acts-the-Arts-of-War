@@ -86,6 +86,16 @@ func place(state: GameState, owner_player: int, definition_id: StringName, kind:
 	return unit_id
 
 
+## Advances the turn's phases from `state` until the next question, as the rules
+## engine does between answers (for example into the Masterpiece phase).
+func advance(state: GameState) -> GameState:
+	# Plain-English implementation:
+	# 1. Let the real phase rules run on a copy of the state until a question is
+	#    pending or the game ends, and return it.
+	var events: Array[GameEvent] = []
+	return _composition.build_phase_rules(catalog).advance_until_question(state.copy(), events)
+
+
 ## The play-or-pass question the Turn Player sees in `state`.
 func ask(state: GameState) -> GameState:
 	# Plain-English implementation:

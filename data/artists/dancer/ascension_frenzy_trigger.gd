@@ -6,11 +6,10 @@ extends TriggerCondition
 @export var behaviour: CardEffect
 
 
-func fires_on(_event: GameEvent, _state: GameState, _owner_player: int) -> bool:
+func fires_on(event: GameEvent, _state: GameState, owner_player: int) -> bool:
 	# Plain-English implementation:
 	# 1. Fires on ARTIST_ASCENDED naming the owner (the Ascended side's passive: "When I Ascend").
-	assert(false, "not implemented: step 2.4")
-	return false
+	return event.kind == GameEvent.Kind.ARTIST_ASCENDED and event.public_details["player"] == owner_player
 
 
 func triggered_behaviour() -> CardEffect:

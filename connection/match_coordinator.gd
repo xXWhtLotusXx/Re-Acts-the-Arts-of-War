@@ -35,13 +35,17 @@ const SEAT_COUNT: int = 2
 ## many may wait at once (the oldest is closed).
 const JOIN_WITHIN_MILLISECONDS: int = 5000
 const MOST_WAITING_CONNECTIONS: int = 8
-## Wrong passwords allowed in a row before every password join is refused for a
-## while (TOO_MANY_ATTEMPTS), so a private lobby's password can't be guessed by
-## trying many quickly.
+## Wrong passwords one device may send in a row before its password joins are
+## refused for a while (TOO_MANY_ATTEMPTS); each further lock-out of that device
+## lasts twice as long. Kept per device, so a stranger can't lock friends out.
 const WRONG_PASSWORDS_ALLOWED: int = 5
 const LOCKED_OUT_MILLISECONDS: int = 60000
-## A refused connection is closed this long after its JOIN_REJECTED, so the
-## refusal arrives first (closing at once can drop it on a real connection).
+## The creator has this long to create the lobby; a phone that joins first and
+## never creates it would otherwise hold the table.
+const CREATE_WITHIN_MILLISECONDS: int = 60000
+## A refused or dropped connection is closed this long after its last message,
+## so that message arrives first (closing at once can drop it on a real
+## connection).
 const CLOSE_REFUSED_AFTER_MILLISECONDS: int = 1000
 
 var _host: TableHost
@@ -55,8 +59,12 @@ var _lobby_name: String
 var _visibility: LobbyListing.Visibility = LobbyListing.Visibility.WAITING_FOR_CREATOR
 ## Kept only on the table; never sent to any phone or advertised.
 var _password: String
-var _wrong_passwords: int = 0
-var _locked_out_milliseconds: int = 0
+## Per device (PlayerConnection.sender_key): wrong passwords in a row, lock-outs
+## so far, and the milliseconds of lock-out left.
+var _wrong_passwords: Dictionary[String, int] = {}
+var _lock_outs: Dictionary[String, int] = {}
+var _locked_out_milliseconds: Dictionary[String, int] = {}
+var _creating_milliseconds: int = 0
 ## Seat (player index) -> its phone's connection, while seated.
 var _seat_connections: Dictionary[int, PlayerConnection] = {}
 var _seat_tokens: Dictionary[int, String] = {}
@@ -112,8 +120,9 @@ func ticket() -> JoinTicket:
 ## last call.
 func poll(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
-	# 1. Poll the host and take its new connections as waiting (closing the
-	#    oldest beyond MOST_WAITING_CONNECTIONS). Count down any lock-out.
+	# 1. Poll the host and take its new connections as waiting; beyond
+	#    MOST_WAITING_CONNECTIONS the newest are closed (so a flood can't push out
+	#    phones already waiting). Count down every device's lock-out.
 	# 2. Poll each waiting connection and age it. Its first message decides:
 	#    JOIN (_join_with), REJOIN (step 3.3, _rejoin_with); anything else, or
 	#    nothing within JOIN_WITHIN_MILLISECONDS, closes it. Messages after the
@@ -124,7 +133,8 @@ func poll(elapsed_milliseconds: int) -> void:
 	#    characters, creates the lobby: keep the settings, the stage becomes
 	#    LOBBY, advertise it (name, visibility, one seat free), send the creator
 	#    LOBBY_UPDATE. Bad settings get LOBBY_SETTINGS_REFUSED with the problem.
-	#    If the creator drops, the table goes back to WAITING_FOR_CREATOR.
+	#    If the creator drops, or hasn't created it within
+	#    CREATE_WITHIN_MILLISECONDS, the table goes back to WAITING_FOR_CREATOR.
 	# 4. LOBBY: poll each seated connection. A seat whose connection closed or
 	#    went silent for SILENCE_LIMIT_MILLISECONDS is freed (its token and
 	#    choice forgotten); the lobby and its settings stay while any seat is
@@ -155,9 +165,12 @@ func poll(elapsed_milliseconds: int) -> void:
 		_waiting_connections.append(connection)
 		_waiting_ages.append(0)
 	while _waiting_connections.size() > MOST_WAITING_CONNECTIONS:
-		_waiting_connections.pop_front().close()
-		_waiting_ages.pop_front()
-	_locked_out_milliseconds = maxi(0, _locked_out_milliseconds - elapsed_milliseconds)
+		_waiting_connections.pop_back().close()
+		_waiting_ages.pop_back()
+	for device: String in _locked_out_milliseconds.keys():
+		_locked_out_milliseconds[device] -= elapsed_milliseconds
+		if _locked_out_milliseconds[device] <= 0:
+			_locked_out_milliseconds.erase(device)
 	_poll_refused_connections(elapsed_milliseconds)
 	_poll_waiting_connections(elapsed_milliseconds)
 	match _stage:
@@ -206,10 +219,11 @@ func _join_with(connection: PlayerConnection, message: ProtocolMessage) -> void:
 	#    CREATING.
 	# 3. CREATING: refuse with LOBBY_NOT_READY. PLAYING, PAUSED or FINISHED, or
 	#    both seats taken: refuse with TABLE_FULL.
-	# 4. LOBBY, PRIVATE: while locked out, refuse with TOO_MANY_ATTEMPTS. A
-	#    password that isn't the lobby's: refuse with WRONG_PASSWORD and count
-	#    it; at WRONG_PASSWORDS_ALLOWED in a row, lock out every password join
-	#    for LOCKED_OUT_MILLISECONDS. A right one resets the count. (PUBLIC: the
+	# 4. LOBBY, PRIVATE: while this device is locked out, refuse with
+	#    TOO_MANY_ATTEMPTS. A password that isn't the lobby's: refuse with
+	#    WRONG_PASSWORD and count it for this device; at WRONG_PASSWORDS_ALLOWED
+	#    in a row, lock this device out for LOCKED_OUT_MILLISECONDS, doubled for
+	#    each earlier lock-out. A right one resets its count. (PUBLIC: the
 	#    password is ignored.)
 	# 5. Otherwise seat it in the free seat with a new seat token, reply
 	#    JOIN_ACCEPTED with creates_lobby false; every seated phone then gets
@@ -223,6 +237,7 @@ func _join_with(connection: PlayerConnection, message: ProtocolMessage) -> void:
 	if _stage == Stage.WAITING_FOR_CREATOR:
 		_seat(connection, 0, true)
 		_stage = Stage.CREATING
+		_creating_milliseconds = 0
 		return
 	if _stage == Stage.CREATING:
 		_refuse(connection, ProtocolMessage.JoinRejection.LOBBY_NOT_READY)
@@ -232,17 +247,19 @@ func _join_with(connection: PlayerConnection, message: ProtocolMessage) -> void:
 		_refuse(connection, ProtocolMessage.JoinRejection.TABLE_FULL)
 		return
 	if _visibility == LobbyListing.Visibility.PRIVATE:
-		if _locked_out_milliseconds > 0:
+		var device: String = connection.sender_key()
+		if _locked_out_milliseconds.has(device):
 			_refuse(connection, ProtocolMessage.JoinRejection.TOO_MANY_ATTEMPTS)
 			return
 		if message.payload["password"] != _password:
-			_wrong_passwords += 1
-			if _wrong_passwords >= WRONG_PASSWORDS_ALLOWED:
-				_wrong_passwords = 0
-				_locked_out_milliseconds = LOCKED_OUT_MILLISECONDS
+			_wrong_passwords[device] = _wrong_passwords.get(device, 0) + 1
+			if _wrong_passwords[device] >= WRONG_PASSWORDS_ALLOWED:
+				_wrong_passwords.erase(device)
+				_locked_out_milliseconds[device] = LOCKED_OUT_MILLISECONDS * (1 << _lock_outs.get(device, 0))
+				_lock_outs[device] = _lock_outs.get(device, 0) + 1
 			_refuse(connection, ProtocolMessage.JoinRejection.WRONG_PASSWORD)
 			return
-		_wrong_passwords = 0
+		_wrong_passwords.erase(device)
 	_seat(connection, free_seat, false)
 	_lobby_changed()
 
@@ -269,11 +286,12 @@ func _rejoin_with(connection: PlayerConnection, message: ProtocolMessage) -> voi
 	#    that matches no seat (UNKNOWN_SEAT_TOKEN). (The seat token proves the
 	#    seat; no password is asked again.)
 	# 2. Close the seat's old connection if it is still around (a phone that
-	#    rejoins has left it), and make the new one the seat's; reply
-	#    JOIN_ACCEPTED with the same seat and token, and creates_lobby true only
-	#    while that seat is still creating the lobby.
-	# 3. Before the match (CREATING or LOBBY): send it LOBBY_UPDATE when the
-	#    lobby exists. Otherwise make the seat a new controller for the new
+	#    rejoins has left it), and make the new one the seat's; give the seat a
+	#    new seat token (so a token that leaked works once at most) and reply
+	#    JOIN_ACCEPTED with the seat and its new token, and creates_lobby true
+	#    only while that seat is still creating the lobby.
+	# 3. LOBBY: every seated phone gets LOBBY_UPDATE (_lobby_changed). From the
+	#    match on: make the seat a new controller for the new
 	#    connection, and send it the current view (with any open question, so it
 	#    can answer it now); no events are replayed, the view is the whole truth.
 	# 4. If the match is PAUSED: once every seat is present again, resume;
@@ -290,9 +308,10 @@ func _rejoin_with(connection: PlayerConnection, message: ProtocolMessage) -> voi
 		return
 	var old: PlayerConnection = _seat_connections.get(seat)
 	if old != null and old != connection:
-		old.close()
+		_close_soon(old)
 	_seat_connections[seat] = connection
 	_seat_silences[seat] = 0
+	_seat_tokens[seat] = _secrets.new_seat_token()
 	connection.send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_ACCEPTED, {
 		"seat": seat,
 		"seat_token": _seat_tokens[seat],
@@ -353,7 +372,8 @@ func _poll_waiting_connections(elapsed_milliseconds: int) -> void:
 
 func _poll_refused_connections(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
-	# 1. Poll each refused connection (so its refusal goes out) and age it.
+	# 1. Poll each refused or dropped connection (so its last message, and the
+	#    close, go out) and age it.
 	# 2. Close and forget it once CLOSE_REFUSED_AFTER_MILLISECONDS have passed or
 	#    the phone has closed it already.
 	var still_refused: Array[PlayerConnection] = []
@@ -376,8 +396,16 @@ func _poll_refused_connections(elapsed_milliseconds: int) -> void:
 func _refuse(connection: PlayerConnection, reason: ProtocolMessage.JoinRejection) -> void:
 	# Plain-English implementation:
 	# 1. Send JOIN_REJECTED with the reason.
-	# 2. Keep the connection among the refused, to be closed shortly.
+	# 2. Close the connection shortly.
 	connection.send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_REJECTED, {"reason": reason}))
+	_close_soon(connection)
+
+
+## Closes the connection after CLOSE_REFUSED_AFTER_MILLISECONDS, polling it
+## until then so what was sent (and the close itself) goes out.
+func _close_soon(connection: PlayerConnection) -> void:
+	# Plain-English implementation:
+	# 1. Keep the connection among those being closed.
 	_refused_connections.append(connection)
 	_refused_ages.append(0)
 
@@ -437,9 +465,9 @@ func _poll_seats(elapsed_milliseconds: int) -> Dictionary[int, Array]:
 
 func _free_seat(seat: int) -> void:
 	# Plain-English implementation:
-	# 1. Close the seat's connection and forget it, its token, its silence and
-	#    its Artist choice.
-	_seat_connections[seat].close()
+	# 1. Close the seat's connection shortly and forget it, its token, its
+	#    silence and its Artist choice.
+	_close_soon(_seat_connections[seat])
 	_seat_connections.erase(seat)
 	_seat_tokens.erase(seat)
 	_seat_silences.erase(seat)
@@ -449,19 +477,21 @@ func _free_seat(seat: int) -> void:
 ## CREATING: the creator's CREATE_LOBBY.
 func _poll_creator(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
-	# 1. Poll the seats; if the creator is gone, go back to WAITING_FOR_CREATOR.
+	# 1. Poll the seats; if the creator is gone, or hasn't created the lobby
+	#    within CREATE_WITHIN_MILLISECONDS, go back to WAITING_FOR_CREATOR.
 	# 2. For each CREATE_LOBBY from the creator: refuse bad settings with
 	#    LOBBY_SETTINGS_REFUSED; good ones create the lobby (see poll, step 3).
 	#    Other messages are dropped.
+	_creating_milliseconds += elapsed_milliseconds
 	var messages_by_seat: Dictionary[int, Array] = _poll_seats(elapsed_milliseconds)
-	if not messages_by_seat.has(0):
+	if not messages_by_seat.has(0) or _creating_milliseconds > CREATE_WITHIN_MILLISECONDS:
 		_reset_to_waiting_for_creator()
 		return
 	for message: ProtocolMessage in messages_by_seat[0]:
 		if message.kind != ProtocolMessage.Kind.CREATE_LOBBY or _stage != Stage.CREATING:
 			continue
-		var problem: int = _problem_with(message.payload)
-		if problem != -1:
+		var problem: ProtocolMessage.LobbySettingsProblem = _problem_with(message.payload)
+		if problem != ProtocolMessage.LobbySettingsProblem.NONE:
 			_seat_connections[0].send(ProtocolMessage.new(ProtocolMessage.Kind.LOBBY_SETTINGS_REFUSED, {"problem": problem}))
 			continue
 		_lobby_name = message.payload["lobby_name"]
@@ -471,8 +501,8 @@ func _poll_creator(elapsed_milliseconds: int) -> void:
 		_lobby_changed()
 
 
-## The problem with a CREATE_LOBBY's settings, or -1 when they are good.
-func _problem_with(settings: Dictionary) -> int:
+## The problem with a CREATE_LOBBY's settings, or NONE when they are good.
+func _problem_with(settings: Dictionary) -> ProtocolMessage.LobbySettingsProblem:
 	# Plain-English implementation:
 	# 1. A name that is empty (after trimming spaces) or longer than
 	#    LONGEST_LOBBY_NAME is BAD_NAME.
@@ -491,7 +521,7 @@ func _problem_with(settings: Dictionary) -> int:
 		return ProtocolMessage.LobbySettingsProblem.BAD_PASSWORD
 	if visibility == LobbyListing.Visibility.PRIVATE and (password.length() < LobbyListing.SHORTEST_PASSWORD or password.length() > LobbyListing.LONGEST_PASSWORD):
 		return ProtocolMessage.LobbySettingsProblem.BAD_PASSWORD
-	return -1
+	return ProtocolMessage.LobbySettingsProblem.NONE
 
 
 ## LOBBY: seats coming and going, and Artist choices.
@@ -562,15 +592,17 @@ func _advertise() -> void:
 
 func _reset_to_waiting_for_creator() -> void:
 	# Plain-English implementation:
-	# 1. Free every seat, forget the lobby's settings and the password count, and
-	#    advertise the table as waiting for a creator.
+	# 1. Free every seat, forget the lobby's settings and every device's password
+	#    counts and lock-outs, and advertise the table as waiting for a creator.
 	for seat: int in _seat_connections.keys():
 		_free_seat(seat)
 	_stage = Stage.WAITING_FOR_CREATOR
 	_lobby_name = ""
 	_visibility = LobbyListing.Visibility.WAITING_FOR_CREATOR
 	_password = ""
-	_wrong_passwords = 0
+	_wrong_passwords.clear()
+	_lock_outs.clear()
+	_locked_out_milliseconds.clear()
 	_advertise()
 
 
@@ -680,3 +712,18 @@ func _tell_present_phones(message: ProtocolMessage) -> void:
 	for seat: int in range(SEAT_COUNT):
 		if _controllers[seat].is_present():
 			_seat_connections[seat].send(message)
+
+
+## Closes the table: no more phones, and every connection closed.
+func close() -> void:
+	# Plain-English implementation:
+	# 1. Close the host, every seated, waiting and closing connection, and
+	#    forget them.
+	_host.close()
+	for connection: PlayerConnection in _seat_connections.values() + _waiting_connections + _refused_connections:
+		connection.close()
+	_seat_connections.clear()
+	_waiting_connections.clear()
+	_waiting_ages.clear()
+	_refused_connections.clear()
+	_refused_ages.clear()

@@ -8,6 +8,9 @@ extends RefCounted
 ## Starts (or restarts) looking for lobbies to list.
 @abstract func search_for_lobbies() -> void
 
+## Stops looking for lobbies (the phone is joining, or left the join screen).
+@abstract func stop_searching() -> void
+
 ## Moves the search along; call once a frame with the milliseconds since the
 ## last call.
 @abstract func poll(elapsed_milliseconds: int) -> void

@@ -13,6 +13,9 @@ var _inbox: Array[PackedByteArray] = []
 var _received: Array[ProtocolMessage] = []
 var _closed: bool = false
 var _all_received_bytes: Array[PackedByteArray] = []
+## Which "device" this end stands for; tests set it to play one device on
+## several connections.
+var _device_key: String = "in-memory device"
 
 
 func _init(codec: MessageCodec) -> void:
@@ -115,3 +118,18 @@ func _other_end() -> InMemoryConnection:
 	if _other_end_reference == null:
 		return null
 	return _other_end_reference.get_ref() as InMemoryConnection
+
+
+func sender_key() -> String:
+	# Plain-English implementation:
+	# 1. Return the other end's device key: the device this connection comes
+	#    from ("" before linking).
+	var other: InMemoryConnection = _other_end()
+	return other._device_key if other != null else ""
+
+
+## Makes this end stand for `device_key`, as seen from the other end.
+func be_device(device_key: String) -> void:
+	# Plain-English implementation:
+	# 1. Keep the device key.
+	_device_key = device_key

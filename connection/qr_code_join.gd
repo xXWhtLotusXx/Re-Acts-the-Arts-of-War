@@ -53,6 +53,12 @@ func search_for_lobbies() -> void:
 	_finder.search_for_lobbies()
 
 
+func stop_searching() -> void:
+	# Plain-English implementation:
+	# 1. Ask the table finder to stop looking.
+	_finder.stop_searching()
+
+
 func poll(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
 	# 1. Poll the table finder.

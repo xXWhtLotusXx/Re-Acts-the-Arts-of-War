@@ -404,6 +404,124 @@ func test_after_the_match_ends_answers_are_refused() -> void:
 	assert_eq(_table.coordinator.stage(), MatchCoordinator.Stage.FINISHED, "A finished match doesn't pause.")
 
 
+
+# Requirement: wrong passwords lock out only the device sending them, so a
+# stranger can't lock friends out, and repeat offenders wait longer.
+func test_wrong_passwords_lock_out_only_that_device() -> void:
+	# Given a private lobby
+	_table.open()
+	_create_private_lobby(_table.join())
+	# When one device sends WRONG_PASSWORDS_ALLOWED wrong passwords
+	for attempt: int in range(MatchCoordinator.WRONG_PASSWORDS_ALLOWED):
+		_join_as("guesser", "guess %d" % attempt)
+	# Then that device is locked out, even with the right password
+	assert_eq(_rejection_of(_join_as("guesser", "open sesame")), ProtocolMessage.JoinRejection.TOO_MANY_ATTEMPTS, "The guessing device should be locked out.")
+	# But a friend's device joins with the password at once
+	assert_not_null(_table.last_of(_join_as("friend", "open sesame"), ProtocolMessage.Kind.JOIN_ACCEPTED), "Another device should not be locked out.")
+	# And after the lock-out the guesser may try again, and a second round of
+	#   wrong passwords locks it out for twice as long
+	var second_table: TableWithPhones = TableWithPhones.new()
+	_table = second_table
+	_table.open()
+	_create_private_lobby(_table.join())
+	for attempt: int in range(MatchCoordinator.WRONG_PASSWORDS_ALLOWED):
+		_join_as("guesser", "guess %d" % attempt)
+	_table.tick(MatchCoordinator.LOCKED_OUT_MILLISECONDS + 100)
+	for attempt: int in range(MatchCoordinator.WRONG_PASSWORDS_ALLOWED):
+		_join_as("guesser", "again %d" % attempt)
+	_table.tick(MatchCoordinator.LOCKED_OUT_MILLISECONDS + 100)
+	assert_eq(_rejection_of(_join_as("guesser", "open sesame")), ProtocolMessage.JoinRejection.TOO_MANY_ATTEMPTS, "A second lock-out should last twice as long.")
+
+
+# Requirement: a phone that joins first but never creates the lobby can't hold
+# the table.
+func test_a_creator_who_never_creates_the_lobby_is_let_go() -> void:
+	# Given a phone that joined first and so is creating the lobby
+	_table.open()
+	var squatter: InMemoryConnection = _table.join()
+	assert_eq(_table.coordinator.stage(), MatchCoordinator.Stage.CREATING, "The first phone is creating.")
+	# When it says STILL_HERE but sends no CREATE_LOBBY for
+	#   CREATE_WITHIN_MILLISECONDS
+	_table.tick(MatchCoordinator.CREATE_WITHIN_MILLISECONDS + 100)
+	# Then the table is waiting for a creator again and the phone is closed
+	assert_eq(_table.coordinator.stage(), MatchCoordinator.Stage.WAITING_FOR_CREATOR, "The table should wait for a new creator.")
+	_table.tick(MatchCoordinator.CLOSE_REFUSED_AFTER_MILLISECONDS + 100)
+	assert_true(squatter.is_closed(), "The squatting phone should be let go.")
+
+
+# Requirement: a flood of new connections can't push out phones already
+# waiting to join.
+func test_a_flood_of_connections_doesnt_push_out_waiting_phones() -> void:
+	# Given an open table and one phone connected but not yet joined
+	_table.open()
+	var early: InMemoryConnection = _table.new_phone()
+	_table.keep_silent(early)
+	_table.tick()
+	# When MOST_WAITING_CONNECTIONS more connections arrive at once
+	var flood: Array[InMemoryConnection] = []
+	for connection_number: int in range(MatchCoordinator.MOST_WAITING_CONNECTIONS):
+		var flooding: InMemoryConnection = _table.new_phone()
+		_table.keep_silent(flooding)
+		flood.append(flooding)
+	_table.tick()
+	# Then the early phone is still waiting and the newest arrival was closed
+	assert_true(early.is_open(), "A phone already waiting should keep its place.")
+	assert_true(flood.back().is_closed(), "The newest connection beyond the limit should be closed.")
+	# And the early phone can still join
+	_table.send(early, ProtocolMessage.Kind.JOIN, {"session_token": _table.coordinator.ticket().session_token, "password": ""})
+	_table.tick()
+	assert_not_null(_table.last_of(early, ProtocolMessage.Kind.JOIN_ACCEPTED), "The early phone should still be seated.")
+
+
+# Requirement: a seat keeps only so many unanswered answers, so a phone can't
+# make the table hold an endless queue.
+func test_a_seat_keeps_only_so_many_waiting_answers() -> void:
+	# Given a phone controller over an in-memory connection
+	var host: InMemoryTableHost = InMemoryTableHost.new(VariantMessageCodec.new())
+	var phone: InMemoryConnection = host.phone_joins()
+	var controller: PlayerController = PhonePlayerControllerFactory.new().phone_controller(host.take_new_connections()[0])
+	# When the phone sends 20 answers before the table takes any
+	for answer_number: int in range(20):
+		phone.send(ProtocolMessage.new(ProtocolMessage.Kind.ANSWER, {"choice_id": answer_number, "option_index": 0}))
+	controller.poll(16)
+	# Then only the newest MOST_WAITING_ANSWERS are kept
+	var kept: Array[int] = []
+	var answer: SeatAnswer = controller.take_answer()
+	while answer != null:
+		kept.append(answer.choice_id)
+		answer = controller.take_answer()
+	assert_eq(kept.size(), PhonePlayerController.MOST_WAITING_ANSWERS, "Only so many answers should wait.")
+	assert_eq(kept.back() if not kept.is_empty() else -1, 19, "The newest answers should be the ones kept.")
+
+
+# Requirement: before the match, a rejoin restores the seat as it was: still
+# creating the lobby, or seated in it with everyone told; a token freed when
+# its phone left the lobby no longer works.
+func test_rejoining_before_the_match() -> void:
+	# Given a phone creating the lobby
+	_table.open()
+	var creator: InMemoryConnection = _table.join()
+	var creator_token: String = _table.seat_token_of(creator)
+	# When it rejoins on a new connection
+	var creator_again: InMemoryConnection = _table.rejoin(creator_token)
+	# Then it is told it still creates the lobby
+	var accepted: ProtocolMessage = _table.last_of(creator_again, ProtocolMessage.Kind.JOIN_ACCEPTED)
+	assert_true(accepted != null and accepted.payload["creates_lobby"], "A creator who rejoins still creates the lobby.")
+	# And in the lobby, a rejoin is announced to both seats
+	_table.send(creator_again, ProtocolMessage.Kind.CREATE_LOBBY, {"lobby_name": "Open Table", "visibility": LobbyListing.Visibility.PUBLIC, "password": ""})
+	_table.tick()
+	var guest: InMemoryConnection = _table.join()
+	var guest_token: String = _table.seat_token_of(guest)
+	_table.forget_messages(creator_again)
+	var guest_again: InMemoryConnection = _table.rejoin(guest_token)
+	assert_not_null(_table.last_of(guest_again, ProtocolMessage.Kind.LOBBY_UPDATE), "The rejoined guest should see the lobby.")
+	assert_not_null(_table.last_of(creator_again, ProtocolMessage.Kind.LOBBY_UPDATE), "The creator should hear about it.")
+	# And once the guest leaves the lobby, its token no longer rejoins
+	var leaving_token: String = _table.seat_token_of(guest_again)
+	guest_again.close()
+	_table.tick()
+	assert_eq(_rejection_of(_table.rejoin(leaving_token)), ProtocolMessage.JoinRejection.UNKNOWN_SEAT_TOKEN, "A seat freed in the lobby forgets its token.")
+
 # --- Helpers ---
 
 ## Each element as text, so lists compare by content whatever their array type.
@@ -422,6 +540,18 @@ func _rejection_of(phone: InMemoryConnection) -> int:
 	# 1. Return the reason of the phone's last JOIN_REJECTED, or -1.
 	var rejected: ProtocolMessage = _table.last_of(phone, ProtocolMessage.Kind.JOIN_REJECTED)
 	return rejected.payload["reason"] if rejected != null else -1
+
+
+## A new phone, standing for device `device_key`, that has sent JOIN with
+## `password`, and one tick has passed.
+func _join_as(device_key: String, password: String) -> InMemoryConnection:
+	# Plain-English implementation:
+	# 1. Make a new phone, make it stand for the device, send JOIN and tick.
+	var phone: InMemoryConnection = _table.new_phone()
+	phone.be_device(device_key)
+	_table.send(phone, ProtocolMessage.Kind.JOIN, {"session_token": _table.coordinator.ticket().session_token, "password": password})
+	_table.tick()
+	return phone
 
 
 ## The creator makes the private lobby "Friday Night" with "open sesame".

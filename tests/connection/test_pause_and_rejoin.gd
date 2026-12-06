@@ -80,10 +80,11 @@ func test_rejoining_restores_the_seat_and_resumes() -> void:
 	# When a new connection sends REJOIN with the session token and Player 2's
 	#   seat token
 	var back: InMemoryConnection = _table.rejoin(token)
-	# Then it gets JOIN_ACCEPTED (seat 1, the same token) and a VIEW_UPDATE equal
-	#   to view_for(Player 2)
+	# Then it gets JOIN_ACCEPTED (seat 1, with a new seat token, so a token that
+	#   leaked works once at most) and a VIEW_UPDATE equal to view_for(Player 2)
 	var accepted: ProtocolMessage = _table.last_of(back, ProtocolMessage.Kind.JOIN_ACCEPTED)
-	assert_eq([accepted.payload["seat"], accepted.payload["seat_token"]] if accepted != null else [], [1, token], "It should get its own seat back.")
+	assert_eq(accepted.payload["seat"] if accepted != null else -1, 1, "It should get its own seat back.")
+	assert_ne(_table.seat_token_of(back), token, "Rejoining should hand out a new seat token.")
 	var updates: Array[ProtocolMessage] = _table.messages_of(back, ProtocolMessage.Kind.VIEW_UPDATE)
 	assert_false(updates.is_empty(), "It should see the position at once.")
 	assert_eq(var_to_str(updates[0].payload["view"]) if not updates.is_empty() else "", view_at_rejoin, "Its first view should be Player 2's view of the position it rejoined.")
@@ -94,6 +95,10 @@ func test_rejoining_restores_the_seat_and_resumes() -> void:
 	_table.tick()
 	assert_eq(_table.coordinator.stage(), MatchCoordinator.Stage.PLAYING, "The match should be playing again.")
 	assert_gt(_table.session.current().state.choices_asked, choices_before, "Player 1's waiting answer should now be applied.")
+	# And the old seat token no longer rejoins
+	var replayed_token: InMemoryConnection = _table.rejoin(token)
+	var refused: ProtocolMessage = _table.last_of(replayed_token, ProtocolMessage.Kind.JOIN_REJECTED)
+	assert_eq(refused.payload["reason"] if refused != null else -1, ProtocolMessage.JoinRejection.UNKNOWN_SEAT_TOKEN, "A used seat token should not work again.")
 
 
 # Requirement: a rejoin on a new connection replaces the old one, even when the
@@ -104,11 +109,11 @@ func test_rejoining_replaces_a_connection_that_still_looks_open() -> void:
 	# When Player 2's phone sends REJOIN on a new connection while its old one is
 	#   still open
 	var replacement: InMemoryConnection = _table.rejoin(_table.seat_token_of(phones[1]))
-	# Then the old connection is closed, the new one is seated, and the match
+	_table.tick(MatchCoordinator.CLOSE_REFUSED_AFTER_MILLISECONDS + 100)
+	# Then the old connection is closed (a moment later, so the close goes out), the new one is seated, and the match
 	#   doesn't pause
 	assert_true(phones[1].is_closed(), "The old connection should be closed.")
 	assert_not_null(_table.last_of(replacement, ProtocolMessage.Kind.JOIN_ACCEPTED), "The new connection should be seated.")
-	_table.tick()
 	assert_eq(_table.coordinator.stage(), MatchCoordinator.Stage.PLAYING, "Replacing a connection shouldn't pause the match.")
 
 

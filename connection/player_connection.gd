@@ -27,3 +27,9 @@ extends RefCounted
 @abstract func is_closed() -> bool
 
 @abstract func close() -> void
+
+## Which device is at the other end, as an opaque key that stays the same
+## across that device's connections (on the Wi-Fi, its address), so the table
+## can hold a device to account (wrong passwords) without knowing what the key
+## means. "" when unknown.
+@abstract func sender_key() -> String

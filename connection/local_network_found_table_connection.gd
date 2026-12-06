@@ -37,7 +37,7 @@ func _init(ticket: JoinTicket, question_address: String, question_port: int, fac
 	_discovery = discovery
 	_asking = PacketPeerUDP.new()
 	_asking.set_broadcast_enabled(true)
-	if _asking.bind(0) != OK:
+	if _asking.bind(0, "0.0.0.0") != OK:
 		_given_up = true
 
 
@@ -53,7 +53,8 @@ func send(message: ProtocolMessage) -> void:
 
 func poll(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
-	# 1. Once found, poll the found connection and stop here.
+	# 1. Once found, poll the found connection (which gives up by itself if it
+	#    never opens) and stop here.
 	# 2. Add the elapsed time; past GIVE_UP_AFTER_MILLISECONDS, give up (close).
 	# 3. Every ASK_EVERY_MILLISECONDS, send the question for the ticket's session
 	#    to the question address and port (broadcast: a phone asks
@@ -80,11 +81,11 @@ func poll(elapsed_milliseconds: int) -> void:
 	while _asking.get_available_packet_count() > 0:
 		var bytes: PackedByteArray = _asking.get_packet()
 		var table_address: String = _asking.get_packet_ip()
-		var answer: Dictionary = _discovery.read_reply(bytes)
-		if answer.is_empty() or (answer["listing"] as LobbyListing).session_token != _ticket.session_token:
+		var answer: LocalNetworkDiscoveryReply = _discovery.read_reply(bytes)
+		if answer == null or answer.listing.session_token != _ticket.session_token:
 			continue
 		var socket: WebSocketPeer = WebSocketPeer.new()
-		if socket.connect_to_url("ws://%s:%d" % [table_address, answer["port"]]) != OK:
+		if socket.connect_to_url("ws://%s:%d" % [table_address, answer.port]) != OK:
 			continue
 		_found = _factory.connection_over(socket)
 		_asking.close()
@@ -123,3 +124,9 @@ func close() -> void:
 		_found.close()
 	_waiting.clear()
 	_given_up = true
+
+
+func sender_key() -> String:
+	# Plain-English implementation:
+	# 1. Return the found connection's key, or "" before the table is found.
+	return _found.sender_key() if _found != null else ""

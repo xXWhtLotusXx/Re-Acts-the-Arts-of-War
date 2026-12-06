@@ -93,6 +93,8 @@ enum JoinRejection {
 
 ## Why a CREATE_LOBBY was refused. Numbers fixed forever, as for Kind.
 enum LobbySettingsProblem {
+	## The settings are good (never sent in LOBBY_SETTINGS_REFUSED).
+	NONE = 3,
 	## Empty, or longer than LobbyListing.LONGEST_LOBBY_NAME characters.
 	BAD_NAME = 0,
 	## A private lobby's password outside the allowed length, or a public

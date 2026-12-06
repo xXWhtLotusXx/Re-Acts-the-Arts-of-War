@@ -8,7 +8,7 @@ extends GutTest
 
 const SKIPPED_FOLDERS: Array[String] = ["res://addons/", "res://tests/", "res://.godot/", "res://android/", "res://build/"]
 const LOCAL_NETWORK_SCRIPT_PREFIX: String = "res://connection/local_network_"
-const NETWORK_NAMES: String = r"\b(WebSocketPeer|WebSocketMultiplayerPeer|TCPServer|StreamPeerTCP|StreamPeerTLS|PacketPeerUDP|PacketPeerDTLS|UDPServer|DTLSServer|HTTPRequest|HTTPClient|IP|UPNP|ENet\w*|WebRTC\w*|\w*MultiplayerPeer|port)\b"
+const NETWORK_NAMES: String = r"\b(WebSocketPeer|WebSocketMultiplayerPeer|TCPServer|StreamPeerTCP|StreamPeerTLS|PacketPeerUDP|PacketPeerDTLS|UDPServer|DTLSServer|HTTPRequest|HTTPClient|IP|UPNP|ENet\w*|WebRTC\w*|\w*MultiplayerPeer)\b|(?<![A-Za-z0-9])(\w*_)?port(_\w*)?\b"
 const QUOTED_IPV4_ADDRESS: String = r"""["'][0-9]{1,3}(\.[0-9]{1,3}){3}["']"""
 
 var _scanner: SourceScanner = SourceScanner.new()
@@ -26,9 +26,9 @@ func test_network_details_stay_in_the_local_network_classes() -> void:
 	# And the scan did reach connection/ and players/
 	assert_true(scanned.has("res://connection/match_coordinator.gd"), "The scan should reach connection/.")
 	assert_true(scanned.has("res://players/player_controller.gd"), "The scan should reach players/.")
-	# When each is searched for networking: the networking classes, the word
-	#   "port" as a name (comments and quoted text left out), and anything shaped
-	#   like an IPv4 address in quotes
+	# When each is searched for networking: the networking classes, "port" as a
+	#   name or part of one ("table_port", "_port"; comments and quoted text left
+	#   out), and anything shaped like an IPv4 address in quotes
 	var network_name: RegEx = RegEx.create_from_string(NETWORK_NAMES)
 	var address: RegEx = RegEx.create_from_string(QUOTED_IPV4_ADDRESS)
 	var findings: Array[String] = []

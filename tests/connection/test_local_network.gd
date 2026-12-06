@@ -125,8 +125,13 @@ func test_an_unknown_token_finds_no_table() -> void:
 
 
 # Requirement: the phone takes only a reply for its own token, so another
-# device answering first can't lead it astray.
-func test_the_phone_trusts_only_the_reply_source_and_token() -> void:
+# table, or a device answering for another session first, can't lead it
+# astray. (Known limit of local play: a device on the same Wi-Fi answering
+# with the right token is not told apart from the table, since the token is
+# also in the lobby list; telling them apart needs the table's identity in the
+# QR code and an encrypted connection, the same as reading the Wi-Fi traffic
+# does. Recorded for the maintainer's decision.)
+func test_the_phone_ignores_replies_for_other_sessions() -> void:
 	# Given the real table "5e55a1", and a fake responder the phone asks instead:
 	#   it answers first for the token "5e55ff" (pointing at a port nothing
 	#   listens on), then passes the question on to the real table and relays its
@@ -193,6 +198,65 @@ func test_questions_are_rate_limited_per_asker() -> void:
 	assert_eq(replies[0], LocalNetworkTableHost.QUESTIONS_PER_SECOND_PER_ASKER + 1, "A new second should answer again.")
 	asker.close()
 
+
+
+# Requirement: a phone whose table is found but never completes the connection
+# gives up, instead of hanging until the operating system's own timeout.
+func test_a_connection_that_never_opens_gives_up() -> void:
+	# Given a reply that points at a port nothing listens on (a table gone
+	#   between its reply and the connection)
+	var responder: PacketPeerUDP = PacketPeerUDP.new()
+	assert_eq(responder.bind(0, LOOPBACK), OK, "The responder should bind.")
+	var listener: TCPServer = TCPServer.new()
+	assert_eq(listener.listen(0, LOOPBACK), OK, "A listener should start, to find a port and then close it.")
+	var dead_port: int = listener.get_local_port()
+	listener.stop()
+	var finder: LocalNetworkTableFinder = LocalNetworkTableFinder.new(_factory, _discovery, LOOPBACK, responder.get_local_port())
+	var phone: PlayerConnection = finder.connect_to(JoinTicket.new("5e55a1"))
+	# When the phone searches, is answered, and tries to connect
+	var replied: Array[bool] = [false]
+	for poll_number: int in range(LocalNetworkConnection.OPEN_WITHIN_MILLISECONDS / POLL_MILLISECONDS + 100):
+		phone.poll(POLL_MILLISECONDS)
+		while responder.get_available_packet_count() > 0:
+			responder.get_packet()
+			if not replied[0]:
+				replied[0] = true
+				responder.set_dest_address(responder.get_packet_ip(), responder.get_packet_port())
+				responder.put_packet(_discovery.reply(LobbyListing.new("5e55a1", "Gone", LobbyListing.Visibility.PUBLIC, 1), dead_port))
+		if phone.is_closed():
+			break
+		OS.delay_msec(1)
+	# Then it ends up closed, never open
+	assert_true(replied[0], "The phone should have been answered.")
+	assert_true(phone.is_closed(), "A connection that never opens should give up.")
+	responder.close()
+
+
+# Requirement: one device answering for many sessions can't fill a phone's
+# lobby list: each device has one listing.
+func test_one_device_has_one_listing() -> void:
+	# Given a device answering a phone's search with 40 different sessions
+	var responder: PacketPeerUDP = PacketPeerUDP.new()
+	assert_eq(responder.bind(0, LOOPBACK), OK, "The responder should bind.")
+	var finder: LocalNetworkTableFinder = LocalNetworkTableFinder.new(_factory, _discovery, LOOPBACK, responder.get_local_port())
+	finder.search_for_lobbies()
+	var answered: Array[bool] = [false]
+	_poll_until(func() -> bool:
+		finder.poll(POLL_MILLISECONDS)
+		while responder.get_available_packet_count() > 0:
+			responder.get_packet()
+			responder.set_dest_address(responder.get_packet_ip(), responder.get_packet_port())
+			for session_number: int in range(40):
+				responder.put_packet(_discovery.reply(LobbyListing.new("5e55%02d" % session_number, "Fake %d" % session_number, LobbyListing.Visibility.PUBLIC, 1), 4000))
+			answered[0] = true
+		return answered[0] and finder.lobbies_found().size() > 0)
+	for settle: int in range(20):
+		finder.poll(POLL_MILLISECONDS)
+		OS.delay_msec(1)
+	# Then the list holds one listing for it
+	assert_eq(finder.lobbies_found().size(), 1, "One device should have one listing.")
+	finder.stop_searching()
+	responder.close()
 
 # --- Helpers ---
 

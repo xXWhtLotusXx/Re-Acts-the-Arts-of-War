@@ -13,12 +13,11 @@ extends RefCounted
 ## The question only the table holding `session_token` answers.
 @abstract func question_for_session(session_token: String) -> PackedByteArray
 
-## {"session_token": String ("" for any table)} for a question, or {} for
-## anything else.
-@abstract func read_question(bytes: PackedByteArray) -> Dictionary
+## The question, or null for anything else.
+@abstract func read_question(bytes: PackedByteArray) -> LocalNetworkDiscoveryQuestion
 
 ## A table's reply: what its listing says, and the port phones connect to.
 @abstract func reply(listing: LobbyListing, port: int) -> PackedByteArray
 
-## {"listing": LobbyListing, "port": int} for a reply, or {} for anything else.
-@abstract func read_reply(bytes: PackedByteArray) -> Dictionary
+## The reply, or null for anything else.
+@abstract func read_reply(bytes: PackedByteArray) -> LocalNetworkDiscoveryReply

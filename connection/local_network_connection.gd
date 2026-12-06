@@ -9,11 +9,16 @@ extends PlayerConnection
 ## Undelivered messages a phone may pile up before it counts as flooding and is
 ## closed.
 const MOST_WAITING_MESSAGES: int = 64
+## A connection still not open after this long (a table gone, a firewall
+## dropping the connection) is closed; Godot's WebSocketPeer has no such limit
+## of its own (checked in Godot 4.7.2).
+const OPEN_WITHIN_MILLISECONDS: int = 5000
 
 var _socket: WebSocketPeer
 var _codec: MessageCodec
 var _outgoing: Array[ProtocolMessage] = []
 var _received: Array[ProtocolMessage] = []
+var _connecting_milliseconds: int = 0
 
 
 ## Wraps a socket that is connecting or connected: on the table, one the host
@@ -28,8 +33,9 @@ func _init(socket: WebSocketPeer, codec: MessageCodec) -> void:
 func send(message: ProtocolMessage) -> void:
 	# Plain-English implementation:
 	# 1. If the socket is open, send the encoded message as one binary WebSocket
-	#    message; otherwise queue it for when it opens (dropped if it closes).
-	if is_closed():
+	#    message; while it is still connecting, queue it for when it opens;
+	#    otherwise (closing or closed) drop it.
+	if _socket.get_ready_state() != WebSocketPeer.STATE_OPEN and _socket.get_ready_state() != WebSocketPeer.STATE_CONNECTING:
 		return
 	if is_open():
 		_socket.put_packet(_codec.encode(message))
@@ -37,14 +43,20 @@ func send(message: ProtocolMessage) -> void:
 		_outgoing.append(message)
 
 
-func poll(_elapsed_milliseconds: int) -> void:
+func poll(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
-	# 1. Poll the socket.
+	# 1. Poll the socket. Still connecting after OPEN_WITHIN_MILLISECONDS: close
+	#    it.
 	# 2. Once it is open, send any queued messages in order.
 	# 3. Decode every waiting packet and keep the messages; close the socket on
 	#    bytes that don't decode, or once more than MOST_WAITING_MESSAGES are
 	#    kept undelivered (flooding).
 	_socket.poll()
+	if _socket.get_ready_state() == WebSocketPeer.STATE_CONNECTING:
+		_connecting_milliseconds += elapsed_milliseconds
+		if _connecting_milliseconds > OPEN_WITHIN_MILLISECONDS:
+			close()
+		return
 	if not is_open():
 		return
 	for waiting: ProtocolMessage in _outgoing:
@@ -83,3 +95,9 @@ func close() -> void:
 	# 1. Close the socket (normal closure) and drop queued messages.
 	_socket.close(1000)
 	_outgoing.clear()
+
+
+func sender_key() -> String:
+	# Plain-English implementation:
+	# 1. Return the address of the device at the other end ("" when unknown).
+	return _socket.get_connected_host()

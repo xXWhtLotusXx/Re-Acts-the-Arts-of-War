@@ -164,3 +164,24 @@ func answer_by(policy: AnswerPolicy, phones: Array[InMemoryConnection]) -> void:
 	var command: Command = policy.answer_for(session.current().state)
 	send(phones[command.player], ProtocolMessage.Kind.ANSWER, {"choice_id": command.choice_id, "option_index": command.option_index})
 	tick()
+
+
+## The seat token the phone was given in its JOIN_ACCEPTED ("" if none).
+func seat_token_of(phone: InMemoryConnection) -> String:
+	# Plain-English implementation:
+	# 1. Return the seat token of the phone's last JOIN_ACCEPTED, or "".
+	var accepted: ProtocolMessage = last_of(phone, ProtocolMessage.Kind.JOIN_ACCEPTED)
+	return accepted.payload["seat_token"] if accepted != null else ""
+
+
+## A new phone that has sent REJOIN with `seat_token` (and this table's session
+## token unless another is given), and one tick has passed.
+func rejoin(seat_token: String, session_token: String = "") -> InMemoryConnection:
+	# Plain-English implementation:
+	# 1. Make a new phone, send REJOIN with the session token (the table's when
+	#    none is given) and the seat token, and tick.
+	var phone: InMemoryConnection = new_phone()
+	var token: String = session_token if not session_token.is_empty() else coordinator.ticket().session_token
+	send(phone, ProtocolMessage.Kind.REJOIN, {"session_token": token, "seat_token": seat_token})
+	tick()
+	return phone

@@ -71,6 +71,8 @@ var _refused_ages: Array[int] = []
 ## (the controllers watch it once the match starts).
 var _seat_silences: Dictionary[int, int] = {}
 var _table_events: Array[GameEvent] = []
+## The seats absent while PAUSED.
+var _absent_seats: Array[int] = []
 
 
 ## `artist_ids` are the Artists phones may choose (those in the card catalog).
@@ -274,9 +276,35 @@ func _rejoin_with(connection: PlayerConnection, message: ProtocolMessage) -> voi
 	#    lobby exists. Otherwise make the seat a new controller for the new
 	#    connection, and send it the current view (with any open question, so it
 	#    can answer it now); no events are replayed, the view is the whole truth.
-	# 4. If the match was PAUSED and every seat is present again, it goes back to
-	#    PLAYING and every phone gets RESUMED.
-	assert(false, "not implemented: step 3.3")
+	# 4. If the match is PAUSED: once every seat is present again, resume;
+	#    otherwise tell the rejoined phone which seats are still absent (PAUSED).
+	if message.protocol_version != ProtocolMessage.PROTOCOL_VERSION:
+		_refuse(connection, ProtocolMessage.JoinRejection.VERSION_MISMATCH)
+		return
+	if message.payload["session_token"] != _ticket.session_token:
+		_refuse(connection, ProtocolMessage.JoinRejection.WRONG_SESSION)
+		return
+	var seat: int = _seat_tokens.find_key(message.payload["seat_token"]) if _seat_tokens.values().has(message.payload["seat_token"]) else -1
+	if seat == -1:
+		_refuse(connection, ProtocolMessage.JoinRejection.UNKNOWN_SEAT_TOKEN)
+		return
+	var old: PlayerConnection = _seat_connections.get(seat)
+	if old != null and old != connection:
+		old.close()
+	_seat_connections[seat] = connection
+	_seat_silences[seat] = 0
+	connection.send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_ACCEPTED, {
+		"seat": seat,
+		"seat_token": _seat_tokens[seat],
+		"creates_lobby": _stage == Stage.CREATING and seat == 0,
+	}))
+	if _stage == Stage.LOBBY:
+		_lobby_changed()
+	if _stage in [Stage.PLAYING, Stage.PAUSED, Stage.FINISHED]:
+		_controllers[seat] = _controller_factory.phone_controller(connection)
+		connection.send(ProtocolMessage.new(ProtocolMessage.Kind.VIEW_UPDATE, {"view": _session.current().state.view_for(seat).visible_state}))
+	if _stage == Stage.PAUSED:
+		_update_pause(true)
 
 
 func _pause_for(absent_seats: Array[int]) -> void:
@@ -284,7 +312,9 @@ func _pause_for(absent_seats: Array[int]) -> void:
 	# 1. The stage becomes PAUSED, and every present phone gets PAUSED with the
 	#    absent seats. Answers that arrive meanwhile wait in the controllers and
 	#    are applied in order once play resumes.
-	assert(false, "not implemented: step 3.3")
+	_stage = Stage.PAUSED
+	_absent_seats = absent_seats.duplicate()
+	_tell_present_phones(ProtocolMessage.new(ProtocolMessage.Kind.PAUSED, {"absent_seats": _absent_seats}))
 
 
 ## Waiting connections: the first message decides (see poll, step 2).
@@ -567,7 +597,8 @@ func _poll_match(elapsed_milliseconds: int) -> void:
 	# 1. Poll every controller.
 	# 2. FINISHED: refuse every answer with GAME_ALREADY_OVER; nothing else.
 	# 3. PLAYING with an absent seat: pause for the absent seats.
-	# 4. PAUSED: nothing more (answers wait in the controllers).
+	# 4. PAUSED: see whether the absent seats changed or all came back
+	#    (_update_pause); answers wait in the controllers.
 	# 5. PLAYING: seat 0 then seat 1, apply each waiting answer while still
 	#    playing.
 	for seat: int in _controllers:
@@ -586,6 +617,8 @@ func _poll_match(elapsed_milliseconds: int) -> void:
 				absent_seats.append(seat)
 		if not absent_seats.is_empty():
 			_pause_for(absent_seats)
+	elif _stage == Stage.PAUSED:
+		_update_pause(false)
 	for seat: int in range(SEAT_COUNT):
 		while _stage == Stage.PLAYING:
 			var answer: SeatAnswer = _controllers[seat].take_answer()
@@ -615,3 +648,35 @@ func _send_rejection(seat: int, choice_id: int, reason: StepResult.Rejection) ->
 	# Plain-English implementation:
 	# 1. Send that seat's phone ANSWER_REJECTED with the choice id and reason.
 	_seat_connections[seat].send(ProtocolMessage.new(ProtocolMessage.Kind.ANSWER_REJECTED, {"choice_id": choice_id, "reason": reason}))
+
+
+## While PAUSED: resume once every seat is present; otherwise, if the absent
+## seats changed (or `a_phone_just_rejoined`), tell the present phones.
+func _update_pause(a_phone_just_rejoined: bool) -> void:
+	# Plain-English implementation:
+	# 1. Work out which seats are absent now.
+	# 2. None: the stage goes back to PLAYING and every phone gets RESUMED.
+	# 3. Otherwise, when that differs from before, keep it and tell every present
+	#    phone (PAUSED with the absent seats); a phone that just rejoined is
+	#    always told.
+	var absent_now: Array[int] = []
+	for seat: int in range(SEAT_COUNT):
+		if not _controllers[seat].is_present():
+			absent_now.append(seat)
+	if absent_now.is_empty():
+		_stage = Stage.PLAYING
+		_absent_seats.clear()
+		_tell_present_phones(ProtocolMessage.new(ProtocolMessage.Kind.RESUMED, {}))
+		return
+	if absent_now == _absent_seats and not a_phone_just_rejoined:
+		return
+	_absent_seats = absent_now
+	_tell_present_phones(ProtocolMessage.new(ProtocolMessage.Kind.PAUSED, {"absent_seats": _absent_seats}))
+
+
+func _tell_present_phones(message: ProtocolMessage) -> void:
+	# Plain-English implementation:
+	# 1. Send the message to every seat whose controller is present.
+	for seat: int in range(SEAT_COUNT):
+		if _controllers[seat].is_present():
+			_seat_connections[seat].send(message)

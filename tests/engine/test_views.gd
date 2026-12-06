@@ -211,6 +211,49 @@ func test_draw_event_shows_the_card_only_to_the_drawing_player() -> void:
 		assert_eq(seen_event.private_viewer, GameEvent.NO_PRIVATE_VIEWER, "A seen event should name no private viewer.")
 
 
+# Requirement: a passive waiting to resolve shows the event that fired it only
+# as each viewer may see that event, so a draw's card id stays private.
+func test_a_queued_trigger_shows_its_event_only_as_each_viewer_may_see_it() -> void:
+	# Given the mid-game state, whose queued passive was fired by Player 2
+	#   drawing a card, the card id private to Player 2
+	var state: GameState = examples.mid_game_state()
+	# When each viewer's view is built
+	var seen_by_drawer: Dictionary = state.view_for(PLAYER_TWO).visible_state["queued_triggers"][0]["event"]
+	var seen_by_opponent: Dictionary = state.view_for(PLAYER_ONE).visible_state["queued_triggers"][0]["event"]
+	var seen_by_table: Dictionary = state.view_for(GameView.TABLE).visible_state["queued_triggers"][0]["event"]
+	# Then Player 2 sees which card it was
+	assert_eq(seen_by_drawer["public_details"], {"card_id": &"second_card", "player": PLAYER_TWO}, "The drawing player should see the card.")
+	# And Player 1 and the table see only that Player 2 drew, with no private part
+	for seen: Dictionary in [seen_by_opponent, seen_by_table]:
+		assert_eq(seen["public_details"], {"player": PLAYER_TWO}, "Others should see only that a card was drawn.")
+		assert_eq(seen["private_details"], {}, "A viewed event should carry no private part.")
+
+
+# Requirement: a paused passive keeps the event that fired it, which no view
+# shows, and a copy of the state keeps its own copy of that event.
+func test_a_paused_trigger_keeps_its_event_out_of_every_view() -> void:
+	# Given the mid-game state whose open resolution is Player 2's passive,
+	#   fired by Player 2 drawing "secret_drawn_card" (private to Player 2)
+	var state: GameState = examples.mid_game_state()
+	state.open_resolution.kind = ResolutionRecord.Kind.RESOLVING_TRIGGER
+	state.open_resolution.triggering_event = GameEvent.new()
+	state.open_resolution.triggering_event.kind = GameEvent.Kind.CARD_DRAWN
+	state.open_resolution.triggering_event.public_details = {"player": PLAYER_TWO}
+	state.open_resolution.triggering_event.private_details = {"card_id": &"secret_drawn_card"}
+	state.open_resolution.triggering_event.private_viewer = PLAYER_TWO
+	# When every viewer's view is built
+	for viewer: int in [PLAYER_ONE, PLAYER_TWO, GameView.TABLE]:
+		var visible_state: Dictionary = state.view_for(viewer).visible_state
+		# Then the open resolution shows no triggering event, and the card id
+		#   appears nowhere in the view
+		assert_false(visible_state["open_resolution"].has("triggering_event"), "No view should show a paused trigger's event.")
+		assert_false(var_to_str(visible_state).contains("secret_drawn_card"), "No view should reveal the drawn card.")
+	# And a copy of the state is unchanged when the original's event is changed
+	var copied: GameState = state.copy()
+	state.open_resolution.triggering_event.public_details["scribble"] = true
+	assert_false(copied.open_resolution.triggering_event.public_details.has("scribble"), "A copy should keep its own triggering event.")
+
+
 func _add_face_down_slot(state: GameState, card_id: StringName, effect_index: int, unit_id: int) -> void:
 	# Plain-English implementation:
 	# 1. Copy the first chain slot through its saved form.

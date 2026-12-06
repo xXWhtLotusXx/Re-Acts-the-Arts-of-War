@@ -29,7 +29,8 @@ func mid_game_state() -> GameState:
 	# 6. Seed the generator with 81723 and advance it 3 draws.
 	# 7. Set Player 2's pending play-or-pass question with two options.
 	# 8. Open a resolution record paying slot 1's cost with answers [1, 0].
-	# 9. Queue Player 2's first passive, then return the state.
+	# 9. Queue Player 2's first passive, fired by Player 2 drawing a card (the card
+	#    id private to Player 2), then return the state.
 	var state: GameState = GameState.new()
 	state.turn_number = 3
 	state.turn_player = 0
@@ -130,6 +131,11 @@ func mid_game_state() -> GameState:
 	queued.player = 1
 	queued.artist_id = &"second_artist"
 	queued.passive_index = 0
+	queued.event = GameEvent.new()
+	queued.event.kind = GameEvent.Kind.CARD_DRAWN
+	queued.event.public_details = {"player": 1}
+	queued.event.private_details = {"card_id": &"second_card"}
+	queued.event.private_viewer = 1
 	state.queued_triggers.assign([queued])
 	return state
 

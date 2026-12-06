@@ -46,11 +46,15 @@ var reported_event_count: int
 ## new ones; matching questions alone don't prove that, since an event can change
 ## without any question changing.
 var reported_events_fingerprint: String
+## For a RESOLVING_TRIGGER record, the event that fired the passive, kept so
+## every re-run reads the same event; null for every other kind.
+var triggering_event: GameEvent
 
 
 func to_dict() -> Dictionary:
 	# Plain-English implementation:
-	# 1. Return every field, keys sorted, `source` as its to_dict().
+	# 1. Return every field, keys sorted, `source` and `triggering_event` as their
+	#    to_dict() (null when there is no triggering event).
 	return {
 		"answers": answers.duplicate(),
 		"asked_choice_fingerprints": asked_choice_fingerprints.duplicate(),
@@ -61,13 +65,15 @@ func to_dict() -> Dictionary:
 		"reported_events_fingerprint": reported_events_fingerprint,
 		"source": source.to_dict(),
 		"starting_state": starting_state.duplicate(true),
+		"triggering_event": null if triggering_event == null else triggering_event.to_dict(),
 	}
 
 
 static func from_dict(data: Dictionary) -> ResolutionRecord:
 	# Plain-English implementation:
-	# 1. Copy every field, rebuilding `source` with BehaviourReference.from_dict;
-	#    a missing key stops with a script error.
+	# 1. Copy every field, rebuilding `source` with BehaviourReference.from_dict
+	#    and `triggering_event` with GameEvent.from_dict (or null); a missing key
+	#    stops with a script error.
 	var record: ResolutionRecord = ResolutionRecord.new()
 	record.answers.assign(data["answers"])
 	record.asked_choice_fingerprints.assign(data["asked_choice_fingerprints"])
@@ -78,4 +84,6 @@ static func from_dict(data: Dictionary) -> ResolutionRecord:
 	record.reported_events_fingerprint = data["reported_events_fingerprint"]
 	record.source = BehaviourReference.from_dict(data["source"])
 	record.starting_state = (data["starting_state"] as Dictionary).duplicate(true)
+	var saved_event: Variant = data["triggering_event"]
+	record.triggering_event = null if saved_event == null else GameEvent.from_dict(saved_event)
 	return record

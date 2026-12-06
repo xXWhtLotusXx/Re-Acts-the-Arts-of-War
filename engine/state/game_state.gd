@@ -173,9 +173,12 @@ func view_for(viewer: int) -> GameView:
 	#    slot was hidden in step 4). Everything else is dropped: starting_state
 	#    (a full copy of the hidden information), answers (they can reveal private
 	#    choices) and the question and event bookkeeping.
-	# 6. Everything else stays public: board, tokens, discard piles, Masterpiece
+	# 6. Show each queued trigger's event only as the viewer may see it
+	#    (GameEvent.as_seen_by): a passive can fire on a draw, whose card id is
+	#    private.
+	# 7. Everything else stays public: board, tokens, discard piles, Masterpiece
 	#    zone, damage, exhausted units.
-	# 7. Wrap a key-sorted copy of the result in a GameView for `viewer`.
+	# 8. Wrap a key-sorted copy of the result in a GameView for `viewer`.
 	var visible_state: Dictionary = to_dict()
 	visible_state.erase("random_number_generator")
 
@@ -215,6 +218,13 @@ func view_for(viewer: int) -> GameView:
 			"kind": open_resolution.kind,
 			"source": visible_source,
 		}
+
+	var visible_triggers: Array[Dictionary] = []
+	for trigger: QueuedTrigger in queued_triggers:
+		var visible_trigger: Dictionary = trigger.to_dict()
+		visible_trigger["event"] = trigger.event.as_seen_by(viewer).to_dict()
+		visible_triggers.append(visible_trigger)
+	visible_state["queued_triggers"] = visible_triggers
 
 	var view: GameView = GameView.new()
 	view.viewer = viewer

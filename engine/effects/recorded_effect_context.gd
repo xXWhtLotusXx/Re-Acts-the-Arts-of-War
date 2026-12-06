@@ -38,6 +38,9 @@ var _asked_choice_fingerprints: Array[String]
 var _controlling_players: Array[int]
 var _source_unit_ids: Array[int]
 var _chain_slot_indexes: Array[int]
+## The event that fired each nested trigger now resolving (null for the record
+## itself unless it is a queued trigger), pushed and popped with the others.
+var _triggering_events: Array[GameEvent]
 ## Set once a trigger tried to nest deeper than MAXIMUM_TRIGGER_DEPTH.
 var _found_runaway_trigger: bool
 
@@ -54,7 +57,7 @@ func _init(
 	# 1. Keep the record, the working state, the answers, the catalog and the damage,
 	#    Masterpiece and deck rules.
 	# 2. Start the stacks of who is resolving with the record's controlling player, its
-	#    source unit id and its chain slot index.
+	#    source unit id, its chain slot index and its triggering event (or null).
 	_record = record
 	_working_state = working_state
 	_answers = answers
@@ -65,6 +68,7 @@ func _init(
 	_controlling_players.append(record.controlling_player)
 	_source_unit_ids.append(record.source.unit_id)
 	_chain_slot_indexes.append(record.chain_slot_index)
+	_triggering_events.append(record.triggering_event)
 
 
 # --- What the runner reads afterwards ---
@@ -141,13 +145,20 @@ func chain_direction() -> Direction.Kind:
 
 func triggering_event() -> GameEvent:
 	# Plain-English implementation:
-	# 1. Keep a stack of the events that fired the nested triggers now
-	#    resolving, pushed and popped with the controlling player.
-	# 2. Return a copy of the innermost one, or null when no trigger is
-	#    resolving (a top-level RESOLVING_TRIGGER record's event is stored on
-	#    the record, so the re-run sees the same event).
-	assert(false, "not implemented: step 2.2")
-	return null
+	# 1. Take the innermost event on the stack of triggering events (a queued
+	#    trigger's event comes from its record, so a re-run reads the same one).
+	# 2. Return null when no trigger is resolving.
+	# 3. Otherwise return a copy, with its private part removed unless the
+	#    player controlling the trigger is the one allowed to see it (an
+	#    opponent's passive firing on a draw must not learn the card).
+	var innermost: GameEvent = _triggering_events.back()
+	if innermost == null:
+		return null
+	var copy: GameEvent = _copy_of(innermost)
+	if copy.private_viewer != controlling_player():
+		copy.private_details = {}
+		copy.private_viewer = GameEvent.NO_PRIVATE_VIEWER
+	return copy
 
 
 # --- Reading the board ---
@@ -196,8 +207,7 @@ func board() -> Board:
 func hand(player: int) -> Array[StringName]:
 	# Plain-English implementation:
 	# 1. Return a copy of the player's hand, in hand order.
-	assert(false, "not implemented: step 2.2")
-	return []
+	return _working_state.players[player].hand.duplicate()
 
 
 # --- Recording choices made while paying a cost ---
@@ -265,30 +275,37 @@ func choose_unit(player: int, unit_ids: Array[int], prompt: String) -> int:
 func choose_direction(player: int, prompt: String) -> Direction.Kind:
 	# Plain-English implementation:
 	# 1. Same pattern, offering Direction.all_in_order() (blocked directions
-	#    included, so a player may fail an effect on purpose) as CHOOSE_DIRECTION.
-	var directions: Array[Direction.Kind] = Direction.all_in_order()
-	var options: Array[ChoiceOption] = []
-	for direction: Direction.Kind in directions:
-		options.append(_option({"direction": direction}, Direction.Kind.keys()[direction].capitalize()))
-	var picked: int = _ask(player, PendingChoice.Kind.CHOOSE_DIRECTION, prompt, options)
-	return directions[0] if picked == NO_ANSWER else directions[picked]
+	#    included, so a player may fail an effect on purpose) as CHOOSE_DIRECTION,
+	#    through choose_direction_among.
+	return choose_direction_among(player, Direction.all_in_order(), prompt)
 
 
 func choose_direction_among(player: int, directions: Array[Direction.Kind], prompt: String) -> Direction.Kind:
 	# Plain-English implementation:
-	# 1. Same pattern as choose_direction, offering only `directions`, sorted
-	#    into Direction order; assert there is at least one.
-	assert(false, "not implemented: step 2.2")
-	return Direction.Kind.TOWARD_PLAYER_TWO
+	# 1. Same pattern as choose_zone, offering only `directions`, sorted into
+	#    Direction order, as CHOOSE_DIRECTION; assert there is at least one.
+	var offered: Array[Direction.Kind] = []
+	for direction: Direction.Kind in Direction.all_in_order():
+		if directions.has(direction):
+			offered.append(direction)
+	assert(not offered.is_empty(), "A direction question needs at least one direction.")
+	var options: Array[ChoiceOption] = []
+	for direction: Direction.Kind in offered:
+		options.append(_option({"direction": direction}, Direction.Kind.keys()[direction].capitalize()))
+	var picked: int = _ask(player, PendingChoice.Kind.CHOOSE_DIRECTION, prompt, options)
+	return offered[0] if picked == NO_ANSWER else offered[picked]
 
 
 func choose_card(player: int, card_ids: Array[StringName], prompt: String) -> StringName:
 	# Plain-English implementation:
 	# 1. Same pattern as choose_zone, with options {"card_id": id} in the order
-	#    given and kind CHOOSE_CARD. The view already hides a question's options
-	#    from everyone but the answering player.
-	assert(false, "not implemented: step 2.2")
-	return &""
+	#    given, each described by the card's name, and kind CHOOSE_CARD. The view
+	#    already hides a question's options from everyone but the answering player.
+	var options: Array[ChoiceOption] = []
+	for card_id: StringName in card_ids:
+		options.append(_option({"card_id": card_id}, _catalog.card(card_id).name))
+	var picked: int = _ask(player, PendingChoice.Kind.CHOOSE_CARD, prompt, options)
+	return card_ids[0] if picked == NO_ANSWER else card_ids[picked]
 
 
 func choose_number(player: int, numbers: Array[int], prompt: String) -> int:
@@ -394,15 +411,71 @@ func jump_unit(unit_id: int, direction: Direction.Kind) -> bool:
 
 func move_units_together(unit_ids: Array[int], direction: Direction.Kind) -> Array[int]:
 	# Plain-English implementation (ruling R31):
-	# 1. Do nothing if stopped; ignore ids not on the board.
+	# 1. Do nothing if stopped; ignore ids not on the board, and duplicates.
 	# 2. Work out which units can move: a unit can if the zone beyond it is on
 	#    the board and is empty or held by another unit in the list that can
 	#    itself move (checked from the front of each line backwards).
 	# 3. Move all of those at once, then record one UNIT_MOVED per unit, in
 	#    unit-id order, and only then run the triggers those events fire.
 	# 4. Units that couldn't move record UNIT_MOVE_FAILED. Return the moved ids.
-	assert(false, "not implemented: step 2.2")
-	return []
+	var moved_ids: Array[int] = []
+	if _has_stopped():
+		return moved_ids
+	var moving_ids: Array[int] = []
+	for unit_id: int in unit_ids:
+		if _working_state.units.has(unit_id) and not moving_ids.has(unit_id):
+			moving_ids.append(unit_id)
+	moving_ids.sort()
+	var can_move: Dictionary[int, bool] = {}
+	for unit_id: int in moving_ids:
+		_work_out_whether_it_can_move(unit_id, direction, moving_ids, can_move)
+	# Every unit moves from where it stood before anyone moved, all at once.
+	var from_zones: Dictionary[int, Vector2i] = {}
+	for unit_id: int in moving_ids:
+		from_zones[unit_id] = _working_state.units[unit_id].zone
+		if can_move[unit_id]:
+			_working_state.units[unit_id].zone = _working_state.board.zone_beyond(from_zones[unit_id], direction)
+			moved_ids.append(unit_id)
+	var no_skipped_zones: Array[Vector2i] = []
+	var produced: Array[GameEvent] = []
+	for unit_id: int in moving_ids:
+		if can_move[unit_id]:
+			produced.append(_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zones[unit_id], "to": _working_state.units[unit_id].zone, "skipped_zones": no_skipped_zones.duplicate()}))
+		else:
+			produced.append(_event(GameEvent.Kind.UNIT_MOVE_FAILED, {"unit_id": unit_id, "from": from_zones[unit_id], "direction": direction}))
+	_events.append_array(produced)
+	for event: GameEvent in produced:
+		_resolve_triggers_fired_by(event)
+	return moved_ids
+
+
+## Fills can_move[unit_id]: the zone beyond the unit is on the board and either
+## empty or held by another moving unit that can itself move. Works from the
+## front of the line backwards by asking about the unit ahead first.
+func _work_out_whether_it_can_move(unit_id: int, direction: Direction.Kind, moving_ids: Array[int], can_move: Dictionary[int, bool]) -> bool:
+	# Plain-English implementation:
+	# 1. Return the answer already worked out for this unit, if any.
+	# 2. Find the zone beyond it. Off the board: it can't move.
+	# 3. Empty: it can move. Held by a unit not moving: it can't.
+	# 4. Held by a moving unit: it can move exactly when that unit can (asked
+	#    first, so the front of the line is settled before the back).
+	# 5. Remember the answer and return it.
+	if can_move.has(unit_id):
+		return can_move[unit_id]
+	var beyond: Vector2i = _working_state.board.zone_beyond(_working_state.units[unit_id].zone, direction)
+	var result: bool
+	if not _working_state.board.contains_zone(beyond):
+		result = false
+	else:
+		var occupant: int = unit_in_zone(beyond)
+		if occupant == NO_UNIT_IN_ZONE:
+			result = true
+		elif not moving_ids.has(occupant):
+			result = false
+		else:
+			result = _work_out_whether_it_can_move(occupant, direction, moving_ids, can_move)
+	can_move[unit_id] = result
+	return result
 
 
 func teleport_unit_through(unit_id: int, zone: Vector2i) -> bool:
@@ -411,10 +484,25 @@ func teleport_unit_through(unit_id: int, zone: Vector2i) -> bool:
 	#    or not in the unit's row or column.
 	# 2. Move the unit straight there; record UNIT_MOVED with skipped_zones set
 	#    to every zone strictly between (whatever stands in them) and
-	#    "teleported": true, so entered_zones() reports only the destination
-	#    (ruling R24). Then run triggers.
-	assert(false, "not implemented: step 2.2")
-	return false
+	#    "teleported": true (for the table and the replay log; teleport_unit
+	#    records it too). Entering reads only "to", so only the destination is
+	#    entered (ruling R24). Then run triggers.
+	if _has_stopped() or not _working_state.units.has(unit_id):
+		return false
+	var traveller: Unit = _working_state.units[unit_id]
+	var from_zone: Vector2i = traveller.zone
+	var is_in_line: bool = (zone.x == from_zone.x) != (zone.y == from_zone.y)
+	if not _working_state.board.contains_zone(zone) or unit_in_zone(zone) != NO_UNIT_IN_ZONE or not is_in_line:
+		return false
+	var step: Vector2i = (zone - from_zone).sign()
+	var passed_zones: Array[Vector2i] = []
+	var passing: Vector2i = from_zone + step
+	while passing != zone:
+		passed_zones.append(passing)
+		passing += step
+	traveller.zone = zone
+	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": zone, "skipped_zones": passed_zones, "teleported": true})
+	return true
 
 
 func swap_units(first_unit_id: int, second_unit_id: int) -> bool:
@@ -449,7 +537,8 @@ func teleport_unit(unit_id: int, zone: Vector2i) -> bool:
 	# Plain-English implementation:
 	# 1. Do nothing if stopped, the unit is gone, the zone is off the board or
 	#    occupied.
-	# 2. Set the unit's zone, record UNIT_MOVED, run triggers.
+	# 2. Set the unit's zone, record UNIT_MOVED with "teleported": true (like
+	#    teleport_unit_through), run triggers.
 	if _has_stopped() or not _working_state.units.has(unit_id):
 		return false
 	if not _working_state.board.contains_zone(zone) or unit_in_zone(zone) != NO_UNIT_IN_ZONE:
@@ -458,7 +547,7 @@ func teleport_unit(unit_id: int, zone: Vector2i) -> bool:
 	var from_zone: Vector2i = teleporting.zone
 	var no_skipped_zones: Array[Vector2i] = []
 	teleporting.zone = zone
-	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": zone, "skipped_zones": no_skipped_zones})
+	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": zone, "skipped_zones": no_skipped_zones, "teleported": true})
 	return true
 
 
@@ -717,8 +806,11 @@ func descend(player: int) -> bool:
 	# 1. Fail if stopped or the player isn't Ascended.
 	# 2. Clear is_ascended and record ARTIST_DESCENDED; their completed mural
 	#    may now Ascend them again at a later progress step (ruling R21).
-	assert(false, "not implemented: step 2.2")
-	return false
+	if _has_stopped() or not _working_state.players[player].is_ascended:
+		return false
+	_working_state.players[player].is_ascended = false
+	_record_event(GameEvent.Kind.ARTIST_DESCENDED, {"player": player})
+	return true
 
 
 func end_turn() -> void:
@@ -842,13 +934,24 @@ func _record_event(
 	# 1. Build a game event from the kind, the public and private details and the
 	#    private viewer.
 	# 2. Record it through _record_events, which also resolves the triggers it fires.
+	var recorded: Array[GameEvent] = [_event(kind, public_details, private_details, private_viewer)]
+	_record_events(recorded)
+
+
+func _event(
+		kind: GameEvent.Kind,
+		public_details: Dictionary,
+		private_details: Dictionary = {},
+		private_viewer: int = GameEvent.NO_PRIVATE_VIEWER) -> GameEvent:
+	# Plain-English implementation:
+	# 1. Return a new game event with the kind, the public and private details and
+	#    the private viewer.
 	var event: GameEvent = GameEvent.new()
 	event.kind = kind
 	event.public_details = public_details
 	event.private_details = private_details
 	event.private_viewer = private_viewer
-	var recorded: Array[GameEvent] = [event]
-	_record_events(recorded)
+	return event
 
 
 ## Records events another rule produced (damage, Masterpiece), in order, each
@@ -870,8 +973,8 @@ func _resolve_triggers_fired_by(event: GameEvent) -> void:
 	# 3. Skip a passive that does not fire on copies of the event and the working state.
 	# 4. If triggers are already nested deeper than MAXIMUM_TRIGGER_DEPTH, report the
 	#    runaway trigger once and skip this one.
-	# 5. Otherwise push the player, no source unit and no chain slot onto the stacks of
-	#    who is resolving, resolve the passive's triggered behaviour in this context,
+	# 5. Otherwise push the player, no source unit, no chain slot and the event onto the
+	#    stacks of who is resolving, resolve the passive's triggered behaviour in this context,
 	#    then pop them again.
 	var turn_player: int = _working_state.turn_player
 	for player: int in [turn_player, 1 - turn_player]:
@@ -892,10 +995,12 @@ func _resolve_triggers_fired_by(event: GameEvent) -> void:
 			_controlling_players.append(player)
 			_source_unit_ids.append(EffectReference.NO_UNIT)
 			_chain_slot_indexes.append(NO_CHAIN_SLOT)
+			_triggering_events.append(event)
 			passive.triggered_behaviour().resolve(self)
 			_controlling_players.pop_back()
 			_source_unit_ids.pop_back()
 			_chain_slot_indexes.pop_back()
+			_triggering_events.pop_back()
 
 
 func _copy_of(event: GameEvent) -> GameEvent:

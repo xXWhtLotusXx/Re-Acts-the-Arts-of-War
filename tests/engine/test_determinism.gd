@@ -307,10 +307,11 @@ func _scribble_on(state: GameState) -> void:
 	# 1. Change every player's hand, deck, damage and Masterpiece supply.
 	# 2. Change every unit's tokens and zone, every zone's tokens and a zone tile.
 	# 3. Change every chain slot's target and source, and the Masterpiece slot owner.
-	# 4. Advance the random number generator and change every queued trigger.
+	# 4. Advance the random number generator and change every queued trigger and
+	#    its event.
 	# 5. Change the pending question's options, if there is one.
-	# 6. Change the open resolution's answers, source, fingerprints and starting state,
-	#    if there is one.
+	# 6. Change the open resolution's answers, source, fingerprints, starting state and
+	#    triggering event (when it has one), if there is one.
 	for player: PlayerState in state.players:
 		player.hand.append(&"scribbled_card")
 		player.deck.clear()
@@ -329,6 +330,7 @@ func _scribble_on(state: GameState) -> void:
 	state.random_number_generator.next_unsigned_32()
 	for trigger: QueuedTrigger in state.queued_triggers:
 		trigger.passive_index = 99
+		trigger.event.public_details["scribble"] = true
 	if state.pending_choice != null:
 		for option: ChoiceOption in state.pending_choice.options:
 			option.value["scribble"] = true
@@ -338,6 +340,8 @@ func _scribble_on(state: GameState) -> void:
 		state.open_resolution.source.card_id = &"scribbled_card"
 		state.open_resolution.asked_choice_fingerprints.append("scribble")
 		(state.open_resolution.starting_state["players"] as Array)[0]["damage"] = 99
+		if state.open_resolution.triggering_event != null:
+			state.open_resolution.triggering_event.public_details["scribble"] = true
 		state.open_resolution.starting_state["turn_number"] = 99
 
 

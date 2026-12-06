@@ -306,12 +306,14 @@ func _resolve_next_queued_trigger(state: GameState, events: Array[GameEvent]) ->
 	# 1. Take the oldest queued trigger.
 	# 2. If the player's Artist has changed since it was queued, drop it and return
 	#    the state.
-	# 3. Otherwise run that Artist passive as a RESOLVING_TRIGGER resolution.
+	# 3. Otherwise run that Artist passive as a RESOLVING_TRIGGER resolution,
+	#    carrying the event that fired it.
 	# 4. Return its state, or null after a replay mismatch.
 	var trigger: QueuedTrigger = state.queued_triggers.pop_front()
 	if state.players[trigger.player].artist_id != trigger.artist_id:
 		return state
 	var record: ResolutionRecord = _record_for(state, ResolutionRecord.Kind.RESOLVING_TRIGGER, trigger.player, BehaviourReference.Kind.ARTIST_PASSIVE, trigger.passive_index)
+	record.triggering_event = trigger.event
 	var outcome: ResolutionOutcome = _run(record, events)
 	return null if outcome == null else outcome.resulting_state
 
@@ -322,7 +324,8 @@ func _emit(state: GameState, event: GameEvent, events: Array[GameEvent]) -> void
 	# 1. Record the event.
 	# 2. For each player, the Turn Player first, offer a copy of the event and of the
 	#    state to each of their Artist's passive triggers in printed order.
-	# 3. Queue a trigger for every passive that fires.
+	# 3. Queue a trigger for every passive that fires, with its own copy of the
+	#    event.
 	events.append(event)
 	for player: int in _players_turn_player_first(state):
 		var artist: ArtistDefinition = _catalog.artist(state.players[player].artist_id)
@@ -333,6 +336,7 @@ func _emit(state: GameState, event: GameEvent, events: Array[GameEvent]) -> void
 				trigger.player = player
 				trigger.artist_id = artist.id
 				trigger.passive_index = passive_index
+				trigger.event = _copy_of(event)
 				state.queued_triggers.append(trigger)
 
 

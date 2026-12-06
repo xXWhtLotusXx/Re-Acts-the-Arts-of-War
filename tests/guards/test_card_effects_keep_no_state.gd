@@ -5,6 +5,7 @@ extends GutTest
 
 const ARTIST_FOLDERS: Array[StringName] = [&"calligrapher", &"dancer"]
 const DATA_FOLDER: String = "res://data/artists/"
+const SHARED_FOLDER: String = "res://data/shared/"
 const ALLOWED_TRIGGER_VARIABLE: String = "behaviour"
 
 var _scanner: SourceScanner = SourceScanner.new()
@@ -101,6 +102,50 @@ func _remember(behaviours: Dictionary[String, CardEffect], behaviour: CardEffect
 	if behaviour != null:
 		behaviours[behaviour.get_script().resource_path] = behaviour
 
+
+# Requirement: the shared pieces card effects hold as constants (an Artist's
+# *_moves.gd, and every .tres under data/shared/) are shared like the effects
+# themselves, so they keep no state either.
+func test_shared_card_pieces_have_no_script_variables() -> void:
+	# Given every *_moves.tres beside an Artist's data and every .tres in
+	#   res://data/shared/
+	var piece_paths: Array[String] = []
+	for folder: String in [DATA_FOLDER, SHARED_FOLDER]:
+		for path: String in _resource_paths_under(folder):
+			if folder == SHARED_FOLDER or path.ends_with("_moves.tres"):
+				piece_paths.append(path)
+	# And the scan found the Calligrapher's moves and the EXHAUST ME cost
+	assert_true(piece_paths.has(DATA_FOLDER + "calligrapher/pieces/calligrapher_moves.tres"), "The scan should find the Calligrapher's moves.")
+	assert_true(piece_paths.has(SHARED_FOLDER + "exhaust_me_cost.tres"), "The scan should find the EXHAUST ME cost.")
+
+	# When each is loaded and its property list read
+	var findings: Array[String] = []
+	for path: String in piece_paths:
+		for property: Dictionary in load(path).get_property_list():
+			if (property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE) != 0:
+				findings.append("%s has the variable %s" % [path, property["name"]])
+
+	# Then none has a script variable, inherited or static ones included
+	assert_eq(findings, [] as Array[String], "Shared card pieces should hold no data of their own; use constants.")
+
+
+func _resource_paths_under(folder: String) -> Array[String]:
+	# Plain-English implementation:
+	# 1. Open the folder, asserting it can be read.
+	# 2. Collect every .tres file in it and, scanned the same way, in its
+	#    sub-folders; return the paths sorted.
+	var found: Array[String] = []
+	var directory: DirAccess = DirAccess.open(folder)
+	assert(directory != null, "%s should be readable by the scan." % folder)
+	if directory == null:
+		return found
+	for file_name: String in directory.get_files():
+		if file_name.ends_with(".tres"):
+			found.append(folder.path_join(file_name))
+	for subfolder: String in directory.get_directories():
+		found.append_array(_resource_paths_under(folder.path_join(subfolder) + "/"))
+	found.sort()
+	return found
 
 func _effect_script_paths() -> Array[String]:
 	# Plain-English implementation:

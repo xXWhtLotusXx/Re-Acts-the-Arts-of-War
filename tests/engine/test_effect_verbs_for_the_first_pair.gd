@@ -448,6 +448,49 @@ func test_descend_turns_the_artist_back_and_fails_when_not_ascended() -> void:
 	assert_true(state.players[PLAYER_TWO].is_ascended, "Player 2 should still be Ascended.")
 
 
+# Requirement: an effect can find its player's Artist, read how many of a token
+# are left in the pool, and summon the first of several summon definitions that
+# is still available (ruling R29: the first free colour).
+func test_artist_unit_tokens_left_and_the_first_available_summon() -> void:
+	# Given Player 1's Artist (unit 1) on the board, Player 2's Artist off it,
+	#   Player 1 owning 5 "mark" tokens with 2 on unit 1 and 1 in zone (4, 4), and
+	#   one each of the summons "first_artist.red" and "first_artist.blue", red
+	#   already summoned
+	var catalog: InlineCardCatalog = _plain_catalog()
+	var artist: ArtistDefinition = catalog.artist(&"first_artist")
+	artist.token_pool[&"mark"] = 5
+	artist.summon_pool[&"first_artist.red"] = 1
+	artist.summon_pool[&"first_artist.blue"] = 1
+	var state: GameState = _examples.two_player_state()
+	state.units[1] = _examples.unit(1, PLAYER_ONE, &"first_artist", Unit.Kind.ARTIST, Vector2i(2, 0), false, {&"mark": 2})
+	state.units[2] = _examples.unit(2, PLAYER_ONE, &"first_artist.red", Unit.Kind.SUMMON, Vector2i(0, 0), false, {})
+	state.next_unit_id = 3
+	state.board.zone_tokens[Vector2i(4, 4)] = {&"mark": 1} as Dictionary[StringName, int]
+	var context: EffectRunContext = _context_over(state, catalog)
+	var colours: Array[StringName] = [&"first_artist.red", &"first_artist.blue"]
+
+	# When the effect reads and summons
+	# Then Player 1's Artist is unit 1, and Player 2's is not on the board
+	assert_eq(context.artist_unit_id(PLAYER_ONE), 1, "Player 1's Artist should be unit 1.")
+	assert_eq(context.artist_unit_id(PLAYER_TWO), EffectContext.NO_ARTIST_ON_BOARD, "Player 2's Artist is not on the board.")
+	# And 2 "mark" tokens are left in the pool, tokens in zones counting as used
+	assert_eq(context.tokens_left_in_pool(&"mark"), 2, "5 owned minus 2 on a unit and 1 in a zone should leave 2.")
+	assert_eq(context.summons_left(PLAYER_ONE, &"first_artist.red"), 0, "Red is on the board.")
+	assert_eq(context.summons_left(PLAYER_ONE, &"first_artist.blue"), 1, "Blue is still in the pool.")
+	# And summoning into an occupied zone fails, keeping blue in the pool
+	assert_eq(context.summon_first_available(PLAYER_ONE, colours, Vector2i(2, 0)), EffectContext.SUMMON_FAILED, "An occupied zone makes the summon fail.")
+	# And the first available summon is blue, red being on the board already
+	var summoned: int = context.summon_first_available(PLAYER_ONE, colours, Vector2i(1, 1))
+	assert_eq(context.unit(summoned).definition_id, &"first_artist.blue", "The first colour still free should be summoned.")
+	# But with both on the board, nothing more is summoned
+	assert_eq(context.summon_first_available(PLAYER_ONE, colours, Vector2i(3, 3)), EffectContext.SUMMON_FAILED, "No colour is left to summon.")
+	assert_eq(context.unit_in_zone(Vector2i(3, 3)), -1, "Nothing should stand in (3, 3).")
+	# And once the run has stopped on a question, nothing is summoned either
+	var stopped: EffectRunContext = _context_over(_examples.two_player_state(), catalog)
+	stopped.choose_yes_or_no(PLAYER_ONE, "Stop here?")
+	assert_eq(stopped.summon_first_available(PLAYER_ONE, colours, Vector2i(1, 1)), EffectContext.SUMMON_FAILED, "A stopped run should summon nothing.")
+
+
 # --- Helpers ---
 
 func _plain_catalog() -> InlineCardCatalog:

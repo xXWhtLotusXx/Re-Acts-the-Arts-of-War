@@ -204,6 +204,29 @@ func board() -> Board:
 	return Board.from_dict(_working_state.board.to_dict())
 
 
+func artist_unit_id(player: int) -> int:
+	# Plain-English implementation:
+	# 1. Return the id of the unit owned by `player` whose kind is ARTIST.
+	# 2. Return NO_ARTIST_ON_BOARD when there is none on the board.
+	for unit_id: int in _working_state.units:
+		var candidate: Unit = _working_state.units[unit_id]
+		if candidate.owner_player == player and candidate.kind == Unit.Kind.ARTIST:
+			return unit_id
+	return NO_ARTIST_ON_BOARD
+
+
+func tokens_left_in_pool(token: StringName) -> int:
+	# Plain-English implementation:
+	# 1. Return how many of the token its owner has left, off the board.
+	return _tokens_left_in_pool(token)
+
+
+func summons_left(owner_player: int, definition_id: StringName) -> int:
+	# Plain-English implementation:
+	# 1. Return how many more of this summon the owner can put on the board.
+	return _summons_left(owner_player, definition_id)
+
+
 func hand(player: int) -> Array[StringName]:
 	# Plain-English implementation:
 	# 1. Return a copy of the player's hand, in hand order.
@@ -579,6 +602,18 @@ func summon_unit(owner_player: int, definition_id: StringName, zone: Vector2i) -
 		"zone": zone,
 	})
 	return summoned.unit_id
+
+
+func summon_first_available(owner_player: int, definition_ids: Array[StringName], zone: Vector2i) -> int:
+	# Plain-English implementation:
+	# 1. Find the first definition, in the order given, the owner still has one
+	#    of in their summon pool.
+	# 2. Summon it in `zone` (summon_unit, which fails on a stopped run or an
+	#    unusable zone); with none left, return SUMMON_FAILED.
+	for definition_id: StringName in definition_ids:
+		if _summons_left(owner_player, definition_id) > 0:
+			return summon_unit(owner_player, definition_id, zone)
+	return SUMMON_FAILED
 
 
 func remove_unit(unit_id: int) -> bool:

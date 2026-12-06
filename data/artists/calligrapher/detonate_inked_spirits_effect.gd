@@ -6,24 +6,44 @@ extends CardEffect
 ## **Summons**. Then remove all **Inked Sealbrush Spirits** and **Descend**
 ## me." Cost: "EXHAUST ME".
 
-func can_pay_cost(_context: EffectContext) -> bool:
+const MOVES: CalligrapherMoves = preload("res://data/artists/calligrapher/pieces/calligrapher_moves.tres")
+const EXHAUST_ME: ExhaustMeCost = preload("res://data/shared/exhaust_me_cost.tres")
+
+
+func can_pay_cost(context: EffectContext) -> bool:
 	# Plain-English implementation:
-	# 1. My unit (the card's unit) is on the board and refreshed (rulebook: exhausting an exhausted unit fails).
-	assert(false, "not implemented: step 2.3")
-	return false
+	# 1. EXHAUST ME: my unit (the card's unit) is on the board and refreshed.
+	return EXHAUST_ME.can_pay(context)
 
 
-func pay_cost(_context: EffectContext) -> void:
+func pay_cost(context: EffectContext) -> void:
 	# Plain-English implementation:
 	# 1. Exhaust my unit (EXHAUST ME).
-	assert(false, "not implemented: step 2.3")
+	EXHAUST_ME.pay(context)
 
 
-func resolve(_context: EffectContext) -> void:
+func resolve(context: EffectContext) -> void:
 	# Plain-English implementation:
-	# 1. Find every Inked Sealbrush Spirit (a Sealbrush Spirit carrying 1 or more Ink).
-	# 2. For each, list its adjacent zones; a zone next to two Inked Spirits is listed twice (two hits, ruling R7).
-	# 3. Leave out every zone holding me or one of my Summons ("This does not damage me or my Summons").
-	# 4. Deal all those hits in one damage call, so they are simultaneous and can tie (ruling R28, R20).
-	# 5. Then remove every Inked Sealbrush Spirit still on the board, and Descend me.
-	assert(false, "not implemented: step 2.3")
+	# 1. Find every Inked Sealbrush Spirit of mine.
+	# 2. For each, list its adjacent zones; a zone next to two Inked Spirits is
+	#    listed twice (two hits, ruling R7).
+	# 3. Leave out every zone holding me or one of my Summons ("This does not
+	#    damage me or my Summons").
+	# 4. Deal all those hits in one damage call, so they are simultaneous and
+	#    can tie (rulings R28, R20).
+	# 5. Then remove every Inked Sealbrush Spirit, found again now ("Then
+	#    remove"), and Descend me.
+	var me: int = context.controlling_player()
+	var my_zones: Array[Vector2i] = []
+	for candidate: Unit in context.units():
+		if candidate.owner_player == me:
+			my_zones.append(candidate.zone)
+	var hits: Array[Vector2i] = []
+	for spirit: Unit in MOVES.inked_spirits(context):
+		for zone: Vector2i in context.board().adjacent_zones(spirit.zone):
+			if not my_zones.has(zone):
+				hits.append(zone)
+	context.damage_zones(hits)
+	for spirit: Unit in MOVES.inked_spirits(context):
+		context.remove_unit(spirit.unit_id)
+	context.descend(me)

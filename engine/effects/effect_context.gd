@@ -29,6 +29,8 @@ extends RefCounted
 
 ## What summon_unit returns when the summon fails.
 const SUMMON_FAILED: int = -1
+## What artist_unit_id returns when that Artist isn't on the board.
+const NO_ARTIST_ON_BOARD: int = -1
 
 # --- Who and what this resolution is about ---
 
@@ -61,6 +63,19 @@ const SUMMON_FAILED: int = -1
 @abstract func zone_token_count(zone: Vector2i, token: StringName) -> int
 
 @abstract func board() -> Board
+
+## The unit id of `player`'s Artist, or NO_ARTIST_ON_BOARD.
+@abstract func artist_unit_id(player: int) -> int
+
+## How many of `token` are still in their owner's pool, not on the board
+## (ruling R18). A token's owner is found by its name, so two Artists never share
+## a token name (the catalog validator checks it) and mirror matches, where both
+## players play the same Artist, are not supported yet.
+@abstract func tokens_left_in_pool(token: StringName) -> int
+
+## How many more units of `definition_id` its owner can summon: the pool size
+## minus those on the board.
+@abstract func summons_left(owner_player: int, definition_id: StringName) -> int
 
 ## The card ids in `player`'s hand, in hand order (a copy). Hidden information:
 ## only an effect of that player's should act on it.
@@ -128,6 +143,11 @@ const SUMMON_FAILED: int = -1
 ## Places a refreshed summon; not "entering" the zone (rulebook). Returns the new
 ## unit's id, or SUMMON_FAILED.
 @abstract func summon_unit(owner_player: int, definition_id: StringName, zone: Vector2i) -> int
+
+## Summons the first of `definition_ids` the owner still has one of (ruling R29:
+## the first free Sealbrush Spirit or Fish colour). Returns the new unit's id, or
+## SUMMON_FAILED when the zone is unusable or none is left.
+@abstract func summon_first_available(owner_player: int, definition_ids: Array[StringName], zone: Vector2i) -> int
 
 @abstract func remove_unit(unit_id: int) -> bool
 

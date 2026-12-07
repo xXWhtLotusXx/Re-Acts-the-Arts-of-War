@@ -20,8 +20,13 @@ const MOST_ANSWERS: int = 1000
 ## Frames held on the first and the final position.
 const HOLD_FRAMES: int = 60
 const ARTISTS: Array[StringName] = [&"calligrapher", &"dancer"]
+## How long the program waits at exit after stopping the music: the audio
+## thread frees a stopped theme's playback only on its next mix, and a program
+## that ends before then reports the theme's stream leaked.
+const AUDIO_RELEASE_MILLISECONDS: int = 100
 
 var _presenter: MatchPresenter
+var _music: MatchMusic
 var _table: TableWithPhones
 var _phones: Array[InMemoryConnection] = []
 var _answers: VariedScriptedAnswers = VariedScriptedAnswers.new()
@@ -35,7 +40,7 @@ func _ready() -> void:
 	# Plain-English implementation:
 	# 1. Build the 3D table as the table's composition root does (lighting,
 	#    board, card rows, camera, standees, effects, announcements,
-	#    presenter), with the real visuals.
+	#    the Ascension presentation, presenter), with the real visuals.
 	# 2. Start a match over in-memory phones answered by the golden games'
 	#    varied scripted answers, and show its first view.
 	# 3. Start the match's music, as the table does, so Movie Maker records it.
@@ -57,7 +62,7 @@ func _ready() -> void:
 	add_child(overlay)
 	var announcements: TableAnnouncementLayer = TableAnnouncementLayer.new()
 	overlay.add_child(announcements)
-	var ascension: ArtistAwakeningSequence = ArtistAwakeningSequence.new()
+	var ascension: AscensionPresentation = VideoAwakeningPresentation.new()
 	add_child(ascension)
 	_presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, ascension, visuals)
 
@@ -69,8 +74,8 @@ func _ready() -> void:
 
 	var music_player: AudioStreamPlayer = AudioStreamPlayer.new()
 	add_child(music_player)
-	var music: MatchMusic = ArtistThemeMatchMusic.new(visuals, music_player)
-	music.start_for_match(_table.coordinator.match_setup())
+	_music = ArtistThemeMatchMusic.new(visuals, music_player)
+	_music.start_for_match(_table.coordinator.match_setup())
 
 
 func _process(delta: float) -> void:
@@ -80,7 +85,9 @@ func _process(delta: float) -> void:
 	# 2. Hold the first position for HOLD_FRAMES frames.
 	# 3. When the presenter is idle, give the next scripted answer and present
 	#    its events and view; after MOST_ANSWERS or the match's end, hold
-	#    HOLD_FRAMES frames and quit.
+	#    HOLD_FRAMES frames and quit, stopping the music as the hold starts
+	#    (Movie Maker mixes audio only as frames are written, so the stopped
+	#    theme is let go during the hold, not at exit).
 	_frame_milliseconds_left += delta * 1000.0
 	var elapsed_milliseconds: int = int(_frame_milliseconds_left)
 	_frame_milliseconds_left -= elapsed_milliseconds
@@ -100,6 +107,17 @@ func _process(delta: float) -> void:
 			return
 		_has_finished = true
 		_frames_held = 0
+		_music.stop()
 	_frames_held += 1
 	if _frames_held >= HOLD_FRAMES:
 		get_tree().quit()
+
+
+func _exit_tree() -> void:
+	# Plain-English implementation:
+	# 1. If a theme is still playing (the program was ended before the match
+	#    did, by --quit-after or a closed window), stop it and give the audio
+	#    thread AUDIO_RELEASE_MILLISECONDS to let it go.
+	if _music != null and _music.is_playing():
+		_music.stop()
+		OS.delay_msec(AUDIO_RELEASE_MILLISECONDS)

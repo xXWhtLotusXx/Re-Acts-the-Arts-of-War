@@ -8,11 +8,11 @@ const GOLDEN_SEEDS: Array[int] = [20261295, 20261311, 20261348]
 var _catalog: CardCatalog = ResourceCardCatalog.new(TableSceneForTests.ARTISTS)
 
 
-func _new_table() -> TableSceneForTests:
+func _new_table(awakening: TableSceneForTests.Awakening = TableSceneForTests.Awakening.VIDEO) -> TableSceneForTests:
 	# Plain-English implementation:
-	# 1. Add the real test table to the tree (freed after the test) and
-	#    return it.
-	var table: TableSceneForTests = TableSceneForTests.new()
+	# 1. Add the real test table, with the Ascension presentation chosen, to
+	#    the tree (freed after the test) and return it.
+	var table: TableSceneForTests = TableSceneForTests.new(awakening)
 	add_child_autofree(table)
 	return table
 
@@ -374,7 +374,7 @@ func test_each_play_of_a_stroke_is_hand_made_differently() -> void:
 # 2.6 s, the white-gold flash is full at 4.75 s and the table is back by 5.0 s.
 func test_the_ascension_beats_land_at_their_times() -> void:
 	# Given the Ascension sequence playing for the Dancer
-	var table: TableSceneForTests = _new_table()
+	var table: TableSceneForTests = _new_table(TableSceneForTests.Awakening.CODE_BUILT)
 	var length: int = table.ascension.play(table.visuals.artist_visuals(&"dancer"))
 	# When it is stepped to each beat's edges
 	var at: Dictionary[int, Dictionary] = {}
@@ -415,7 +415,7 @@ func test_the_ascension_beats_land_at_their_times() -> void:
 # table's own overlay, so the table is never seen behind it.
 func test_the_ascension_never_shows_the_table() -> void:
 	# Given the Ascension sequence playing for the Calligrapher
-	var table: TableSceneForTests = _new_table()
+	var table: TableSceneForTests = _new_table(TableSceneForTests.Awakening.CODE_BUILT)
 	table.ascension.play(table.visuals.artist_visuals(&"calligrapher"))
 	# When it is stepped frame by frame from 0.3 s to the full flash
 	table.ascension.advance(300)
@@ -439,7 +439,7 @@ func test_the_ascension_never_shows_the_table() -> void:
 func test_ascending_plays_the_awakening_before_the_ascend_effect() -> void:
 	# Given the test table showing a match's first view, with player 0's
 	#   Artist on the board
-	var table: TableSceneForTests = _new_table()
+	var table: TableSceneForTests = _new_table(TableSceneForTests.Awakening.CODE_BUILT)
 	var game: ScriptedTableMatch = ScriptedTableMatch.new()
 	table.presenter.show_view(game.first_view())
 	# When an ARTIST_ASCENDED for player 0, as the engine reports it, is

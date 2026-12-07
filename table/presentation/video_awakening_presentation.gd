@@ -25,7 +25,18 @@ func _ready() -> void:
 	#    shows around a video of another shape.
 	# 3. Add the video player filling the screen, its picture stretched to
 	#    it, letting clicks through.
-	assert(false, "not implemented: step 1")
+	layer = LAYER
+	visible = false
+	var backdrop: ColorRect = ColorRect.new()
+	backdrop.color = Color.BLACK
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_player = VideoStreamPlayer.new()
+	_player.expand = true
+	_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_player)
+	_player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func play(visuals: ArtistVisuals) -> int:
@@ -35,8 +46,17 @@ func play(visuals: ArtistVisuals) -> int:
 	#    layer and play the video from its start.
 	# 3. Its length is the stream's, in whole milliseconds, or
 	#    FALLBACK_LENGTH_MILLISECONDS when the stream can't say. Return it.
-	assert(false, "not implemented: step 1")
-	return 0
+	if visuals == null or visuals.awakening_video == null:
+		return 0
+	_player.stop()
+	_player.stream = visuals.awakening_video
+	_elapsed_milliseconds = 0
+	_is_playing = true
+	visible = true
+	_player.play()
+	var stream_milliseconds: int = roundi(_player.get_stream_length() * 1000.0)
+	_length_milliseconds = stream_milliseconds if stream_milliseconds > 0 else FALLBACK_LENGTH_MILLISECONDS
+	return _length_milliseconds
 
 
 func advance(elapsed_milliseconds: int) -> void:
@@ -44,26 +64,44 @@ func advance(elapsed_milliseconds: int) -> void:
 	# 1. Do nothing unless playing.
 	# 2. Move the clock on; once it reaches the video's length, stop the
 	#    player and hide the layer.
-	assert(false, "not implemented: step 1")
+	if not _is_playing:
+		return
+	_elapsed_milliseconds += elapsed_milliseconds
+	if _elapsed_milliseconds >= _length_milliseconds:
+		_is_playing = false
+		_player.stop()
+		visible = false
 
 
 func is_playing() -> bool:
 	# Plain-English implementation:
 	# 1. Return whether the awakening is showing.
-	assert(false, "not implemented: step 1")
-	return false
+	return _is_playing
+
+
+## Whether the player is playing its video now, for tests.
+func is_video_playing() -> bool:
+	# Plain-English implementation:
+	# 1. Return the player's own playing state.
+	return _player.is_playing()
+
+
+## Where the video is drawn on the screen, for tests.
+func video_rectangle() -> Rect2:
+	# Plain-English implementation:
+	# 1. Return the player's rectangle.
+	return _player.get_rect()
 
 
 ## The video the player was last given, for tests.
 func playing_video() -> VideoStream:
 	# Plain-English implementation:
 	# 1. Return the player's stream.
-	assert(false, "not implemented: step 1")
-	return null
+	return _player.stream
 
 
 func _exit_tree() -> void:
 	# Plain-English implementation:
 	# 1. Stop the player, so a video still playing when the program ends
 	#    doesn't keep its stream in use past exit.
-	assert(false, "not implemented: step 1")
+	_player.stop()

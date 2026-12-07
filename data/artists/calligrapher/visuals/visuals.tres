@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ArtistVisuals" load_steps=64 format=3]
+[gd_resource type="Resource" script_class="ArtistVisuals" load_steps=65 format=3]
 
 [ext_resource type="Script" path="res://table/visuals/artist_visuals.gd" id="1_resource"]
 [ext_resource type="Script" path="res://table/visuals/standee_art.gd" id="2_resource"]
@@ -42,6 +42,7 @@
 [ext_resource type="Resource" path="res://data/artists/calligrapher/visuals/effect_palette.tres" id="palette_resource"]
 [ext_resource type="Script" path="res://table/awakening/ink_awakening_world.gd" id="world_script"]
 [ext_resource type="AudioStream" uid="uid://c84acr22eubpy" path="res://assets/audio/music/calligrapher_theme.ogg" id="theme_music"]
+[ext_resource type="VideoStream" uid="uid://dy58dkeyhco6n" path="res://assets/artists/calligrapher/awakening/calligrapher_awakening.ogv" id="awakening_video"]
 
 [sub_resource type="Resource" id="standee_calligrapher"]
 script = ExtResource("2_resource")
@@ -193,4 +194,5 @@ effect_palette = ExtResource("palette_resource")
 awakening_world = SubResource("awakening_world")
 awakening_art = ExtResource("5_resource")
 awakening_eyes = PackedVector2Array(0.623, 0.189, 0.681, 0.186)
+awakening_video = ExtResource("awakening_video")
 theme_music = ExtResource("theme_music")

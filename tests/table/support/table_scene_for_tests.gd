@@ -4,7 +4,15 @@ extends Node3D
 ## The real 3D table, wired as the composition root wires it, for tests to
 ## drive: the playmat board, the card rows, the camera, the standees, the
 ## scene visual effect player, the announcement layer, the Ascension
-## sequence and the animated presenter, with the Calligrapher's and the Dancer's real visuals.
+## presentation and the animated presenter, with the Calligrapher's and the Dancer's real visuals.
+
+## Which Ascension presentation the table is wired with.
+enum Awakening {
+	## Each Artist's awakening video, as the composition root wires it now.
+	VIDEO,
+	## The code-built ArtistAwakeningSequence, kept for when it returns.
+	CODE_BUILT,
+}
 
 const ARTISTS: Array[StringName] = [&"calligrapher", &"dancer"]
 
@@ -14,9 +22,19 @@ var camera: TableCamera
 var characters: Node3D
 var effects: SceneVisualEffectPlayer
 var announcements: TableAnnouncementLayer
+## The code-built sequence, on a CODE_BUILT table; null otherwise.
 var ascension: ArtistAwakeningSequence
+## The video awakening, on a VIDEO table; null otherwise.
+var video_awakening: VideoAwakeningPresentation
 var visuals: VisualsCatalog
 var presenter: MatchPresenter
+var _awakening: Awakening
+
+
+func _init(awakening: Awakening = Awakening.VIDEO) -> void:
+	# Plain-English implementation:
+	# 1. Keep which Ascension presentation to wire.
+	_awakening = awakening
 
 
 func _ready() -> void:
@@ -24,7 +42,8 @@ func _ready() -> void:
 	# 1. Load the visuals catalog for ARTISTS.
 	# 2. Add the board, the card rows, the camera, a node for the characters,
 	#    the effect player, a canvas layer holding the announcement layer, and
-	#    the Ascension sequence.
+	#    the Ascension presentation chosen: the video awakening or the
+	#    code-built sequence.
 	# 3. Build the standee factory and the animated presenter over them.
 	visuals = ResourceVisualsCatalog.new(ARTISTS)
 	board = PlaymatBoard.new()
@@ -41,9 +60,15 @@ func _ready() -> void:
 	add_child(overlay)
 	announcements = TableAnnouncementLayer.new()
 	overlay.add_child(announcements)
-	ascension = ArtistAwakeningSequence.new()
-	add_child(ascension)
-	presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, ascension, visuals)
+	var chosen_ascension: AscensionPresentation
+	if _awakening == Awakening.CODE_BUILT:
+		ascension = ArtistAwakeningSequence.new()
+		chosen_ascension = ascension
+	else:
+		video_awakening = VideoAwakeningPresentation.new()
+		chosen_ascension = video_awakening
+	add_child(chosen_ascension)
+	presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, chosen_ascension, visuals)
 
 
 ## The characters standing on the board now, by the zone they stand in.

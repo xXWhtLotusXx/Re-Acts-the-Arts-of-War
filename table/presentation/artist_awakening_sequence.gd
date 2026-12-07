@@ -77,8 +77,11 @@ func _ready() -> void:
 
 func play(visuals: ArtistVisuals) -> int:
 	# Plain-English implementation:
-	# 1. Keep the Artist's visuals, start the clock at 0, show the layer and
+	# 1. Without visuals or an awakening world, show nothing and return 0.
+	# 2. Keep the Artist's visuals, start the clock at 0, show the layer and
 	#    draw the first moment. Return SEQUENCE_END_MILLISECONDS.
+	if visuals == null or visuals.awakening_world == null:
+		return 0
 	_visuals = visuals
 	_elapsed_milliseconds = 0
 	_is_playing = true

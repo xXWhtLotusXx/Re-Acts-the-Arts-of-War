@@ -7,6 +7,10 @@ extends Node
 ## and passes every frame's elapsed milliseconds to everything that moves.
 
 const IMPLEMENTED_ARTISTS: Array[StringName] = [&"calligrapher", &"dancer"]
+## How long the program waits at exit after stopping the music: the audio
+## thread frees a stopped theme's playback only on its next mix, and a program
+## that ends before then reports the theme's stream leaked.
+const AUDIO_RELEASE_MILLISECONDS: int = 100
 
 var _coordinator: MatchCoordinator
 var _join_method: JoinMethod
@@ -31,8 +35,8 @@ func _ready() -> void:
 	# 3. Build the lobby screen and the table controls, and the 3D table: the
 	#    playmat board, the card rows, the camera, the character parent, the
 	#    scene visual effect player, the announcement layer and the Ascension
-	#    sequence; then the standee factory and the animated presenter over
-	#    them. Hide the table. Add an AudioStreamPlayer and build the match
+	#    presentation (each Artist's awakening video, for now); then the
+	#    standee factory and the animated presenter over them. Hide the table. Add an AudioStreamPlayer and build the match
 	#    music over it and the visuals catalog.
 	# 4. Connect the table controls' requests to the coordinator's
 	#    remove_seat, end_match and new_lobby.
@@ -68,7 +72,7 @@ func _ready() -> void:
 	add_child(overlay)
 	var announcements: TableAnnouncementLayer = TableAnnouncementLayer.new()
 	overlay.add_child(announcements)
-	var ascension: ArtistAwakeningSequence = ArtistAwakeningSequence.new()
+	var ascension: AscensionPresentation = VideoAwakeningPresentation.new()
 	add_child(ascension)
 	_presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, ascension, visuals)
 	_table.visible = false
@@ -142,8 +146,13 @@ func _process(delta: float) -> void:
 func _exit_tree() -> void:
 	# Plain-English implementation:
 	# 1. Close the coordinator, so phones are told and sockets released.
+	# 2. If a theme is still playing, stop it and give the audio thread
+	#    AUDIO_RELEASE_MILLISECONDS to let it go.
 	if _coordinator != null:
 		_coordinator.close()
+	if _music != null and _music.is_playing():
+		_music.stop()
+		OS.delay_msec(AUDIO_RELEASE_MILLISECONDS)
 
 
 func _is_lobby_stage(stage: MatchCoordinator.Stage) -> bool:

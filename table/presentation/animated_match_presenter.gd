@@ -501,10 +501,10 @@ func _ascend(player: int, completed_slots: Array) -> int:
 
 func _awaken(player: int) -> int:
 	# Plain-English implementation:
-	# 1. Play the Ascension sequence for the player's Artist; return its time
-	#    (nothing without visuals).
+	# 1. Play the Ascension presentation for the player's Artist; return its
+	#    time (nothing without visuals, or when it has nothing to show).
 	var visuals: ArtistVisuals = _visuals_of(player)
-	if visuals == null or visuals.awakening_world == null:
+	if visuals == null:
 		return QUIET_EVENT_MILLISECONDS
 	return _ascension.play(visuals)
 

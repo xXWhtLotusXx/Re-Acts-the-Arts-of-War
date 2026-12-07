@@ -15,5 +15,6 @@ are kept in the maintainer's local copy of the mod, beside `_index.tsv`.
 | `calligrapher/standees/sealbrush_spirit_<colour>_*.png` | `Summon 1`–`4` (blue, purple, green, yellow) and their `Flip` | The four Sealbrush Spirits |
 | `dancer/standees/dancer_*.png` | `Dancer - Hero.png`, `Dancer - HeroFlip.png` | The Artist's standee |
 | `dancer/standees/dancing_fish_<colour>_*.png` | `Dancer - Summon 1`–`3` (golden, magenta, cyan) and their `flip` | The three Dancing Fish |
+| `<artist>/awakening/<artist>_awakening.ogv` | not from the mod: Google Gemini (Veo) generated reference clips (`<artist>_awakening_reference.mp4`), converted to Ogg Theora, 1280 × 720 at 24 frames a second, without their audio | The Artist's full-screen awakening when they Ascend; a stopgap until the code-built awakening returns |
 
 Summon colours and card cells were matched by eye to the card data's ids.

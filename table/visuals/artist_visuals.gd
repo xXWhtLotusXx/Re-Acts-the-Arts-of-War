@@ -1,9 +1,9 @@
 class_name ArtistVisuals
 extends Resource
 
-## How one Artist looks on the table (vetting rule V24): their playmat, their
-## colour, a standee for their Artist and each Summon, their card faces, and a
-## visual effect scene for every card effect. Kept in
+## How one Artist looks and sounds on the table (vetting rule V24): their
+## playmat, their colour, a standee for their Artist and each Summon, their
+## card faces, a visual effect scene for every card effect, and their theme. Kept in
 ## data/artists/<artist>/visuals/visuals.tres, beside (not inside) the card data
 ## the card catalog reads. Art comes from the official Tabletop Simulator mod
 ## (downloaded 2026-12-06 with the user's approval).
@@ -37,3 +37,6 @@ extends Resource
 ## Where the character's eyes are on the awakening art (0 to 1 across and
 ## down), for the eyes igniting.
 @export var awakening_eyes: PackedVector2Array = PackedVector2Array()
+## The Artist's battle theme. Its import loops it from the start of its body
+## (see assets/audio/music/README.md), so the intro plays once.
+@export var theme_music: AudioStream

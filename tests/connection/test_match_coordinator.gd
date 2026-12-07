@@ -530,6 +530,20 @@ func test_rejoining_before_the_match() -> void:
 	_table.tick()
 	assert_eq(_rejection_of(_table.rejoin(leaving_token)), ProtocolMessage.JoinRejection.UNKNOWN_SEAT_TOKEN, "A seat freed in the lobby forgets its token.")
 
+# Requirement: the table's music chooses its theme from the match's setup, so
+# the coordinator gives the setup for the match being played, and none before
+# a match or once the table is back to a lobby.
+func test_the_match_setup_is_known_only_during_a_match() -> void:
+	# Given a table with a lobby but no match yet
+	# Then there is no match setup
+	# When both seats choose and the match starts
+	# Then the setup pairs the Calligrapher with the Dancer under the table's
+	#   match seed
+	# And when a phone drops, the host ends the paused match and the table is
+	#   back in its lobby, there is no match setup again
+	fail_test("not implemented: step 1")
+
+
 # --- Helpers ---
 
 ## Each element as text, so lists compare by content whatever their array type.

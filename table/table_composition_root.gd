@@ -31,7 +31,8 @@ func _ready() -> void:
 	#    playmat board, the card rows, the camera, the character parent, the
 	#    scene visual effect player, the announcement layer and the Ascension
 	#    sequence; then the standee factory and the animated presenter over
-	#    them. Hide the table.
+	#    them. Hide the table. Add an AudioStreamPlayer and build the match
+	#    music over it and the visuals catalog.
 	# 4. Connect the table controls' requests to the coordinator's
 	#    remove_seat, end_match and new_lobby.
 	# 5. Open the coordinator; on failure show it on the lobby screen.
@@ -91,13 +92,16 @@ func _process(delta: float) -> void:
 	# 2. Before the match: show the lobby summary and the QR text the join
 	#    method makes from the coordinator's ticket.
 	# 3. When the match starts: hide the lobby, show the table, and show the
-	#    first table view at once.
+	#    first table view at once, and start the match music for the
+	#    coordinator's match setup.
 	# 4. During the match: when events arrived since the last frame, present
 	#    them with the table view after them (never an empty batch, so the
 	#    presenter settles only after real changes); advance the presenter
-	#    every frame.
+	#    every frame. Once the match is FINISHED and the presenter has shown
+	#    its end, stop the music.
 	# 5. When the coordinator goes back to a lobby stage (the match was ended
-	#    or a new lobby started): hide the table and show the lobby again.
+	#    or a new lobby started): hide the table, stop the music and show the
+	#    lobby again.
 	# 6. Update the table controls for the coordinator's summary.
 	_leftover_milliseconds += delta * 1000.0
 	var elapsed_milliseconds: int = int(_leftover_milliseconds)

@@ -205,6 +205,17 @@ func table_view() -> GameView:
 	return _session.current().state.view_for(GameView.TABLE)
 
 
+## The setup the match was started with (its Artists and seed), for the
+## table's music to choose its theme; null before the match starts. The seed
+## stays on the table: it is never sent to a phone.
+func match_setup() -> MatchSetup:
+	# Plain-English implementation:
+	# 1. Return null before the match (WAITING_FOR_CREATOR, CREATING, LOBBY).
+	# 2. Otherwise return the session's setup.
+	assert(false, "not implemented: step 1")
+	return null
+
+
 ## The events since the last call, as the table may see them, for the table's
 ## presenter to animate.
 func take_table_events() -> Array[GameEvent]:

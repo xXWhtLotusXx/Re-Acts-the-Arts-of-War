@@ -37,6 +37,10 @@ extends Resource
 ## Where the character's eyes are on the awakening art (0 to 1 across and
 ## down), for the eyes igniting.
 @export var awakening_eyes: PackedVector2Array = PackedVector2Array()
+## The Artist's full-screen awakening video (Ogg Theora), played when they
+## Ascend in place of the code-built sequence for now. Without one, the
+## awakening is skipped.
+@export var awakening_video: VideoStream
 ## The Artist's battle theme. Its import loops it from the start of its body
 ## (see assets/audio/music/README.md), so the intro plays once.
 @export var theme_music: AudioStream

@@ -1,0 +1,201 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/layered_visual_effect.gd" id="1_layered_visual_effect"]
+[ext_resource type="Script" path="res://table/effects/kit/ribbon_layer.gd" id="2_ribbon_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="3_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/ribbon_taper.tres" id="4_ribbon_taper"]
+[ext_resource type="Curve" path="res://table/effects/curves/koi_trail_head.tres" id="5_koi_trail_head"]
+[ext_resource type="Curve" path="res://table/effects/curves/ease_in.tres" id="6_ease_in"]
+[ext_resource type="Curve" path="res://table/effects/curves/erode.tres" id="7_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/koi_layer.gd" id="8_koi_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/koi_swim.tres" id="9_koi_swim"]
+[ext_resource type="Curve" path="res://table/effects/curves/late_erode.tres" id="10_late_erode"]
+[ext_resource type="Curve" path="res://table/effects/curves/gather_in.tres" id="11_gather_in"]
+[ext_resource type="Script" path="res://table/effects/kit/swarm_layer.gd" id="12_swarm_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/fast_erode.tres" id="13_fast_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/flash_light_layer.gd" id="14_flash_light_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/light_flash.tres" id="15_light_flash"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="16_shape_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/pop_scale.tres" id="17_pop_scale"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/splash_crown.tscn" id="18_splash_crown"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/water_rings.tscn" id="19_water_rings"]
+[ext_resource type="Curve" path="res://table/effects/curves/piece_shrink.tres" id="20_piece_shrink"]
+[ext_resource type="Curve" path="res://table/effects/curves/piece_erode.tres" id="21_piece_erode"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("3_shape_look")
+shape = 2
+body_role = 1
+core_role = 0
+rim_role = 2
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.06
+ragged_scale = 3
+glow_strength = 1.3
+streak_amount = 0
+highlight = 0
+water = true
+flow_speed = 4
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("3_shape_look")
+shape = 1
+body_role = 2
+core_role = 2
+rim_role = 2
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.3
+ragged_amount = 0.04
+ragged_scale = 5
+glow_strength = 1.4
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_3"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 8
+core_role = 8
+rim_role = 8
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.3
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_4"]
+script = ExtResource("3_shape_look")
+shape = 4
+body_role = 1
+core_role = 2
+rim_role = 2
+blend = 2
+rim_width = 0.16
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.06
+ragged_scale = 5
+glow_strength = 2
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[node name="DancingFishGolden" type="Node3D"]
+script = ExtResource("1_layered_visual_effect")
+
+[node name="KoiTrail" type="Node3D" parent="."]
+script = ExtResource("2_ribbon_layer")
+look = SubResource("look_1")
+start_milliseconds = 0
+length_milliseconds = 700
+path = 0
+path_start = Vector3(-1.1, 0.05, 0.55)
+path_control = Vector3(0.1, 0.05, -0.9)
+path_end = Vector3(1, 0.05, 0.2)
+width = 0.24
+width_curve = ExtResource("4_ribbon_taper")
+head_curve = ExtResource("5_koi_trail_head")
+tail_curve = ExtResource("6_ease_in")
+tail_fade = 0.4
+erosion_curve = ExtResource("7_erode")
+noise_seed = 371.5
+
+[node name="Koi" type="Node3D" parent="."]
+script = ExtResource("8_koi_layer")
+start_milliseconds = 0
+length_milliseconds = 700
+path_start = Vector3(-1.1, 0, 0.55)
+path_control = Vector3(0.1, 0, -0.9)
+path_end = Vector3(1, 0, 0.2)
+colour_role = 4
+spot_role = 8
+bead_role = 1
+head_curve = ExtResource("9_koi_swim")
+erosion_curve = ExtResource("10_late_erode")
+opacity_curve = ExtResource("11_gather_in")
+noise_seed = 371
+
+[node name="KoiBubbles" type="Node3D" parent="."]
+script = ExtResource("12_swarm_layer")
+look = SubResource("look_2")
+start_milliseconds = 40
+stagger_milliseconds = 350
+piece_life_milliseconds = 300
+piece_count = 10
+random_seed = 382
+start_radius = 0.5
+start_height_minimum = 0.1
+start_height_maximum = 0.2
+elevation_minimum_degrees = 60
+elevation_maximum_degrees = 90
+speed_minimum = 0.3
+speed_maximum = 0.7
+gravity = -1
+size_minimum = 0.05
+size_maximum = 0.09
+follows_motion = false
+erosion_curve = ExtResource("13_fast_erode")
+colour_roles = Array[int]([2])
+
+[node name="Light" type="Node3D" parent="."]
+script = ExtResource("14_flash_light_layer")
+start_milliseconds = 85
+length_milliseconds = 300
+colour_role = 4
+energy_curve = ExtResource("15_light_flash")
+peak_energy = 1.6
+light_range = 3
+height = 0.6
+
+[node name="IvoryFlash" type="Node3D" parent="."]
+script = ExtResource("16_shape_layer")
+look = SubResource("look_3")
+start_milliseconds = 90
+length_milliseconds = 34
+size = Vector2(0.75, 0.75)
+lies_flat = false
+height = 0.35
+scale_curve = ExtResource("17_pop_scale")
+noise_seed = 3
+
+[node name="Crown" parent="." instance=ExtResource("18_splash_crown")]
+
+[node name="Rings" parent="." instance=ExtResource("19_water_rings")]
+
+[node name="Scales" type="Node3D" parent="."]
+script = ExtResource("12_swarm_layer")
+look = SubResource("look_4")
+start_milliseconds = 90
+stagger_milliseconds = 40
+piece_life_milliseconds = 480
+piece_count = 10
+random_seed = 376
+start_radius = 0.15
+start_height_minimum = 0.2
+start_height_maximum = 0.45
+elevation_minimum_degrees = 25
+elevation_maximum_degrees = 70
+speed_minimum = 1.6
+speed_maximum = 3
+gravity = 9
+swirl_degrees_per_second = 0
+size_minimum = 0.12
+size_maximum = 0.2
+size_curve = ExtResource("20_piece_shrink")
+erosion_curve = ExtResource("21_piece_erode")
+follows_motion = false
+colour_roles = Array[int]([4, 2])

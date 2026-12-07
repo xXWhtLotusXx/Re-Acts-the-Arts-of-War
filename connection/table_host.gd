@@ -10,6 +10,11 @@ extends RefCounted
 ## start.
 @abstract func open(ticket: JoinTicket) -> Error
 
+## Answers phones for a new session from now on, without closing the open
+## connections or the listening socket (the coordinator closes the old
+## phones itself): the table's "New lobby" control (step 4.6).
+@abstract func change_ticket(ticket: JoinTicket) -> void
+
 ## What phones' lobby lists show for this table from now on (the coordinator
 ## updates it as the lobby is created and seats fill).
 @abstract func advertise(listing: LobbyListing) -> void

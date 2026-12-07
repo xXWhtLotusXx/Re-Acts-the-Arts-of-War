@@ -9,6 +9,7 @@ Every folder under `addons/` comes from outside this project. Each is kept at a 
 | `NativeCameraPlugin/` | Native Camera: live camera frames on Android | 3.0 | https://github.com/godot-mobile-plugins/godot-native-camera/releases/tag/v3.0 | MIT |
 | `QRPlugin/` | godot-qr: reads and makes QR codes on Android (Google ML Kit, ZXing) | 1.2 | https://github.com/godot-mobile-plugins/godot-qr/releases/tag/v1.2 | MIT |
 | `GMPShared/` | Helper classes shared by the two plugins above (both ship it) | with them | as above | MIT |
+| `kenyoni/qr_code/` | Kenyoni QR Code: draws the table's join QR code (`QRCodeRect`); the examples folder of the release is left out | 2.0.0 | https://github.com/kenyoni-software/godot-addons/releases/tag/qr_code-2.0.0 | MIT |
 
 ## Checksums of the two Android plugins (step S, 2026-12-05)
 
@@ -32,3 +33,10 @@ Notes:
 - The two plugins ship `GMPShared/` with one difference: `GmpLogger.gd` names a different plugin in its log prefix. The QR plugin's copy is kept.
 - godot-qr 1.2's `ScanError.get_code()` raises a script error on Android (the code arrives as a Java object). Read failures by description until this is fixed upstream.
 - At Gradle build time the QR plugin also pulls `com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1`, `com.google.zxing:core:3.5.4` and `androidx.appcompat:appcompat:1.7.1`; the camera plugin pulls `androidx.appcompat:appcompat:1.7.1`.
+
+## Kenyoni QR Code (pull request 4, 2026-12-06)
+
+Downloaded with the maintainer's approval: `qr_code-2_0_0.zip`, 174,422 bytes, SHA-256 `a4c55f7d076bb801a85b317c587cb8c562835f63b6220ec72b46f5ab6a821a63` (matches the digest GitHub publishes for the release asset). Read before use: no file, network or operating-system access.
+
+- QR Code 2.0.0's `QRCodeRect.set_data` returns before redrawing when given bytes without an ECI header, so the old code stays on screen. `TableLobbyScreen` calls `update()` itself, and its test checks the drawn code is big enough for its text.
+- `shift_jis.gd` (about 23,000 lines) is the add-on's Shift JIS table for Kanji-mode codes; it's vendored as released, unused by this project.

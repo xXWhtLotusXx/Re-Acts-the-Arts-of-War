@@ -1,0 +1,103 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/effect_layer_group.gd" id="1_effect_layer_group"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="2_shape_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="3_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/spread_out.tres" id="4_spread_out"]
+[ext_resource type="Curve" path="res://table/effects/curves/fast_erode.tres" id="5_fast_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/swarm_layer.gd" id="6_swarm_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/piece_shrink.tres" id="7_piece_shrink"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("3_shape_look")
+shape = 1
+body_role = 1
+core_role = 0
+rim_role = 2
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.2
+ragged_amount = 0.08
+ragged_scale = 4
+glow_strength = 1.3
+streak_amount = 0
+highlight = 0
+water = true
+flow_speed = 2
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 1
+core_role = 2
+rim_role = 2
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.3
+ragged_scale = 2
+glow_strength = 1.4
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[node name="WaterRings" type="Node3D"]
+script = ExtResource("1_effect_layer_group")
+
+[node name="Ring" type="Node3D" parent="."]
+script = ExtResource("2_shape_layer")
+look = SubResource("look_1")
+start_milliseconds = 90
+length_milliseconds = 380
+size = Vector2(1.1, 1.1)
+height = 0.04
+scale_curve = ExtResource("4_spread_out")
+erosion_curve = ExtResource("5_fast_erode")
+noise_seed = 33
+
+[node name="Ring2" type="Node3D" parent="."]
+script = ExtResource("2_shape_layer")
+look = SubResource("look_1")
+start_milliseconds = 150
+length_milliseconds = 380
+size = Vector2(1.6, 1.6)
+height = 0.042
+scale_curve = ExtResource("4_spread_out")
+erosion_curve = ExtResource("5_fast_erode")
+noise_seed = 34
+
+[node name="Ring3" type="Node3D" parent="."]
+script = ExtResource("2_shape_layer")
+look = SubResource("look_1")
+start_milliseconds = 210
+length_milliseconds = 380
+size = Vector2(2.1, 2.1)
+height = 0.044
+scale_curve = ExtResource("4_spread_out")
+erosion_curve = ExtResource("5_fast_erode")
+noise_seed = 35
+
+[node name="Mist" type="Node3D" parent="."]
+script = ExtResource("6_swarm_layer")
+look = SubResource("look_2")
+start_milliseconds = 90
+stagger_milliseconds = 40
+piece_life_milliseconds = 420
+piece_count = 22
+random_seed = 37
+start_radius = 0.3
+start_height_minimum = 0.05
+start_height_maximum = 0.15
+elevation_minimum_degrees = 20
+elevation_maximum_degrees = 60
+speed_minimum = 0.6
+speed_maximum = 1.4
+gravity = 1
+size_minimum = 0.04
+size_maximum = 0.08
+size_curve = ExtResource("7_piece_shrink")
+erosion_curve = ExtResource("5_fast_erode")
+colour_roles = Array[int]([2, 2, 1])

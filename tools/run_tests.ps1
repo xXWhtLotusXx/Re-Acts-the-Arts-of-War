@@ -74,6 +74,13 @@ $expectedDecodeRefusalPattern = 'ERR_UNAUTHORIZED|Error when trying to decode Va
 $expectedDecodeRefusalCodec = 'decode \(res://connection/variant_message_codec\.gd:'
 $expectedDecodeRefusalTest = 'test_\w+ \(res://tests/connection/test_\w+\.gd:'
 
+# 4. A failed TLS handshake while importing: the Godot AI editor add-on checks
+#    GitHub for updates over HTTPS whenever the editor starts, the import
+#    included, and that check can fail on a flaky network (seen on CI,
+#    2026-12-06). Exempt only in the import log; the project's own code makes
+#    no TLS connections (encryption comes with internet play).
+$expectedImportTlsPattern = 'mbedtls error: returned -0x|TLS handshake error'
+
 $errorLinePattern = 'SCRIPT ERROR|Parse Error|(^|\s)ERROR:'
 
 # An error's own lines: everything after it up to the next error line (at most
@@ -93,7 +100,7 @@ function Get-ErrorBlock([string[]] $logLines, [int] $errorIndex) {
 }
 
 # Adds a guard failure for every unexpected error line in a Godot log.
-function Add-ErrorLinesFromLog([string] $logPath, [string] $logName) {
+function Add-ErrorLinesFromLog([string] $logPath, [string] $logName, [bool] $isImportLog = $false) {
 	$logLines = @(Get-Content $logPath)
 	for ($lineIndex = 0; $lineIndex -lt $logLines.Count; $lineIndex++) {
 		$line = $logLines[$lineIndex]
@@ -102,7 +109,8 @@ function Add-ErrorLinesFromLog([string] $logPath, [string] $logName) {
 			$isExpectedAbstractError = ($line -match $expectedAbstractErrorPattern) -and ($block -match 'at: .*\(gdscript://')
 			$isExpectedReplayMismatch = ($line -match $expectedReplayMismatchPattern) -and ($block -match $expectedReplayMismatchSource)
 			$isExpectedDecodeRefusal = ($line -match $expectedDecodeRefusalPattern) -and ($block -match $expectedDecodeRefusalCodec) -and ($block -match $expectedDecodeRefusalTest)
-			if (-not ($isExpectedAbstractError -or $isExpectedReplayMismatch -or $isExpectedDecodeRefusal)) {
+			$isExpectedImportTls = $isImportLog -and ($line -match $expectedImportTlsPattern)
+			if (-not ($isExpectedAbstractError -or $isExpectedReplayMismatch -or $isExpectedDecodeRefusal -or $isExpectedImportTls)) {
 				$guardFailures.Add("$logName line $($lineIndex + 1): $line")
 			}
 		}
@@ -132,7 +140,7 @@ if ($importExitCode -ne 0) {
 	Write-Host "Import failed with exit code $importExitCode."
 	exit 1
 }
-Add-ErrorLinesFromLog $importLogFile 'Import log'
+Add-ErrorLinesFromLog $importLogFile 'Import log' $true
 
 # 2. Run GUT.
 Write-Section 'Running GUT'

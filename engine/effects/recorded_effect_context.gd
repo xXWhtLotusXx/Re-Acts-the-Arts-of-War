@@ -32,6 +32,9 @@ var _next_answer_index: int
 var _stopped_on_choice: PendingChoice
 var _found_replay_mismatch: bool
 var _events: Array[GameEvent]
+## Groups of units moved together so far in this run; each group's moves carry
+## its number ("moved_together"), so the table can slide them at once.
+var _moves_together_count: int = 0
 var _asked_choice_fingerprints: Array[String]
 ## Who is resolving right now: the record's controller first, then one entry per
 ## nested trigger, innermost last.
@@ -428,7 +431,9 @@ func jump_unit(unit_id: int, direction: Direction.Kind) -> bool:
 		_record_event(GameEvent.Kind.UNIT_MOVE_FAILED, {"unit_id": unit_id, "from": from_zone, "direction": direction})
 		return false
 	jumping.zone = landing_zone
-	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": landing_zone, "skipped_zones": skipped_zones})
+	# "jumped": a jump into the very next empty zone skips nothing, so the
+	# table couldn't otherwise tell it from a step.
+	_record_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zone, "to": landing_zone, "skipped_zones": skipped_zones, "jumped": true})
 	return true
 
 
@@ -439,7 +444,8 @@ func move_units_together(unit_ids: Array[int], direction: Direction.Kind) -> Arr
 	#    the board and is empty or held by another unit in the list that can
 	#    itself move (checked from the front of each line backwards).
 	# 3. Move all of those at once, then record one UNIT_MOVED per unit, in
-	#    unit-id order, and only then run the triggers those events fire.
+	#    unit-id order, each marked with this group's number
+	#    ("moved_together"), and only then run the triggers those events fire.
 	# 4. Units that couldn't move record UNIT_MOVE_FAILED. Return the moved ids.
 	var moved_ids: Array[int] = []
 	if _has_stopped():
@@ -461,11 +467,12 @@ func move_units_together(unit_ids: Array[int], direction: Direction.Kind) -> Arr
 			moved_ids.append(unit_id)
 	var no_skipped_zones: Array[Vector2i] = []
 	var produced: Array[GameEvent] = []
+	_moves_together_count += 1
 	for unit_id: int in moving_ids:
 		if can_move[unit_id]:
-			produced.append(_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zones[unit_id], "to": _working_state.units[unit_id].zone, "skipped_zones": no_skipped_zones.duplicate()}))
+			produced.append(_event(GameEvent.Kind.UNIT_MOVED, {"unit_id": unit_id, "from": from_zones[unit_id], "to": _working_state.units[unit_id].zone, "skipped_zones": no_skipped_zones.duplicate(), "moved_together": _moves_together_count}))
 		else:
-			produced.append(_event(GameEvent.Kind.UNIT_MOVE_FAILED, {"unit_id": unit_id, "from": from_zones[unit_id], "direction": direction}))
+			produced.append(_event(GameEvent.Kind.UNIT_MOVE_FAILED, {"unit_id": unit_id, "from": from_zones[unit_id], "direction": direction, "moved_together": _moves_together_count}))
 	_events.append_array(produced)
 	for event: GameEvent in produced:
 		_resolve_triggers_fired_by(event)

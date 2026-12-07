@@ -147,12 +147,9 @@ func _play(working_state: GameState, reference: EffectReference, player: int, ev
 	# Any card played re-opens priority, so a player who passed may react again
 	# (ruling Q1).
 	chain.consecutive_passes = 0
-	events.append(_event(GameEvent.Kind.CARD_PLAYED_TO_CHAIN, {
+	events.append(_slot_event(GameEvent.Kind.CARD_PLAYED_TO_CHAIN, slot, {
 		"player": player,
 		"slot_index": slot.index,
-		"card_id": reference.card_id,
-		"effect_index": reference.effect_index,
-		"unit_id": reference.unit_id,
 	}))
 	# The cost is paid as soon as the card is played (rulebook); it may ask
 	# questions, in which case the answer carries on through resolution_finished.
@@ -219,8 +216,11 @@ func _resolve_down_the_chain(working_state: GameState, events: Array[GameEvent])
 	# 2. No slot left: stop resolving, reset consecutive_passes, record
 	#    CHAIN_CLEARED. If an effect ended the turn (phase no longer MAIN), return;
 	#    otherwise ask the Turn Player to play or pass.
-	# 3. Run the slot's RESOLVING_CHAIN_SLOT resolution. On a replay mismatch,
-	#    return the state from before it.
+	# 3. Record CHAIN_SLOT_RESOLVING for the slot (its number, owner, card,
+	#    effect, unit and target), so the table can show the card's effect
+	#    before the moves and hits it causes. Run the slot's
+	#    RESOLVING_CHAIN_SLOT resolution. On a replay mismatch, take that event
+	#    back and return the state from before it.
 	# 4. Keep its new events. If it stopped on a question or ended the game, return
 	#    its state without finishing the slot.
 	# 5. Otherwise finish the slot and loop to the next one down.
@@ -237,10 +237,17 @@ func _resolve_down_the_chain(working_state: GameState, events: Array[GameEvent])
 			if state.phase != Phase.Kind.MAIN:
 				return state
 			return ask_play_or_pass(state, state.turn_player)
+		events.append(_slot_event(GameEvent.Kind.CHAIN_SLOT_RESOLVING, top, {
+			"slot_index": top.index,
+			"player": top.owner_player,
+			"has_target_zone": top.has_target_zone,
+			"target_zone": top.target_zone,
+		}))
 		var outcome: ResolutionOutcome = _effect_runner.run(_record_for(state, ResolutionRecord.Kind.RESOLVING_CHAIN_SLOT, top))
 		if outcome.is_replay_mismatch:
 			# Only possible on a first run if the engine itself is broken; the
 			# runner has reported it. Stop rather than resolve past it.
+			events.pop_back()
 			return state
 		events.append_array(outcome.new_events)
 		# A game that ended during the effect stops at once; the slot is not
@@ -455,6 +462,31 @@ func _describe_effect(working_state: GameState, reference: EffectReference) -> S
 		var zone: Vector2i = working_state.units[reference.unit_id].zone
 		unit_note = " with the unit in (%d, %d)" % [zone.x, zone.y]
 	return "Play %s%s%s" % [card.name, label_note, unit_note]
+
+
+## An event about a chain slot's card: its card id, effect index and unit are
+## public, unless the card lies face down (the Fortune Teller, ruling R6); then
+## only its owner sees them and everyone else sees them blanked, as view_for
+## blanks the slot itself.
+func _slot_event(kind: GameEvent.Kind, slot: ChainSlot, details: Dictionary) -> GameEvent:
+	# Plain-English implementation:
+	# 1. Make a public event with the details.
+	# 2. Face up: add the card id, effect index and unit id to its public part.
+	# 3. Face down: add them blanked (&"", -1, NO_UNIT) to the public part and
+	#    as they are to a private part for the slot's owner.
+	var event: GameEvent = _event(kind, details)
+	var identity: Dictionary = {
+		"card_id": slot.source.card_id,
+		"effect_index": slot.source.effect_index,
+		"unit_id": slot.source.unit_id,
+	}
+	if not slot.is_face_down:
+		event.public_details.merge(identity)
+		return event
+	event.public_details.merge({"card_id": &"", "effect_index": -1, "unit_id": EffectReference.NO_UNIT})
+	event.private_details = identity
+	event.private_viewer = slot.owner_player
+	return event
 
 
 func _event(kind: GameEvent.Kind, public_details: Dictionary) -> GameEvent:

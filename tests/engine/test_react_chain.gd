@@ -219,6 +219,57 @@ func test_chain_resolves_last_in_first_out() -> void:
 	], "The chain should resolve from slot 3 down to slot 1, then clear.")
 
 
+# Requirement: each slot announces itself (CHAIN_SLOT_RESOLVING, with its
+# card, effect, unit and target) before the events its effect causes, so the
+# table can show the card's own effect first; the slot's CHAIN_SLOT_RESOLVED
+# follows them.
+func test_each_slot_reports_resolving_before_its_effects() -> void:
+	# Given mark (slot 1, Player 1, targeting (2, 4)) and brace (slot 2,
+	#   Player 2)
+	var state: GameState = _main_phase_state()
+	state.players[0].hand.assign([&"mark"])
+	state.players[1].hand.assign([&"brace"])
+	state = _start_with_mark(state)
+	var events: Array[GameEvent] = []
+	state = _answer(state, _option_index(state, &"brace"), events)
+	# When both players pass and the chain resolves
+	events.clear()
+	state = _answer(state, _pass_index(state), events)
+	state = _answer(state, _pass_index(state), events)
+	# Then each slot reports RESOLVING, then its effect's events, then RESOLVED
+	assert_eq(_resolution_events(events), [
+		["CHAIN_SLOT_RESOLVING", {"slot_index": 2, "player": 1, "card_id": &"brace", "effect_index": 0, "unit_id": EffectReference.NO_UNIT, "has_target_zone": false, "target_zone": Vector2i.ZERO}],
+		["CHAIN_SLOT_RESOLVED", {"slot_index": 2, "player": 1, "card_id": &"brace", "effect_index": 0}],
+		["CHAIN_SLOT_RESOLVING", {"slot_index": 1, "player": 0, "card_id": &"mark", "effect_index": 0, "unit_id": EffectReference.NO_UNIT, "has_target_zone": true, "target_zone": Vector2i(2, 4)}],
+		["UNIT_EXHAUSTED", {"unit_id": 2}],
+		["CHAIN_SLOT_RESOLVED", {"slot_index": 1, "player": 0, "card_id": &"mark", "effect_index": 0}],
+	], "Each slot should announce itself before its effect's events, and finish after them.")
+
+
+# Requirement: a slot that pauses on a question announces itself once, not
+# again when its question is answered and it carries on.
+func test_a_paused_slot_reports_resolving_only_once() -> void:
+	# Given mark (slot 1) and Player 2's ponder (slot 2), which asks when it
+	#   resolves
+	var state: GameState = _main_phase_state()
+	state.players[0].hand.assign([&"mark"])
+	state.players[1].hand.assign([&"ponder"])
+	state = _start_with_mark(state)
+	var events: Array[GameEvent] = []
+	state = _answer(state, _option_index(state, &"ponder"), events)
+	# When both pass, and the ponder's question is answered
+	events.clear()
+	state = _answer(state, _pass_index(state), events)
+	state = _answer(state, _pass_index(state), events)
+	var before_the_answer: Array = _resolution_events(events)
+	events.clear()
+	state = _answer(state, YES, events)
+	# Then slot 2 announced itself before its question, and not again after
+	assert_eq(before_the_answer.map(func(described: Array) -> String: return described[0]), ["CHAIN_SLOT_RESOLVING"], "Slot 2 should announce itself before it asks.")
+	var resolving_slots: Array = _resolution_events(events).filter(func(described: Array) -> bool: return described[0] == "CHAIN_SLOT_RESOLVING").map(func(described: Array) -> int: return described[1]["slot_index"])
+	assert_eq(resolving_slots, [1], "After the answer only slot 1 should announce itself; slot 2 already did.")
+
+
 # Requirement: a pass is not final; a player who passed may react again after
 # the opponent reacts (ruling Q1, Chris Lin).
 func test_player_who_passed_may_react_again() -> void:
@@ -693,6 +744,20 @@ func _slots(state: GameState) -> Array:
 
 
 ## The chain's own events, and any exhaustion, as [kind name, public details].
+## The resolution's own events: each slot announcing itself, the exhaustion
+## the mark causes, and each slot finishing, as [kind name, public details].
+func _resolution_events(events: Array[GameEvent]) -> Array:
+	# Plain-English implementation:
+	# 1. Keep CHAIN_SLOT_RESOLVING, UNIT_EXHAUSTED and CHAIN_SLOT_RESOLVED, in
+	#    order, as [kind name, public details].
+	var kinds: Array[GameEvent.Kind] = [GameEvent.Kind.CHAIN_SLOT_RESOLVING, GameEvent.Kind.UNIT_EXHAUSTED, GameEvent.Kind.CHAIN_SLOT_RESOLVED]
+	var described: Array = []
+	for event: GameEvent in events:
+		if kinds.has(event.kind):
+			described.append([GameEvent.Kind.keys()[event.kind], event.public_details])
+	return described
+
+
 func _chain_events(events: Array[GameEvent]) -> Array:
 	# Plain-English implementation:
 	# 1. List the kinds to keep: the chain's own events, unit exhaustion and phase changes.

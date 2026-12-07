@@ -1,0 +1,202 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/layered_visual_effect.gd" id="1_layered_visual_effect"]
+[ext_resource type="Script" path="res://table/effects/kit/swarm_layer.gd" id="2_swarm_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="3_shape_look"]
+[ext_resource type="Script" path="res://table/effects/kit/flash_light_layer.gd" id="4_flash_light_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/light_flash.tres" id="5_light_flash"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="6_shape_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/pop_scale.tres" id="7_pop_scale"]
+[ext_resource type="Script" path="res://table/effects/kit/ascend_signature_layer.gd" id="8_ascend_signature_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/spread_out.tres" id="9_spread_out"]
+[ext_resource type="Curve" path="res://table/effects/curves/fast_erode.tres" id="10_fast_erode"]
+[ext_resource type="Curve" path="res://table/effects/curves/piece_erode.tres" id="11_piece_erode"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("3_shape_look")
+shape = 8
+body_role = 1
+core_role = 8
+rim_role = 9
+blend = 0
+rim_width = 0.18
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.06
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0.6
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 8
+core_role = 8
+rim_role = 8
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.3
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_3"]
+script = ExtResource("3_shape_look")
+shape = 1
+body_role = 9
+core_role = 2
+rim_role = 8
+blend = 2
+rim_width = 0.05
+core_size = 0
+ring_thickness = 0.18
+ragged_amount = 0.1
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_4"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 9
+core_role = 2
+rim_role = 8
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.05
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_5"]
+script = ExtResource("3_shape_look")
+shape = 8
+body_role = 1
+core_role = 8
+rim_role = 9
+blend = 0
+rim_width = 0.2
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.06
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0.6
+water = false
+flow_speed = 3
+
+[node name="Ascend" type="Node3D"]
+script = ExtResource("1_layered_visual_effect")
+
+[node name="GatherIn" type="Node3D" parent="."]
+script = ExtResource("2_swarm_layer")
+look = SubResource("look_1")
+start_milliseconds = 0
+stagger_milliseconds = 120
+piece_life_milliseconds = 180
+piece_count = 26
+random_seed = 129
+motion = 1
+start_radius = 1.6
+start_height_minimum = 0.75
+start_height_maximum = 1.9
+size_minimum = 0.1
+size_maximum = 0.17
+colour_roles = Array[int]([9, 9, 1, 2])
+
+[node name="Light" type="Node3D" parent="."]
+script = ExtResource("4_flash_light_layer")
+start_milliseconds = 260
+length_milliseconds = 600
+colour_role = 9
+energy_curve = ExtResource("5_light_flash")
+peak_energy = 2.8
+light_range = 3.5
+height = 1
+
+[node name="IvoryFlash" type="Node3D" parent="."]
+script = ExtResource("6_shape_layer")
+look = SubResource("look_2")
+start_milliseconds = 300
+length_milliseconds = 34
+size = Vector2(0.975, 0.975)
+lies_flat = false
+height = 0.9
+scale_curve = ExtResource("7_pop_scale")
+noise_seed = 3
+
+[node name="Signature" type="Node3D" parent="."]
+script = ExtResource("8_ascend_signature_layer")
+position = Vector3(0, 0, 0)
+
+[node name="GoldRing" type="Node3D" parent="."]
+script = ExtResource("6_shape_layer")
+look = SubResource("look_3")
+start_milliseconds = 300
+length_milliseconds = 420
+size = Vector2(1.9, 1.9)
+height = 0.05
+scale_curve = ExtResource("9_spread_out")
+erosion_curve = ExtResource("10_fast_erode")
+noise_seed = 127
+
+[node name="Streaks" type="Node3D" parent="."]
+script = ExtResource("2_swarm_layer")
+look = SubResource("look_4")
+start_milliseconds = 300
+stagger_milliseconds = 120
+piece_life_milliseconds = 420
+piece_count = 22
+random_seed = 131
+start_radius = 0.4
+start_height_minimum = 0.1
+start_height_maximum = 1
+elevation_minimum_degrees = 78
+elevation_maximum_degrees = 90
+speed_minimum = 3
+speed_maximum = 5
+gravity = 4
+size_minimum = 0.06
+size_maximum = 0.09
+stretch_per_speed = 0.9
+erosion_curve = ExtResource("11_piece_erode")
+colour_roles = Array[int]([9, 8, 9])
+
+[node name="Motes" type="Node3D" parent="."]
+script = ExtResource("2_swarm_layer")
+look = SubResource("look_5")
+start_milliseconds = 340
+stagger_milliseconds = 300
+piece_life_milliseconds = 420
+piece_count = 16
+random_seed = 133
+start_radius = 0.6
+start_height_minimum = 0.1
+start_height_maximum = 1.2
+elevation_minimum_degrees = 60
+elevation_maximum_degrees = 90
+speed_minimum = 0.6
+speed_maximum = 1.3
+gravity = -1.5
+swirl_degrees_per_second = 90
+size_minimum = 0.08
+size_maximum = 0.13
+erosion_curve = ExtResource("11_piece_erode")
+colour_roles = Array[int]([9, 1, 2])

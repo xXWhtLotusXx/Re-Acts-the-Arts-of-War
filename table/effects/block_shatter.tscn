@@ -1,0 +1,154 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/layered_visual_effect.gd" id="1_layered_visual_effect"]
+[ext_resource type="Script" path="res://table/effects/kit/flash_light_layer.gd" id="2_flash_light_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/light_flash.tres" id="3_light_flash"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="4_shape_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="5_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/hold_then_grow.tres" id="6_hold_then_grow"]
+[ext_resource type="Curve" path="res://table/effects/curves/fast_erode.tres" id="7_fast_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/swarm_layer.gd" id="8_swarm_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/piece_erode.tres" id="9_piece_erode"]
+[ext_resource type="Curve" path="res://table/effects/curves/spread_out.tres" id="10_spread_out"]
+[ext_resource type="Curve" path="res://table/effects/curves/pop_scale.tres" id="11_pop_scale"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("5_shape_look")
+shape = 1
+body_role = 1
+core_role = 8
+rim_role = 8
+blend = 0
+rim_width = 0.1
+core_size = 0.5
+ring_thickness = 0.3
+ragged_amount = 0.08
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("5_shape_look")
+shape = 8
+body_role = 1
+core_role = 8
+rim_role = 8
+blend = 0
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.08
+ragged_scale = 2.5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0.6
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_3"]
+script = ExtResource("5_shape_look")
+shape = 1
+body_role = 1
+core_role = 2
+rim_role = 8
+blend = 0
+rim_width = 0.05
+core_size = 0
+ring_thickness = 0.24
+ragged_amount = 0.1
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_4"]
+script = ExtResource("5_shape_look")
+shape = 0
+body_role = 8
+core_role = 8
+rim_role = 8
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.3
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[node name="BlockShatter" type="Node3D"]
+script = ExtResource("1_layered_visual_effect")
+
+[node name="Light" type="Node3D" parent="."]
+script = ExtResource("2_flash_light_layer")
+start_milliseconds = 85
+length_milliseconds = 300
+colour_role = 8
+energy_curve = ExtResource("3_light_flash")
+peak_energy = 1.6
+light_range = 3
+height = 0.6
+
+[node name="Shield" type="Node3D" parent="."]
+script = ExtResource("4_shape_layer")
+look = SubResource("look_1")
+start_milliseconds = 0
+length_milliseconds = 420
+size = Vector2(1.2, 1.2)
+lies_flat = false
+height = 0.55
+scale_curve = ExtResource("6_hold_then_grow")
+erosion_curve = ExtResource("7_fast_erode")
+noise_seed = 71
+
+[node name="Shards" type="Node3D" parent="."]
+script = ExtResource("8_swarm_layer")
+look = SubResource("look_2")
+start_milliseconds = 90
+stagger_milliseconds = 10
+piece_life_milliseconds = 480
+piece_count = 18
+random_seed = 73
+start_radius = 0.45
+start_height_minimum = 0.3
+start_height_maximum = 0.8
+elevation_minimum_degrees = -10
+elevation_maximum_degrees = 45
+speed_minimum = 2
+speed_maximum = 3.6
+gravity = 6
+size_minimum = 0.12
+size_maximum = 0.22
+stretch_per_speed = 0.12
+erosion_curve = ExtResource("9_piece_erode")
+colour_roles = Array[int]([1, 0, 2])
+
+[node name="Shockwave" type="Node3D" parent="."]
+script = ExtResource("4_shape_layer")
+look = SubResource("look_3")
+start_milliseconds = 90
+length_milliseconds = 360
+size = Vector2(1.8, 1.8)
+height = 0.04
+scale_curve = ExtResource("10_spread_out")
+erosion_curve = ExtResource("7_fast_erode")
+noise_seed = 75
+
+[node name="IvoryFlash" type="Node3D" parent="."]
+script = ExtResource("4_shape_layer")
+look = SubResource("look_4")
+start_milliseconds = 90
+length_milliseconds = 34
+size = Vector2(1.125, 1.125)
+lies_flat = false
+height = 0.55
+scale_curve = ExtResource("11_pop_scale")
+noise_seed = 3

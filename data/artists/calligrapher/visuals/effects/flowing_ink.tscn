@@ -1,0 +1,229 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/layered_visual_effect.gd" id="1_layered_visual_effect"]
+[ext_resource type="Script" path="res://table/effects/kit/ribbon_layer.gd" id="2_ribbon_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="3_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/brush_taper.tres" id="4_brush_taper"]
+[ext_resource type="Curve" path="res://table/effects/curves/brush_paint.tres" id="5_brush_paint"]
+[ext_resource type="Curve" path="res://table/effects/curves/erode.tres" id="6_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/flash_light_layer.gd" id="7_flash_light_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/light_flash.tres" id="8_light_flash"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="9_shape_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/pop_scale.tres" id="10_pop_scale"]
+[ext_resource type="Script" path="res://table/effects/kit/swarm_layer.gd" id="11_swarm_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/piece_erode.tres" id="12_piece_erode"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("3_shape_look")
+shape = 2
+body_role = 0
+core_role = 4
+rim_role = 4
+blend = 1
+rim_width = 0.12
+core_size = 0.22
+ring_thickness = 0.22
+ragged_amount = 0.16
+ragged_scale = 4
+glow_strength = 1.8
+streak_amount = 0.9
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("3_shape_look")
+shape = 7
+body_role = 0
+core_role = 2
+rim_role = 1
+blend = 1
+rim_width = 0.06
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.1
+ragged_scale = 3
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_3"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 0
+core_role = 2
+rim_role = 1
+blend = 1
+rim_width = 0.08
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.28
+ragged_scale = 3
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_4"]
+script = ExtResource("3_shape_look")
+shape = 2
+body_role = 0
+core_role = 4
+rim_role = 1
+blend = 1
+rim_width = 0.12
+core_size = 0.22
+ring_thickness = 0.22
+ragged_amount = 0.16
+ragged_scale = 4
+glow_strength = 1.8
+streak_amount = 0.9
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_5"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 8
+core_role = 8
+rim_role = 8
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.3
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_6"]
+script = ExtResource("3_shape_look")
+shape = 5
+body_role = 0
+core_role = 2
+rim_role = 1
+blend = 1
+rim_width = 0.07
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.12
+ragged_scale = 2.5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0.7
+water = false
+flow_speed = 3
+
+[node name="FlowingInk" type="Node3D"]
+script = ExtResource("1_layered_visual_effect")
+
+[node name="Wave" type="Node3D" parent="."]
+script = ExtResource("2_ribbon_layer")
+look = SubResource("look_1")
+start_milliseconds = 0
+length_milliseconds = 670
+path = 0
+path_start = Vector3(-1, 0.05, -0.25)
+path_control = Vector3(0, 0.05, -0.85)
+path_end = Vector3(1, 0.05, -0.3)
+width = 0.325
+width_curve = ExtResource("4_brush_taper")
+head_curve = ExtResource("5_brush_paint")
+erosion_curve = ExtResource("6_erode")
+variation = 1
+brush_size = 0.286
+press_look = SubResource("look_2")
+press_size = 0.39
+noise_seed = 151
+
+[node name="Wave2" type="Node3D" parent="."]
+script = ExtResource("2_ribbon_layer")
+look = SubResource("look_1")
+start_milliseconds = 30
+length_milliseconds = 640
+path = 0
+path_start = Vector3(-1, 0.053, 0.15)
+path_control = Vector3(0, 0.05, -0.45)
+path_end = Vector3(1, 0.053, 0.1)
+width = 0.325
+width_curve = ExtResource("4_brush_taper")
+head_curve = ExtResource("5_brush_paint")
+erosion_curve = ExtResource("6_erode")
+variation = 1
+brush_look = SubResource("look_3")
+brush_size = 0.286
+press_look = SubResource("look_2")
+press_size = 0.39
+noise_seed = 152
+
+[node name="Wave3" type="Node3D" parent="."]
+script = ExtResource("2_ribbon_layer")
+look = SubResource("look_4")
+start_milliseconds = 60
+length_milliseconds = 610
+path = 0
+path_start = Vector3(-1, 0.056, 0.55)
+path_control = Vector3(0, 0.05, -0.05)
+path_end = Vector3(1, 0.056, 0.5)
+width = 0.325
+width_curve = ExtResource("4_brush_taper")
+head_curve = ExtResource("5_brush_paint")
+erosion_curve = ExtResource("6_erode")
+variation = 1
+brush_size = 0.286
+press_look = SubResource("look_2")
+press_size = 0.39
+noise_seed = 153
+
+[node name="Light" type="Node3D" parent="."]
+script = ExtResource("7_flash_light_layer")
+start_milliseconds = 85
+length_milliseconds = 300
+colour_role = 4
+energy_curve = ExtResource("8_light_flash")
+peak_energy = 1.4
+light_range = 3
+height = 0.6
+
+[node name="IvoryFlash" type="Node3D" parent="."]
+script = ExtResource("9_shape_layer")
+look = SubResource("look_5")
+start_milliseconds = 90
+length_milliseconds = 34
+size = Vector2(0.825, 0.825)
+lies_flat = false
+height = 0.3
+scale_curve = ExtResource("10_pop_scale")
+noise_seed = 3
+
+[node name="Drops" type="Node3D" parent="."]
+script = ExtResource("11_swarm_layer")
+look = SubResource("look_6")
+start_milliseconds = 90
+stagger_milliseconds = 60
+piece_life_milliseconds = 480
+piece_count = 10
+random_seed = 157
+start_radius = 0.5
+start_height_minimum = 0.1
+start_height_maximum = 0.2
+heading_degrees = 0
+spread_degrees = 60
+elevation_minimum_degrees = 20
+elevation_maximum_degrees = 50
+speed_minimum = 1.4
+speed_maximum = 2.4
+gravity = 10
+size_minimum = 0.08
+size_maximum = 0.14
+erosion_curve = ExtResource("12_piece_erode")
+splats_on_landing = true
+stretch_per_speed = 0.12
+colour_roles = Array[int]([0, 4])

@@ -160,7 +160,7 @@ func test_completed_masterpiece_ascends_and_clears_the_cards() -> void:
 	# And an ARTIST_ASCENDED event names Player 1, after the placement
 	assert_eq(_described(events), [
 		["MASTERPIECE_CARD_PLACED", {"player": PLAYER_ONE, "slot": 3, "card_position": 2}],
-		["ARTIST_ASCENDED", {"player": PLAYER_ONE}],
+		["ARTIST_ASCENDED", {"player": PLAYER_ONE, "completed_slots": [1, 2, 3] as Array[int]}],
 	], "The placement and then the Ascension should be reported.")
 
 
@@ -215,7 +215,7 @@ func test_do_nothing_still_ascends_a_descended_player_with_a_complete_mural() ->
 	# Then they Ascend and the cards leave the zone
 	assert_true(state.players[PLAYER_ONE].is_ascended, "The completed mural should Ascend Player 1 again.")
 	assert_eq(state.players[PLAYER_ONE].masterpiece_supply, [0, 1, 2] as Array[int], "The cards should return to the supply.")
-	assert_eq(_described(events), [["ARTIST_ASCENDED", {"player": PLAYER_ONE}]], "Only the Ascension should be reported.")
+	assert_eq(_described(events), [["ARTIST_ASCENDED", {"player": PLAYER_ONE, "completed_slots": [0, 1, 2] as Array[int]}]], "Only the Ascension should be reported.")
 
 
 # Requirement: a Descended opponent whose completed mural is still in the zone
@@ -236,7 +236,7 @@ func test_opponent_with_a_complete_mural_ascends_at_your_progress() -> void:
 	assert_false(state.players[PLAYER_ONE].is_ascended, "Player 1's mural isn't complete.")
 	assert_eq(_described(events), [
 		["MASTERPIECE_CARD_PLACED", {"player": PLAYER_ONE, "slot": 3, "card_position": 0}],
-		["ARTIST_ASCENDED", {"player": PLAYER_TWO}],
+		["ARTIST_ASCENDED", {"player": PLAYER_TWO, "completed_slots": [0, 1, 2] as Array[int]}],
 	], "Player 1's placement and then Player 2's Ascension should be reported.")
 
 
@@ -269,7 +269,7 @@ func test_card_effect_progress_asks_then_ascends_and_fires_passives() -> void:
 	assert_true(finished.resulting_state.players[PLAYER_ONE].is_ascended, "Completing the mural should Ascend Player 1.")
 	assert_eq(_described(finished.new_events), [
 		["MASTERPIECE_CARD_PLACED", {"player": PLAYER_ONE, "slot": 3, "card_position": 2}],
-		["ARTIST_ASCENDED", {"player": PLAYER_ONE}],
+		["ARTIST_ASCENDED", {"player": PLAYER_ONE, "completed_slots": [1, 2, 3] as Array[int]}],
 		["ZONE_TILE_PLACED", {"zone": Vector2i(0, 5), "tile": &"marker"}],
 	], "The placement, the Ascension and then the passive should happen in order.")
 

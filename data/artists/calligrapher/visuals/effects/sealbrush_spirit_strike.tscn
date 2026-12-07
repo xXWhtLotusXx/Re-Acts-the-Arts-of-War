@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/layered_visual_effect.gd" id="1_layered_visual_effect"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/brush_stroke.tscn" id="2_brush_stroke"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/impact.tscn" id="3_impact"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/ink_splat.tscn" id="4_ink_splat"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/seal_stamp.tscn" id="5_seal_stamp"]
+
+[node name="SealbrushSpiritStrike" type="Node3D"]
+script = ExtResource("1_layered_visual_effect")
+
+[node name="Slash" parent="." instance=ExtResource("2_brush_stroke")]
+rotation = Vector3(0, -0.6, 0)
+
+[node name="Impact" parent="." instance=ExtResource("3_impact")]
+
+[node name="InkSplat" parent="." instance=ExtResource("4_ink_splat")]
+
+[node name="SealStamp" parent="." instance=ExtResource("5_seal_stamp")]

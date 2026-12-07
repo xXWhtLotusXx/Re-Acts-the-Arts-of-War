@@ -230,7 +230,7 @@ func test_masterpiece_phase_ascension_fires_passives_before_the_draw() -> void:
 
 	# Then they Ascend, the passive resolves, and only then does anyone draw
 	assert_eq(_described(answered.events, [GameEvent.Kind.ARTIST_ASCENDED, GameEvent.Kind.ZONE_TILE_PLACED, GameEvent.Kind.CARD_DRAWN]).slice(0, 3), [
-		["ARTIST_ASCENDED", {"player": 0}],
+		["ARTIST_ASCENDED", {"player": 0, "completed_slots": [0, 1, 2] as Array[int]}],
 		["ZONE_TILE_PLACED", {"zone": Vector2i(4, 0), "tile": &"crowned"}],
 		["CARD_DRAWN", {"player": 0}],
 	], "The Ascension passive should resolve before the Draw phase.")

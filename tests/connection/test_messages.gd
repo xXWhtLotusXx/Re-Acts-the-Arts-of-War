@@ -162,6 +162,7 @@ func _one_message_of_each_kind() -> Array[ProtocolMessage]:
 		ProtocolMessage.Kind.PAUSED: {"absent_seats": [1]},
 		ProtocolMessage.Kind.RESUMED: {},
 		ProtocolMessage.Kind.STILL_HERE: {},
+		ProtocolMessage.Kind.MATCH_ENDED_BY_TABLE: {},
 	}
 	var messages: Array[ProtocolMessage] = []
 	for kind: ProtocolMessage.Kind in ProtocolMessage.Kind.values():

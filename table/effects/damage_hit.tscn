@@ -1,0 +1,145 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/layered_visual_effect.gd" id="1_layered_visual_effect"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/impact.tscn" id="2_impact"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="3_shape_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="4_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/pop_scale.tres" id="5_pop_scale"]
+[ext_resource type="Curve" path="res://table/effects/curves/fast_erode.tres" id="6_fast_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/swarm_layer.gd" id="7_swarm_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/piece_erode.tres" id="8_piece_erode"]
+[ext_resource type="Curve" path="res://table/effects/curves/late_erode.tres" id="9_late_erode"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("4_shape_look")
+shape = 0
+body_role = 10
+core_role = 8
+rim_role = 8
+blend = 1
+rim_width = 0.1
+core_size = 0.35
+ring_thickness = 0.22
+ragged_amount = 0.22
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("4_shape_look")
+shape = 8
+body_role = 1
+core_role = 8
+rim_role = 8
+blend = 0
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.08
+ragged_scale = 2.5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0.6
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_3"]
+script = ExtResource("4_shape_look")
+shape = 9
+body_role = 3
+core_role = 2
+rim_role = 2
+blend = 0
+rim_width = 0.06
+core_size = 0
+ring_thickness = 0.16
+ragged_amount = 0.1
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_4"]
+script = ExtResource("4_shape_look")
+shape = 0
+body_role = 8
+core_role = 8
+rim_role = 8
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.3
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[node name="DamageHit" type="Node3D"]
+script = ExtResource("1_layered_visual_effect")
+
+[node name="Impact" parent="." instance=ExtResource("2_impact")]
+
+[node name="Heart" type="Node3D" parent="."]
+script = ExtResource("3_shape_layer")
+look = SubResource("look_1")
+start_milliseconds = 90
+length_milliseconds = 260
+size = Vector2(0.62, 0.62)
+lies_flat = false
+height = 0.5
+scale_curve = ExtResource("5_pop_scale")
+erosion_curve = ExtResource("6_fast_erode")
+noise_seed = 61
+
+[node name="Pieces" type="Node3D" parent="."]
+script = ExtResource("7_swarm_layer")
+look = SubResource("look_2")
+start_milliseconds = 90
+stagger_milliseconds = 20
+piece_life_milliseconds = 500
+piece_count = 14
+random_seed = 63
+start_radius = 0.1
+start_height_minimum = 0.35
+start_height_maximum = 0.55
+elevation_minimum_degrees = 15
+elevation_maximum_degrees = 65
+speed_minimum = 1.8
+speed_maximum = 3.4
+gravity = 10
+size_minimum = 0.1
+size_maximum = 0.16
+erosion_curve = ExtResource("8_piece_erode")
+splats_on_landing = true
+stretch_per_speed = 0.12
+colour_roles = Array[int]([1, 0, 10])
+
+[node name="Signature" type="Node3D" parent="."]
+script = ExtResource("3_shape_layer")
+look = SubResource("look_3")
+start_milliseconds = 110
+length_milliseconds = 540
+size = Vector2(0.7, 0.7)
+height = 0.05
+scale_curve = ExtResource("5_pop_scale")
+erosion_curve = ExtResource("9_late_erode")
+noise_seed = 65
+
+[node name="IvoryFlash" type="Node3D" parent="."]
+script = ExtResource("3_shape_layer")
+look = SubResource("look_4")
+start_milliseconds = 90
+length_milliseconds = 34
+size = Vector2(1.2, 1.2)
+lies_flat = false
+height = 0.45
+scale_curve = ExtResource("5_pop_scale")
+noise_seed = 3

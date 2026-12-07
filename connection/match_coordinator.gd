@@ -205,6 +205,18 @@ func table_view() -> GameView:
 	return _session.current().state.view_for(GameView.TABLE)
 
 
+## The setup the match was started with (its Artists and seed), for the
+## table's music to choose its theme; null before the match starts. The seed
+## stays on the table: it is never sent to a phone.
+func match_setup() -> MatchSetup:
+	# Plain-English implementation:
+	# 1. Return null before the match (WAITING_FOR_CREATOR, CREATING, LOBBY).
+	# 2. Otherwise return the session's setup.
+	if _stage in [Stage.WAITING_FOR_CREATOR, Stage.CREATING, Stage.LOBBY]:
+		return null
+	return _session.setup()
+
+
 ## The events since the last call, as the table may see them, for the table's
 ## presenter to animate.
 func take_table_events() -> Array[GameEvent]:
@@ -213,6 +225,128 @@ func take_table_events() -> Array[GameEvent]:
 	var taken: Array[GameEvent] = _table_events
 	_table_events = []
 	return taken
+
+
+## What the table's lobby screen shows now: never the password or any token.
+func lobby_summary() -> LobbySummary:
+	# Plain-English implementation:
+	# 1. Return a summary with the stage, the lobby's name and visibility, the
+	#    seated seats in order, and the Artist each has chosen.
+	var summary: LobbySummary = LobbySummary.new()
+	summary.stage = _stage
+	summary.lobby_name = _lobby_name
+	summary.visibility = _visibility
+	for seat: int in range(SEAT_COUNT):
+		if _seat_connections.has(seat):
+			summary.seated_players.append(seat)
+	summary.artist_choices = _artist_choices.duplicate()
+	return summary
+
+
+## The host frees a seat whose phone holds it without choosing an Artist (step
+## 4.6). Only in CREATING or LOBBY; false when the seat is empty, has chosen an
+## Artist, or the match has started.
+func remove_seat(seat: int) -> bool:
+	# Plain-English implementation:
+	# 1. Refuse (false) outside CREATING and LOBBY, for an empty seat, or for a
+	#    seat that has chosen an Artist.
+	# 2. Send the seat's phone JOIN_REJECTED with REMOVED_BY_TABLE and free
+	#    the seat (_free_seat closes it after CLOSE_REFUSED_AFTER_MILLISECONDS
+	#    and forgets its token, silence and choice).
+	# 3. If it was the creator's seat (CREATING), or no phone is left seated,
+	#    start a new lobby: a new QR code, so the removed phone, which still
+	#    holds the old session token, can't simply join again and create it.
+	#    Otherwise send everyone LOBBY_UPDATE and advertise the free seat.
+	# 4. Return true.
+	if _stage not in [Stage.CREATING, Stage.LOBBY] or not _seat_connections.has(seat) or _artist_choices.has(seat):
+		return false
+	_seat_connections[seat].send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_REJECTED, {"reason": ProtocolMessage.JoinRejection.REMOVED_BY_TABLE}))
+	_free_seat(seat)
+	if _stage == Stage.CREATING or _seat_connections.is_empty():
+		new_lobby()
+	else:
+		_lobby_changed()
+	return true
+
+
+## The host ends a match that stays paused because a phone never came back
+## (step 4.6): no winner, and back to the lobby. Only while PAUSED.
+func end_match() -> bool:
+	# Plain-English implementation:
+	# 1. Refuse (false) unless PAUSED.
+	# 2. Send every present phone MATCH_ENDED_BY_TABLE.
+	# 3. Free the absent seats: an absent phone whose connection is still open
+	#    gets JOIN_REJECTED with REMOVED_BY_TABLE first, so it learns why.
+	# 4. Drop every controller, carried answer, Artist choice, table event and
+	#    absent seat; restart the present seats' silences from zero; keep the
+	#    present phones seated.
+	# 5. If no phone is left seated, reset to WAITING_FOR_CREATOR; otherwise go
+	#    to LOBBY, send everyone LOBBY_UPDATE and advertise. Return true. The
+	#    next match starts afresh when both seats choose again.
+	if _stage != Stage.PAUSED:
+		return false
+	_tell_present_phones(ProtocolMessage.new(ProtocolMessage.Kind.MATCH_ENDED_BY_TABLE, {}))
+	for seat: int in _absent_seats:
+		if _seat_connections.has(seat):
+			if not _seat_connections[seat].is_closed():
+				_seat_connections[seat].send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_REJECTED, {"reason": ProtocolMessage.JoinRejection.REMOVED_BY_TABLE}))
+			_free_seat(seat)
+	_controllers.clear()
+	_carried_answers.clear()
+	_artist_choices.clear()
+	_table_events.clear()
+	_absent_seats.clear()
+	for seat: int in _seat_connections:
+		_seat_silences[seat] = 0
+	if _seat_connections.is_empty():
+		_reset_to_waiting_for_creator(false)
+	else:
+		_stage = Stage.LOBBY
+		_lobby_changed()
+	return true
+
+
+## The host starts over with a new lobby and a new QR code (step 4.6): when a
+## stranger has taken the lobby, or after a finished match. Not while a match
+## is being played or is paused (end_match does that).
+func new_lobby() -> Error:
+	# Plain-English implementation:
+	# 1. Refuse (ERR_UNAVAILABLE) while PLAYING or PAUSED.
+	# 2. Send every seated and waiting phone JOIN_REJECTED with
+	#    REMOVED_BY_TABLE and close them after CLOSE_REFUSED_AFTER_MILLISECONDS.
+	# 3. Forget every seat, token, Artist choice, controller, table event, and
+	#    the lobby's name, visibility and password. Keep each device's
+	#    wrong-password counts and lock-outs: a new lobby mustn't reward the
+	#    stranger it removes. (The new session token is advertised in the lobby
+	#    list as before, so a new lobby doesn't keep a stranger on the same
+	#    Wi-Fi out; a private lobby's password does.)
+	# 4. Make a new ticket from the session secrets and give it to the host
+	#    (so old QR codes and session tokens stop working), go to
+	#    WAITING_FOR_CREATOR, advertise, and return OK.
+	if _stage in [Stage.PLAYING, Stage.PAUSED]:
+		return ERR_UNAVAILABLE
+	for seat: int in _seat_connections.keys():
+		if not _seat_connections[seat].is_closed():
+			_seat_connections[seat].send(ProtocolMessage.new(ProtocolMessage.Kind.JOIN_REJECTED, {"reason": ProtocolMessage.JoinRejection.REMOVED_BY_TABLE}))
+		_free_seat(seat)
+	for connection: PlayerConnection in _waiting_connections:
+		_refuse(connection, ProtocolMessage.JoinRejection.REMOVED_BY_TABLE)
+	_waiting_connections.clear()
+	_waiting_ages.clear()
+	_controllers.clear()
+	_carried_answers.clear()
+	_artist_choices.clear()
+	_table_events.clear()
+	_absent_seats.clear()
+	_stage = Stage.WAITING_FOR_CREATOR
+	_lobby_name = ""
+	_visibility = LobbyListing.Visibility.WAITING_FOR_CREATOR
+	_password = ""
+	_creating_milliseconds = 0
+	_ticket = _secrets.new_ticket()
+	_host.change_ticket(_ticket)
+	_advertise()
+	return OK
 
 
 ## A JOIN on a waiting connection: {"session_token", "password"}.
@@ -661,19 +795,23 @@ func _advertise() -> void:
 	_host.advertise(LobbyListing.new(_ticket.session_token, _lobby_name, _visibility, seats_free))
 
 
-func _reset_to_waiting_for_creator() -> void:
+## `forgets_lock_outs` is false when the host emptied the table (a removed
+## seat, an ended match): that mustn't reward a stranger who was guessing.
+func _reset_to_waiting_for_creator(forgets_lock_outs: bool = true) -> void:
 	# Plain-English implementation:
-	# 1. Free every seat, forget the lobby's settings and every device's password
-	#    counts and lock-outs, and advertise the table as waiting for a creator.
+	# 1. Free every seat, forget the lobby's settings (and, unless told not
+	#    to, every device's password counts and lock-outs), and advertise the
+	#    table as waiting for a creator.
 	for seat: int in _seat_connections.keys():
 		_free_seat(seat)
 	_stage = Stage.WAITING_FOR_CREATOR
 	_lobby_name = ""
 	_visibility = LobbyListing.Visibility.WAITING_FOR_CREATOR
 	_password = ""
-	_wrong_passwords.clear()
-	_lock_outs.clear()
-	_locked_out_milliseconds.clear()
+	if forgets_lock_outs:
+		_wrong_passwords.clear()
+		_lock_outs.clear()
+		_locked_out_milliseconds.clear()
 	_advertise()
 
 

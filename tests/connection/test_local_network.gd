@@ -126,6 +126,30 @@ func test_an_unknown_token_finds_no_table() -> void:
 	assert_eq(host.take_new_connections().size(), 0, "The table should get no connection.")
 
 
+# Requirement: after "New lobby" changes the table's ticket, the table answers
+# only the new session token: an old QR code finds nothing (step 4.6).
+func test_a_changed_ticket_answers_only_the_new_token() -> void:
+	# Given the table "5e55a1", whose ticket is then changed to "5e55b2"
+	var host: LocalNetworkTableHost = _open_table("5e55a1")
+	host.change_ticket(JoinTicket.new("5e55b2"))
+	# When one phone searches with the old token and another with the new one
+	var stale: PlayerConnection = _finder_for(host).connect_to(JoinTicket.new("5e55a1"))
+	var fresh: PlayerConnection = _finder_for(host).connect_to(JoinTicket.new("5e55b2"))
+	var stale_ever_opened: Array[bool] = [false]
+	_poll_until(func() -> bool:
+		host.poll(POLL_MILLISECONDS)
+		stale.poll(POLL_MILLISECONDS)
+		fresh.poll(POLL_MILLISECONDS)
+		stale_ever_opened[0] = stale_ever_opened[0] or stale.is_open()
+		return stale.is_closed() and fresh.is_open())
+	# Then the old token never connects, and the new one does
+	assert_false(stale_ever_opened[0], "The old QR code should find nothing.")
+	assert_true(stale.is_closed(), "The old QR code's search should give up.")
+	assert_true(fresh.is_open(), "The new QR code should reach the table.")
+	assert_eq(host.take_new_connections().size(), 1, "Only the new QR code's phone should connect.")
+	fresh.close()
+
+
 # Requirement: the phone takes only a reply for its own token, so another
 # table, or a device answering for another session first, can't lead it
 # astray. (Known limit of local play: a device on the same Wi-Fi answering

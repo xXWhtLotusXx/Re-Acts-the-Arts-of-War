@@ -1,0 +1,108 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/effect_layer_group.gd" id="1_effect_layer_group"]
+[ext_resource type="Script" path="res://table/effects/kit/ribbon_layer.gd" id="2_ribbon_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="3_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/ribbon_taper.tres" id="4_ribbon_taper"]
+[ext_resource type="Curve" path="res://table/effects/curves/ease_out.tres" id="5_ease_out"]
+[ext_resource type="Curve" path="res://table/effects/curves/ease_in.tres" id="6_ease_in"]
+[ext_resource type="Curve" path="res://table/effects/curves/late_erode.tres" id="7_late_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/koi_layer.gd" id="8_koi_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/koi_swim.tres" id="9_koi_swim"]
+[ext_resource type="Curve" path="res://table/effects/curves/gather_in.tres" id="10_gather_in"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("3_shape_look")
+shape = 2
+body_role = 9
+core_role = 0
+rim_role = 2
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.06
+ragged_scale = 3
+glow_strength = 1.4
+streak_amount = 0
+highlight = 0
+water = true
+flow_speed = 4
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("3_shape_look")
+shape = 2
+body_role = 1
+core_role = 0
+rim_role = 2
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.06
+ragged_scale = 3
+glow_strength = 1.4
+streak_amount = 0
+highlight = 0
+water = true
+flow_speed = 4
+
+[node name="AscendSignature" type="Node3D"]
+script = ExtResource("1_effect_layer_group")
+delay_milliseconds = 240
+
+[node name="Spiral" type="Node3D" parent="."]
+script = ExtResource("2_ribbon_layer")
+look = SubResource("look_1")
+start_milliseconds = 0
+length_milliseconds = 700
+path = 1
+arc_centre = Vector3(0, 0.04, 0)
+arc_radius = 0.3
+arc_end_radius = 0.85
+arc_start_degrees = 90
+arc_sweep_degrees = 400
+width = 0.24
+width_curve = ExtResource("4_ribbon_taper")
+head_curve = ExtResource("5_ease_out")
+tail_curve = ExtResource("6_ease_in")
+tail_fade = 0.3
+erosion_curve = ExtResource("7_late_erode")
+noise_seed = 411
+
+[node name="Spiral2" type="Node3D" parent="."]
+script = ExtResource("2_ribbon_layer")
+look = SubResource("look_2")
+start_milliseconds = 0
+length_milliseconds = 700
+path = 1
+arc_centre = Vector3(0, 0.043, 0)
+arc_radius = 0.3
+arc_end_radius = 0.85
+arc_start_degrees = 270
+arc_sweep_degrees = 400
+width = 0.24
+width_curve = ExtResource("4_ribbon_taper")
+head_curve = ExtResource("5_ease_out")
+tail_curve = ExtResource("6_ease_in")
+tail_fade = 0.3
+erosion_curve = ExtResource("7_late_erode")
+noise_seed = 412
+
+[node name="CirclingKoi" type="Node3D" parent="."]
+script = ExtResource("8_koi_layer")
+start_milliseconds = 0
+length_milliseconds = 700
+path_start = Vector3(0.75, 0, 0.35)
+path_control = Vector3(0, 0, -1.7)
+path_end = Vector3(-0.75, 0, 0.35)
+body_length = 0.7
+body_width = 0.24
+pectoral_length = 0.22
+colour_role = 9
+spot_role = 3
+bead_role = 1
+head_curve = ExtResource("9_koi_swim")
+erosion_curve = ExtResource("7_late_erode")
+opacity_curve = ExtResource("10_gather_in")
+noise_seed = 415

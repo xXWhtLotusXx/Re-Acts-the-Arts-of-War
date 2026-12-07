@@ -1,0 +1,85 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/effect_layer_group.gd" id="1_effect_layer_group"]
+[ext_resource type="Script" path="res://table/effects/kit/ribbon_layer.gd" id="2_ribbon_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="3_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/brush_taper.tres" id="4_brush_taper"]
+[ext_resource type="Curve" path="res://table/effects/curves/brush_paint.tres" id="5_brush_paint"]
+[ext_resource type="Curve" path="res://table/effects/curves/erode.tres" id="6_erode"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("3_shape_look")
+shape = 2
+body_role = 0
+core_role = 1
+rim_role = 1
+blend = 1
+rim_width = 0.12
+core_size = 0.22
+ring_thickness = 0.22
+ragged_amount = 0.16
+ragged_scale = 4
+glow_strength = 1.8
+streak_amount = 0.9
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 0
+core_role = 2
+rim_role = 1
+blend = 1
+rim_width = 0.08
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.28
+ragged_scale = 3
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_3"]
+script = ExtResource("3_shape_look")
+shape = 7
+body_role = 0
+core_role = 2
+rim_role = 1
+blend = 1
+rim_width = 0.06
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.1
+ragged_scale = 3
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[node name="BrushStroke" type="Node3D"]
+script = ExtResource("1_effect_layer_group")
+
+[node name="Stroke" type="Node3D" parent="."]
+script = ExtResource("2_ribbon_layer")
+look = SubResource("look_1")
+start_milliseconds = 0
+length_milliseconds = 650
+path = 0
+path_start = Vector3(-1.15, 0.05, 0.4)
+path_control = Vector3(0, 0.05, -0.5)
+path_end = Vector3(1.1, 0.05, -0.15)
+width = 0.42
+variation = 1
+width_curve = ExtResource("4_brush_taper")
+head_curve = ExtResource("5_brush_paint")
+erosion_curve = ExtResource("6_erode")
+brush_look = SubResource("look_2")
+brush_size = 0.4
+press_look = SubResource("look_3")
+press_size = 0.55
+noise_seed = 27

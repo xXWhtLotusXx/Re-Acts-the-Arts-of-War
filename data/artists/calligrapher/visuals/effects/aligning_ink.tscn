@@ -1,0 +1,152 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/layered_visual_effect.gd" id="1_layered_visual_effect"]
+[ext_resource type="Script" path="res://table/effects/kit/ribbon_layer.gd" id="2_ribbon_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="3_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/brush_taper.tres" id="4_brush_taper"]
+[ext_resource type="Curve" path="res://table/effects/curves/brush_paint.tres" id="5_brush_paint"]
+[ext_resource type="Curve" path="res://table/effects/curves/erode.tres" id="6_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/flash_light_layer.gd" id="7_flash_light_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/light_flash.tres" id="8_light_flash"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="9_shape_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/pop_scale.tres" id="10_pop_scale"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/seal_stamp.tscn" id="11_seal_stamp"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("3_shape_look")
+shape = 2
+body_role = 0
+core_role = 5
+rim_role = 5
+blend = 1
+rim_width = 0.12
+core_size = 0.22
+ring_thickness = 0.22
+ragged_amount = 0.16
+ragged_scale = 4
+glow_strength = 1.8
+streak_amount = 0.9
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 0
+core_role = 2
+rim_role = 1
+blend = 1
+rim_width = 0.08
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.28
+ragged_scale = 3
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_3"]
+script = ExtResource("3_shape_look")
+shape = 7
+body_role = 0
+core_role = 2
+rim_role = 1
+blend = 1
+rim_width = 0.06
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.1
+ragged_scale = 3
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_4"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 8
+core_role = 8
+rim_role = 8
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.3
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[node name="AligningInk" type="Node3D"]
+script = ExtResource("1_layered_visual_effect")
+
+[node name="Across" type="Node3D" parent="."]
+script = ExtResource("2_ribbon_layer")
+look = SubResource("look_1")
+start_milliseconds = 0
+length_milliseconds = 700
+path = 0
+path_start = Vector3(-0.8, 0.05, 0)
+path_control = Vector3(0, 0.05, -0.1)
+path_end = Vector3(0.8, 0.05, 0)
+width = 0.375
+width_curve = ExtResource("4_brush_taper")
+head_curve = ExtResource("5_brush_paint")
+erosion_curve = ExtResource("6_erode")
+variation = 1
+brush_look = SubResource("look_2")
+brush_size = 0.33
+press_look = SubResource("look_3")
+press_size = 0.45
+noise_seed = 161
+
+[node name="Down" type="Node3D" parent="."]
+script = ExtResource("2_ribbon_layer")
+look = SubResource("look_1")
+start_milliseconds = 45
+length_milliseconds = 655
+path = 0
+path_start = Vector3(0.05, 0.055, -0.8)
+path_control = Vector3(-0.1, 0.055, 0)
+path_end = Vector3(0, 0.055, 0.8)
+width = 0.35
+width_curve = ExtResource("4_brush_taper")
+head_curve = ExtResource("5_brush_paint")
+erosion_curve = ExtResource("6_erode")
+variation = 1
+brush_look = SubResource("look_2")
+brush_size = 0.308
+press_look = SubResource("look_3")
+press_size = 0.42
+noise_seed = 163
+
+[node name="Light" type="Node3D" parent="."]
+script = ExtResource("7_flash_light_layer")
+start_milliseconds = 85
+length_milliseconds = 300
+colour_role = 5
+energy_curve = ExtResource("8_light_flash")
+peak_energy = 1.4
+light_range = 3
+height = 0.6
+
+[node name="IvoryFlash" type="Node3D" parent="."]
+script = ExtResource("9_shape_layer")
+look = SubResource("look_4")
+start_milliseconds = 90
+length_milliseconds = 34
+size = Vector2(0.825, 0.825)
+lies_flat = false
+height = 0.3
+scale_curve = ExtResource("10_pop_scale")
+noise_seed = 3
+
+[node name="SealStamp" parent="." instance=ExtResource("11_seal_stamp")]
+scale = Vector3(0.75, 0.75, 0.75)

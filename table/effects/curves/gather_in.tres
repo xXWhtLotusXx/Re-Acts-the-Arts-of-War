@@ -1,0 +1,6 @@
+[gd_resource type="Curve" format=3]
+
+[resource]
+max_value = 1.0
+_data = [Vector2(0, 0), 8.33333, 8.33333, 0, 0, Vector2(0.12, 1), 8.33333, 0.00000, 0, 0, Vector2(1, 1), 0.00000, 0.00000, 0, 0]
+point_count = 3

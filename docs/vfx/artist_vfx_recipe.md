@@ -192,3 +192,56 @@ Calligrapher: brush swishes, paper, wooden seal knocks, ink splats; the
 Dancer: water splashes, flowing whooshes, chimes, fish flicks). Sounds of the
 same kind last about as long and peak at the same moment as their visual
 effect, so sound and picture land together.
+
+## 7. Building effects from generated assets
+
+The maintainer (2026-12-06): "the way the animations look in the Gemini
+references is how it should look in game", using Gemini to generate the
+assets. Shapes built only in code didn't read as paint, water or koi. Every
+visible pixel comes from painted art; code supplies timing, layering and
+light.
+
+- **Layers per effect:** a core flash (1–3 frames), a painted body (flipbook),
+  secondary wisps or ribbons, droplets or sparks, a ground mark that erodes.
+  One clear main shape; brightest values only at the impact; one dominant hue.
+- **Flipbooks:** 8, 16 or 32 frames at 12 frames a second ("on twos"), usually
+  a 4×4 sheet of 256 px cells (512 for a hero effect), with a 4 px gutter.
+  Played by one shared shader whose `frame_index` instance uniform is set from
+  the elapsed time `advance()` passes in; never the particle system's own
+  clock. Many sprites: a `MultiMeshInstance3D` with the frame in its custom
+  data.
+- **Textured procedural layers** for rings, trails (ribbon meshes with a
+  scrolling painted texture), glows, ground marks, and scrolling water bands;
+  dissolves by alpha erosion through a painted greyscale mask.
+- **Blending:** premultiplied alpha (`blend_premul_alpha`): one material can
+  glow (water, light) or cover (ink).
+- **Import:** VRAM Compressed with High Quality (BC7), mipmaps off (the camera
+  is fixed), Fix Alpha Border on; about 32 MiB of effects per Artist at most.
+
+### Making the assets with Gemini
+
+- **Backgrounds:** Gemini can't output transparency. Glowing elements (water,
+  foam, koi, sparks, violet edges) are generated on **pure black**, alpha from
+  the brightest colour channel. **Black ink is generated on pure white paper**,
+  alpha from one minus the darkest channel, its colour set to the ink colour.
+- **Video for motion:** "locked-off static camera, no camera movement, no
+  zoom", one effect centred filling about 70% of the frame, 16:9, 720p, 3–4 s.
+  Approve a key frame image first and use it as the first frame and a
+  reference.
+- **Consistency:** one fixed style block per Artist pasted into every prompt
+  (palette hex codes, "cel-shaded 2D anime effect, flat colour, bold outlines,
+  limited animation", their material and motifs), the same two or three
+  reference images, including the last approved asset. Describe the style;
+  never name other works or use their frames.
+- **Processing** (ffmpeg): cut the useful window, crop square, resample to 12
+  frames a second, scale to the cell size, crush the background noise with a
+  levels step, take alpha from luminance, pad the gutter, `tile=4x4`. Check
+  the sheet on the table side by side with the reference clip.
+- **Folders:** sources (prompt text, references, raw video, frames) in
+  `art_source/vfx/<artist>/<effect>/` with a `.gdignore`; shipped sheets in
+  `assets/vfx/<artist>/<effect>/<effect>_<columns>x<rows>.png` with a typed
+  `.tres` (columns, rows, frame count, frames per second, loops).
+- **Records:** keep each asset's prompt, the raw output and what was changed
+  (selection and editing are what can be protected), and a disclosure log for
+  stores that ask about AI-made content (Steam does). Check the Artist
+  licence for any rule on AI art.

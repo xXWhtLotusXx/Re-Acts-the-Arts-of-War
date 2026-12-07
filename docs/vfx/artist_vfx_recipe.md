@@ -220,6 +220,31 @@ light.
 
 ### Making the assets with Gemini
 
+The maintainer's rules from the first pilot (the Calligrapher's brush slash,
+2026-12-06):
+
+- **Gemini makes all the art and all the motion.** "from now on, do not fix
+  anything yourself. let Gemini handle this." When an asset has a flaw, write
+  a better prompt and generate again; never repaint, recolour, add motion or
+  add wobble in code. Processing is only mechanical: choosing the time ranges,
+  cropping, turning the paper or black background into alpha, packing cells.
+- **Cel-shaded, never realistic.** A text-only video prompt came back as
+  glossy, photographic liquid ("too realistic looking. they dont look like
+  cel-shaded anime art style"). So: a still **style frame** first, checked
+  against the style (flat fills, hard edges, two or three tones, no gloss, a
+  directional shape rather than a symmetric icon), then a video that animates
+  that frame.
+- **Check every result before building on it,** frame by frame: style, the
+  palette rule (violet only as a rim), and the motion (the paint-on visible,
+  pieces flying, nothing popping in and freezing).
+- **Endings dry like paint, not glass.** Ink ends by dulling, a fine crackle
+  inside the ink only, curling flakes and dust drifting off, eroding from the
+  tail; never sharp shards or crack lines across the paper.
+- **Animation prompt order:** start on empty paper; the shape paints itself
+  (no brush or hand ever visible) over about one second; pieces fly off as
+  the tip passes; a short hold; the ending. Say "Locked-off static camera, no
+  camera movement, no zoom."
+
 - **Backgrounds:** Gemini can't output transparency. Glowing elements (water,
   foam, koi, sparks, violet edges) are generated on **pure black**, alpha from
   the brightest colour channel. **Black ink is generated on pure white paper**,

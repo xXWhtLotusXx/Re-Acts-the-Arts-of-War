@@ -535,13 +535,32 @@ func test_rejoining_before_the_match() -> void:
 # a match or once the table is back to a lobby.
 func test_the_match_setup_is_known_only_during_a_match() -> void:
 	# Given a table with a lobby but no match yet
+	_table.open()
+	var first: InMemoryConnection = _table.join()
+	_table.send(first, ProtocolMessage.Kind.CREATE_LOBBY, {"lobby_name": "Open Table", "visibility": LobbyListing.Visibility.PUBLIC, "password": ""})
+	_table.tick()
+	var second: InMemoryConnection = _table.join()
 	# Then there is no match setup
+	assert_eq(_table.coordinator.stage(), MatchCoordinator.Stage.LOBBY, "The lobby should exist.")
+	assert_null(_table.coordinator.match_setup(), "A lobby should have no match setup.")
 	# When both seats choose and the match starts
+	_table.send(first, ProtocolMessage.Kind.CHOOSE_ARTIST, {"artist_id": &"calligrapher"})
+	_table.send(second, ProtocolMessage.Kind.CHOOSE_ARTIST, {"artist_id": &"dancer"})
+	_table.tick()
 	# Then the setup pairs the Calligrapher with the Dancer under the table's
 	#   match seed
+	var setup: MatchSetup = _table.coordinator.match_setup()
+	assert_not_null(setup, "A match being played should have its setup.")
+	if setup != null:
+		assert_eq([setup.player_one_artist_id, setup.player_two_artist_id], [&"calligrapher", &"dancer"], "The setup should pair seat 0's Artist with seat 1's.")
+		assert_eq(setup.random_seed, 20261295, "The setup should carry the table's match seed.")
 	# And when a phone drops, the host ends the paused match and the table is
 	#   back in its lobby, there is no match setup again
-	fail_test("not implemented: step 1")
+	second.close()
+	_table.tick()
+	assert_true(_table.coordinator.end_match(), "The host should be able to end the paused match.")
+	assert_eq(_table.coordinator.stage(), MatchCoordinator.Stage.LOBBY, "The table should be back in its lobby.")
+	assert_null(_table.coordinator.match_setup(), "A lobby after a match should have no match setup.")
 
 
 # --- Helpers ---

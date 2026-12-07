@@ -212,8 +212,9 @@ func match_setup() -> MatchSetup:
 	# Plain-English implementation:
 	# 1. Return null before the match (WAITING_FOR_CREATOR, CREATING, LOBBY).
 	# 2. Otherwise return the session's setup.
-	assert(false, "not implemented: step 1")
-	return null
+	if _stage in [Stage.WAITING_FOR_CREATOR, Stage.CREATING, Stage.LOBBY]:
+		return null
+	return _session.setup()
 
 
 ## The events since the last call, as the table may see them, for the table's

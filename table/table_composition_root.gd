@@ -14,6 +14,7 @@ var _lobby: LobbyDisplay
 var _controls: TableControls
 var _table: Node3D
 var _presenter: MatchPresenter
+var _music: MatchMusic
 var _shown_stage: MatchCoordinator.Stage = MatchCoordinator.Stage.WAITING_FOR_CREATOR
 var _has_shown_first_view: bool = false
 ## Milliseconds of frame time not yet passed on (frames rarely last a whole
@@ -71,6 +72,9 @@ func _ready() -> void:
 	add_child(ascension)
 	_presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, ascension, visuals)
 	_table.visible = false
+	var music_player: AudioStreamPlayer = AudioStreamPlayer.new()
+	add_child(music_player)
+	_music = ArtistThemeMatchMusic.new(visuals, music_player)
 
 	_lobby = TableLobbyScreen.new(artist_names)
 	overlay.add_child(_lobby)
@@ -112,6 +116,7 @@ func _process(delta: float) -> void:
 	if _is_lobby_stage(summary.stage):
 		if not _is_lobby_stage(_shown_stage) or not _lobby.visible:
 			_table.visible = false
+			_music.stop()
 			_lobby.visible = true
 			_has_shown_first_view = false
 		_lobby.show_lobby(summary, _join_method.qr_text_for(_coordinator.ticket()))
@@ -121,12 +126,15 @@ func _process(delta: float) -> void:
 			_table.visible = true
 			_coordinator.take_table_events()
 			_presenter.show_view(_coordinator.table_view())
+			_music.start_for_match(_coordinator.match_setup())
 			_has_shown_first_view = true
 		else:
 			var events: Array[GameEvent] = _coordinator.take_table_events()
 			if not events.is_empty():
 				_presenter.present(events, _coordinator.table_view())
 		_presenter.advance(elapsed_milliseconds)
+		if summary.stage == MatchCoordinator.Stage.FINISHED and _presenter.is_idle() and _music.is_playing():
+			_music.stop()
 	_controls.update_for(summary)
 	_shown_stage = summary.stage
 

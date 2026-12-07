@@ -18,7 +18,8 @@ var _player: AudioStreamPlayer
 func _init(visuals: VisualsCatalog, player: AudioStreamPlayer) -> void:
 	# Plain-English implementation:
 	# 1. Keep the visuals catalog and the player.
-	assert(false, "not implemented: step 1")
+	_visuals = visuals
+	_player = player
 
 
 func start_for_match(setup: MatchSetup) -> void:
@@ -26,27 +27,31 @@ func start_for_match(setup: MatchSetup) -> void:
 	# 1. Stop whatever is playing.
 	# 2. Choose the theme for the setup (_theme_for).
 	# 3. When there is one, give it to the player and play it from the start.
-	assert(false, "not implemented: step 1")
+	stop()
+	var theme: AudioStream = _theme_for(setup)
+	if theme == null:
+		return
+	_player.stream = theme
+	_player.play()
 
 
 func stop() -> void:
 	# Plain-English implementation:
 	# 1. Stop the player and forget its stream.
-	assert(false, "not implemented: step 1")
+	_player.stop()
+	_player.stream = null
 
 
 func is_playing() -> bool:
 	# Plain-English implementation:
 	# 1. Return whether the player has a stream and is playing it.
-	assert(false, "not implemented: step 1")
-	return false
+	return _player.stream != null and _player.playing
 
 
 func playing_theme() -> AudioStream:
 	# Plain-English implementation:
 	# 1. Return the player's stream while it plays, otherwise null.
-	assert(false, "not implemented: step 1")
-	return null
+	return _player.stream if is_playing() else null
 
 
 func _theme_for(setup: MatchSetup) -> AudioStream:
@@ -57,5 +62,13 @@ func _theme_for(setup: MatchSetup) -> AudioStream:
 	# 3. Otherwise seed a generator with the hash of the setup's random seed
 	#    and CHOICE_SALT, draw an index below the number of themes, and return
 	#    that theme.
-	assert(false, "not implemented: step 1")
-	return null
+	var themes: Array[AudioStream] = []
+	for artist_id: StringName in [setup.player_one_artist_id, setup.player_two_artist_id]:
+		var visuals: ArtistVisuals = _visuals.artist_visuals(artist_id)
+		if visuals != null and visuals.theme_music != null:
+			themes.append(visuals.theme_music)
+	if themes.is_empty():
+		return null
+	var generator: RandomNumberGenerator = RandomNumberGenerator.new()
+	generator.seed = hash([setup.random_seed, CHOICE_SALT])
+	return themes[generator.randi_range(0, themes.size() - 1)]

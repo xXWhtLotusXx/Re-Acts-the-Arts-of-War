@@ -38,6 +38,7 @@ func _ready() -> void:
 	#    presenter), with the real visuals.
 	# 2. Start a match over in-memory phones answered by the golden games'
 	#    varied scripted answers, and show its first view.
+	# 3. Start the match's music, as the table does, so Movie Maker records it.
 	var visuals: VisualsCatalog = ResourceVisualsCatalog.new(ARTISTS)
 	var world: Node3D = Node3D.new()
 	add_child(world)
@@ -65,6 +66,11 @@ func _ready() -> void:
 	# The first view already shows the setup, so its events are dropped.
 	_table.coordinator.take_table_events()
 	_presenter.show_view(_table.coordinator.table_view())
+
+	var music_player: AudioStreamPlayer = AudioStreamPlayer.new()
+	add_child(music_player)
+	var music: MatchMusic = ArtistThemeMatchMusic.new(visuals, music_player)
+	music.start_for_match(_table.coordinator.match_setup())
 
 
 func _process(delta: float) -> void:

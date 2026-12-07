@@ -35,6 +35,8 @@
 [ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/diving_step.tscn" id="33_resource"]
 [ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/calling_step.tscn" id="34_resource"]
 [ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/effects/converging_step.tscn" id="35_resource"]
+[ext_resource type="Resource" path="res://data/artists/dancer/visuals/effect_palette.tres" id="palette_resource"]
+[ext_resource type="Script" path="res://table/awakening/water_awakening_world.gd" id="world_script"]
 
 [sub_resource type="Resource" id="standee_dancer"]
 script = ExtResource("2_resource")
@@ -116,6 +118,9 @@ card_id = &"dancer.converging_step"
 effect_index = 0
 scene = ExtResource("35_resource")
 
+[sub_resource type="Resource" id="awakening_world"]
+script = ExtResource("world_script")
+
 [resource]
 script = ExtResource("1_resource")
 artist_id = &"dancer"
@@ -126,3 +131,7 @@ card_faces = Dictionary[StringName, Texture2D]({&"dancer.the_dancer": ExtResourc
 card_back = ExtResource("25_resource")
 masterpiece_faces = Dictionary[int, Texture2D]({0: ExtResource("22_resource"), 1: ExtResource("23_resource"), 2: ExtResource("24_resource")})
 card_effects = Array[ExtResource("3_resource")]([SubResource("effect_the_dancer_0"), SubResource("effect_the_dancer_1"), SubResource("effect_the_dancer_ascended_0"), SubResource("effect_dancing_fish_golden_0"), SubResource("effect_dancing_fish_magenta_0"), SubResource("effect_dancing_fish_cyan_0"), SubResource("effect_pivoting_step_0"), SubResource("effect_diving_step_0"), SubResource("effect_calling_step_0"), SubResource("effect_converging_step_0")])
+effect_palette = ExtResource("palette_resource")
+awakening_world = SubResource("awakening_world")
+awakening_art = ExtResource("5_resource")
+awakening_eyes = PackedVector2Array(0.423, 0.239)

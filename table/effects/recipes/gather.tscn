@@ -1,0 +1,73 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/effect_layer_group.gd" id="1_effect_layer_group"]
+[ext_resource type="Script" path="res://table/effects/kit/swarm_layer.gd" id="2_swarm_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="3_shape_look"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="4_shape_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/ease_in.tres" id="5_ease_in"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("3_shape_look")
+shape = 8
+body_role = 1
+core_role = 8
+rim_role = 8
+blend = 0
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.08
+ragged_scale = 2.5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0.6
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 1
+core_role = 2
+rim_role = 8
+blend = 0
+rim_width = 0.12
+core_size = 0.55
+ring_thickness = 0.22
+ragged_amount = 0.2
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[node name="Gather" type="Node3D"]
+script = ExtResource("1_effect_layer_group")
+
+[node name="Gathering" type="Node3D" parent="."]
+script = ExtResource("2_swarm_layer")
+look = SubResource("look_1")
+start_milliseconds = 0
+stagger_milliseconds = 40
+piece_life_milliseconds = 100
+piece_count = 18
+random_seed = 53
+motion = 1
+start_radius = 1.2
+start_height_minimum = 0.1
+start_height_maximum = 1.1
+size_minimum = 0.08
+size_maximum = 0.14
+colour_roles = Array[int]([1, 2, 0])
+
+[node name="Forming" type="Node3D" parent="."]
+script = ExtResource("4_shape_layer")
+look = SubResource("look_2")
+start_milliseconds = 30
+length_milliseconds = 94
+size = Vector2(0.55, 0.55)
+lies_flat = false
+height = 0.5
+scale_curve = ExtResource("5_ease_in")
+noise_seed = 55

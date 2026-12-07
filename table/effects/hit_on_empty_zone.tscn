@@ -1,10 +1,86 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://table/effects/ripple_effect.gd" id="1_effect"]
+[ext_resource type="Script" path="res://table/effects/kit/layered_visual_effect.gd" id="1_layered_visual_effect"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/impact.tscn" id="2_impact"]
+[ext_resource type="Script" path="res://table/effects/kit/swarm_layer.gd" id="3_swarm_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="4_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/piece_erode.tres" id="5_piece_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="6_shape_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/pop_scale.tres" id="7_pop_scale"]
+[ext_resource type="Curve" path="res://table/effects/curves/late_erode.tres" id="8_late_erode"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("4_shape_look")
+shape = 8
+body_role = 1
+core_role = 8
+rim_role = 8
+blend = 0
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.08
+ragged_scale = 2.5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0.6
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("4_shape_look")
+shape = 9
+body_role = 3
+core_role = 2
+rim_role = 2
+blend = 0
+rim_width = 0.06
+core_size = 0
+ring_thickness = 0.16
+ragged_amount = 0.1
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
 
 [node name="HitOnEmptyZone" type="Node3D"]
-script = ExtResource("1_effect")
-colour = Color(0.85, 0.75, 0.6, 0.7)
-ring_count = 2
-largest_radius = 0.6
-duration_milliseconds = 600
+script = ExtResource("1_layered_visual_effect")
+
+[node name="Impact" parent="." instance=ExtResource("2_impact")]
+scale = Vector3(0.75, 0.75, 0.75)
+
+[node name="Pieces" type="Node3D" parent="."]
+script = ExtResource("3_swarm_layer")
+look = SubResource("look_1")
+start_milliseconds = 90
+stagger_milliseconds = 20
+piece_life_milliseconds = 480
+piece_count = 9
+random_seed = 81
+start_radius = 0.1
+start_height_minimum = 0.2
+start_height_maximum = 0.35
+elevation_minimum_degrees = 25
+elevation_maximum_degrees = 65
+speed_minimum = 1.2
+speed_maximum = 2.4
+gravity = 10
+size_minimum = 0.08
+size_maximum = 0.13
+erosion_curve = ExtResource("5_piece_erode")
+splats_on_landing = true
+stretch_per_speed = 0.12
+colour_roles = Array[int]([1, 0])
+
+[node name="Signature" type="Node3D" parent="."]
+script = ExtResource("6_shape_layer")
+look = SubResource("look_2")
+start_milliseconds = 110
+length_milliseconds = 540
+size = Vector2(0.5, 0.5)
+height = 0.05
+scale_curve = ExtResource("7_pop_scale")
+erosion_curve = ExtResource("8_late_erode")
+noise_seed = 83

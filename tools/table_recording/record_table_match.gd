@@ -56,7 +56,9 @@ func _ready() -> void:
 	add_child(overlay)
 	var announcements: TableAnnouncementLayer = TableAnnouncementLayer.new()
 	overlay.add_child(announcements)
-	_presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, visuals)
+	var ascension: ArtistAwakeningSequence = ArtistAwakeningSequence.new()
+	add_child(ascension)
+	_presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, ascension, visuals)
 
 	_table = TableWithPhones.new(null, "7ab1e", MATCH_SEED)
 	_phones = _table.start_match()

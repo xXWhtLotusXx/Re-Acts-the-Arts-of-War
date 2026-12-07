@@ -203,6 +203,29 @@ func test_a_hit_flashes_and_a_summon_grows_in() -> void:
 	assert_false(standee.is_shown_ascended(), "Descending should put the glow out.")
 
 
+# Requirement: an Ascending standee flashes a gold rim round its silhouette and
+# keeps a softer rim while Ascended (the maintainer's Ascension brief); a
+# Descent takes it away.
+func test_an_ascending_standee_flashes_a_gold_rim_and_keeps_a_softer_one() -> void:
+	# Given a standee of the Calligrapher, not Ascended
+	var standee: StandeePresentation = _new_standee(&"calligrapher", &"calligrapher")
+	standee.advance(0)
+	var rim_before: float = standee.rim_shown()
+	# When it Ascends and the first frame passes, then the whole rise
+	var rise_time: int = standee.show_ascended(true)
+	standee.advance(16)
+	var rim_at_flash: float = standee.rim_shown()
+	standee.advance(rise_time)
+	var rim_after_rise: float = standee.rim_shown()
+	# Then it had no rim, flashed a bright one, and keeps a softer one
+	assert_eq(rim_before, 0.0, "A standee that hasn't Ascended should have no gold rim.")
+	assert_gt(rim_at_flash, 1.0, "Ascending should flash a bright gold rim.")
+	assert_true(rim_after_rise > 0.0 and rim_after_rise < rim_at_flash, "The rim should settle to a softer glow while Ascended.")
+	# And a Descent takes the rim away
+	standee.show_ascended(false)
+	assert_eq(standee.rim_shown(), 0.0, "Descending should take the gold rim away.")
+
+
 # Requirement: tokens on a unit (Ink) follow the events that add and remove
 # them.
 func test_tokens_on_a_unit_follow_the_events() -> void:

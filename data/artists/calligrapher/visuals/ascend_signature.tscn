@@ -1,0 +1,131 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/effect_layer_group.gd" id="1_effect_layer_group"]
+[ext_resource type="Script" path="res://table/effects/kit/ribbon_layer.gd" id="2_ribbon_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="3_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/brush_taper.tres" id="4_brush_taper"]
+[ext_resource type="Curve" path="res://table/effects/curves/brush_paint.tres" id="5_brush_paint"]
+[ext_resource type="Curve" path="res://table/effects/curves/late_erode.tres" id="6_late_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/swarm_layer.gd" id="7_swarm_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/piece_erode.tres" id="8_piece_erode"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("3_shape_look")
+shape = 2
+body_role = 9
+core_role = 8
+rim_role = 0
+blend = 1
+rim_width = 0.1
+core_size = 0.3
+ring_thickness = 0.22
+ragged_amount = 0.14
+ragged_scale = 4
+glow_strength = 1.8
+streak_amount = 0.85
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("3_shape_look")
+shape = 0
+body_role = 9
+core_role = 2
+rim_role = 0
+blend = 1
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.28
+ragged_scale = 3
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_3"]
+script = ExtResource("3_shape_look")
+shape = 7
+body_role = 9
+core_role = 2
+rim_role = 0
+blend = 1
+rim_width = 0.08
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.1
+ragged_scale = 3
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_4"]
+script = ExtResource("3_shape_look")
+shape = 5
+body_role = 0
+core_role = 2
+rim_role = 1
+blend = 1
+rim_width = 0.07
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.12
+ragged_scale = 2.5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0.7
+water = false
+flow_speed = 3
+
+[node name="AscendSignature" type="Node3D"]
+script = ExtResource("1_effect_layer_group")
+delay_milliseconds = 240
+
+[node name="GoldEnso" type="Node3D" parent="."]
+script = ExtResource("2_ribbon_layer")
+look = SubResource("look_1")
+start_milliseconds = 0
+length_milliseconds = 700
+path = 1
+arc_centre = Vector3(0, 0.04, 0)
+arc_radius = 0.62
+arc_end_radius = 0.68
+arc_start_degrees = 250
+arc_sweep_degrees = -330
+width = 0.24
+width_curve = ExtResource("4_brush_taper")
+head_curve = ExtResource("5_brush_paint")
+erosion_curve = ExtResource("6_late_erode")
+variation = 0.6
+brush_look = SubResource("look_2")
+brush_size = 0.28
+press_look = SubResource("look_3")
+press_size = 0.36
+noise_seed = 401
+
+[node name="GoldDrops" type="Node3D" parent="."]
+script = ExtResource("7_swarm_layer")
+look = SubResource("look_4")
+start_milliseconds = 60
+stagger_milliseconds = 200
+piece_life_milliseconds = 420
+piece_count = 12
+random_seed = 403
+start_radius = 0.6
+start_height_minimum = 0.1
+start_height_maximum = 0.3
+elevation_minimum_degrees = 30
+elevation_maximum_degrees = 65
+speed_minimum = 1
+speed_maximum = 2
+gravity = 9
+size_minimum = 0.06
+size_maximum = 0.13
+erosion_curve = ExtResource("8_piece_erode")
+splats_on_landing = true
+stretch_per_speed = 0.12
+colour_roles = Array[int]([9, 0, 9])

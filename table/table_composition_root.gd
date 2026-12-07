@@ -29,8 +29,9 @@ func _ready() -> void:
 	#    phone controller factory, and the MatchCoordinator over them.
 	# 3. Build the lobby screen and the table controls, and the 3D table: the
 	#    playmat board, the card rows, the camera, the character parent, the
-	#    scene visual effect player and the announcement layer; then the
-	#    standee factory and the animated presenter over them. Hide the table.
+	#    scene visual effect player, the announcement layer and the Ascension
+	#    sequence; then the standee factory and the animated presenter over
+	#    them. Hide the table.
 	# 4. Connect the table controls' requests to the coordinator's
 	#    remove_seat, end_match and new_lobby.
 	# 5. Open the coordinator; on failure show it on the lobby screen.
@@ -65,7 +66,9 @@ func _ready() -> void:
 	add_child(overlay)
 	var announcements: TableAnnouncementLayer = TableAnnouncementLayer.new()
 	overlay.add_child(announcements)
-	_presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, visuals)
+	var ascension: ArtistAwakeningSequence = ArtistAwakeningSequence.new()
+	add_child(ascension)
+	_presenter = AnimatedMatchPresenter.new(board, card_rows, camera, StandeePresentationFactory.new(visuals), characters, effects, announcements, ascension, visuals)
 	_table.visible = false
 
 	_lobby = TableLobbyScreen.new(artist_names)

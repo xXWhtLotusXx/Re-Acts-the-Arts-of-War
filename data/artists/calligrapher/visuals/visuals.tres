@@ -39,6 +39,8 @@
 [ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/closing_ink.tscn" id="37_resource"]
 [ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/summoning_ink.tscn" id="38_resource"]
 [ext_resource type="PackedScene" path="res://data/artists/calligrapher/visuals/effects/sheathing_respite.tscn" id="39_resource"]
+[ext_resource type="Resource" path="res://data/artists/calligrapher/visuals/effect_palette.tres" id="palette_resource"]
+[ext_resource type="Script" path="res://table/awakening/ink_awakening_world.gd" id="world_script"]
 
 [sub_resource type="Resource" id="standee_calligrapher"]
 script = ExtResource("2_resource")
@@ -173,6 +175,9 @@ card_id = &"calligrapher.sheathing_respite"
 effect_index = 0
 scene = ExtResource("39_resource")
 
+[sub_resource type="Resource" id="awakening_world"]
+script = ExtResource("world_script")
+
 [resource]
 script = ExtResource("1_resource")
 artist_id = &"calligrapher"
@@ -183,3 +188,7 @@ card_faces = Dictionary[StringName, Texture2D]({&"calligrapher.the_calligrapher"
 card_back = ExtResource("29_resource")
 masterpiece_faces = Dictionary[int, Texture2D]({0: ExtResource("26_resource"), 1: ExtResource("27_resource"), 2: ExtResource("28_resource")})
 card_effects = Array[ExtResource("3_resource")]([SubResource("effect_the_calligrapher_0"), SubResource("effect_the_calligrapher_1"), SubResource("effect_the_calligrapher_ascended_0"), SubResource("effect_the_calligrapher_ascended_1"), SubResource("effect_the_calligrapher_ascended_2"), SubResource("effect_sealbrush_spirit_blue_0"), SubResource("effect_sealbrush_spirit_blue_1"), SubResource("effect_sealbrush_spirit_green_0"), SubResource("effect_sealbrush_spirit_green_1"), SubResource("effect_sealbrush_spirit_purple_0"), SubResource("effect_sealbrush_spirit_purple_1"), SubResource("effect_sealbrush_spirit_yellow_0"), SubResource("effect_sealbrush_spirit_yellow_1"), SubResource("effect_flowing_ink_0"), SubResource("effect_aligning_ink_0"), SubResource("effect_closing_ink_0"), SubResource("effect_summoning_ink_0"), SubResource("effect_sheathing_respite_0")])
+effect_palette = ExtResource("palette_resource")
+awakening_world = SubResource("awakening_world")
+awakening_art = ExtResource("5_resource")
+awakening_eyes = PackedVector2Array(0.623, 0.189, 0.681, 0.186)

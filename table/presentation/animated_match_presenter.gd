@@ -11,6 +11,9 @@ extends MatchPresenter
 const QUIET_EVENT_MILLISECONDS: int = 0
 ## A short pause after a slot resolves or the chain clears, so steps read apart.
 const BEAT_MILLISECONDS: int = 150
+## The Ascend effect gathers gold into the standee for this long before the
+## standee flashes and rises (table/effects/ascend.tscn's gather).
+const ASCEND_GATHER_MILLISECONDS: int = 300
 
 var _board: BoardDisplay
 var _card_rows: CardRowsDisplay
@@ -20,6 +23,7 @@ var _character_factory: CharacterPresentationFactory
 var _character_parent: Node3D
 var _effects: VisualEffectPlayer
 var _announcements: TableAnnouncements
+var _ascension: AscensionPresentation
 var _visuals: VisualsCatalog
 ## Unit id -> its presentation, and the zone it stands in, for the units on
 ## the board now.
@@ -43,12 +47,19 @@ var _masterpiece_shown: Dictionary[int, Array] = {}
 ## Chain slot -> [owner, card id], as shown (a face-down card turning face up
 ## keeps its owner but changes its id).
 var _chain_shown: Dictionary[int, Array] = {}
+## The player whose chain slot is resolving: shared effects it causes (hits,
+## Blocks, removals) take their Artist's palette. -1 outside a resolution.
+var _acting_player: int = -1
+## Steps of an event still to show, each run when the wait before it is over
+## (the Ascension's awakening, then its column); each returns its time.
+var _follow_ups: Array[Callable] = []
 
 
-func _init(board: BoardDisplay, card_rows: CardRowsDisplay, camera: CameraRig, character_factory: CharacterPresentationFactory, character_parent: Node3D, effects: VisualEffectPlayer, announcements: TableAnnouncements, visuals: VisualsCatalog) -> void:
+func _init(board: BoardDisplay, card_rows: CardRowsDisplay, camera: CameraRig, character_factory: CharacterPresentationFactory, character_parent: Node3D, effects: VisualEffectPlayer, announcements: TableAnnouncements, ascension: AscensionPresentation, visuals: VisualsCatalog) -> void:
 	# Plain-English implementation:
 	# 1. Keep every display, the character factory and parent, the effect
-	#    player, the announcements and the visuals catalog.
+	#    player, the announcements, the Ascension presentation and the
+	#    visuals catalog.
 	_board = board
 	_card_rows = card_rows
 	_camera = camera
@@ -56,6 +67,7 @@ func _init(board: BoardDisplay, card_rows: CardRowsDisplay, camera: CameraRig, c
 	_character_parent = character_parent
 	_effects = effects
 	_announcements = announcements
+	_ascension = ascension
 	_visuals = visuals
 
 
@@ -87,6 +99,8 @@ func show_view(view: GameView) -> void:
 	_settle_on(view)
 	_camera.frame_whole_table()
 	_queued_events.clear()
+	_follow_ups.clear()
+	_acting_player = -1
 	_view_after_queue = null
 	_milliseconds_until_next_event = 0
 
@@ -107,19 +121,22 @@ func present(events: Array[GameEvent], view_after: GameView) -> void:
 
 func advance(elapsed_milliseconds: int) -> void:
 	# Plain-English implementation:
-	# 1. Move every character, the effect player and the announcements on by
-	#    the elapsed milliseconds (nothing on the table moves on Godot's own
-	#    clock); free characters that finished vanishing.
+	# 1. Move every character, the effect player, the announcements and the
+	#    Ascension presentation on by the elapsed milliseconds (nothing on the
+	#    table moves on Godot's own clock); free characters that finished
+	#    vanishing.
 	# 2. Count the elapsed milliseconds off the wait before the next event.
-	# 3. While the wait is over and events are queued, take the next event and
-	#    show it (_show_event), which sets the next wait to the longest motion
-	#    it started.
+	# 3. While the wait is over: run the next follow-up step of the last
+	#    event if there is one, else take the next queued event and show it
+	#    (_show_event); either sets the next wait to the longest motion it
+	#    started.
 	# 4. When the queue is empty and the wait is over, settle on the kept view
 	#    once (_settle_on), then forget it.
 	for character: CharacterPresentation in _characters.values():
 		character.advance(elapsed_milliseconds)
 	_effects.advance(elapsed_milliseconds)
 	_announcements.advance(elapsed_milliseconds)
+	_ascension.advance(elapsed_milliseconds)
 	for index: int in range(_vanishing.size() - 1, -1, -1):
 		_vanishing[index].advance(elapsed_milliseconds)
 		_vanishing_milliseconds[index] -= elapsed_milliseconds
@@ -129,18 +146,21 @@ func advance(elapsed_milliseconds: int) -> void:
 			_vanishing_milliseconds.remove_at(index)
 
 	_milliseconds_until_next_event = max(_milliseconds_until_next_event - elapsed_milliseconds, 0)
-	while _milliseconds_until_next_event == 0 and not _queued_events.is_empty():
-		_milliseconds_until_next_event = _show_event(_queued_events.pop_front())
-	if _milliseconds_until_next_event == 0 and _queued_events.is_empty() and _view_after_queue != null:
+	while _milliseconds_until_next_event == 0 and not (_follow_ups.is_empty() and _queued_events.is_empty()):
+		if not _follow_ups.is_empty():
+			_milliseconds_until_next_event = _follow_ups.pop_front().call()
+		else:
+			_milliseconds_until_next_event = _show_event(_queued_events.pop_front())
+	if _milliseconds_until_next_event == 0 and _queued_events.is_empty() and _follow_ups.is_empty() and _view_after_queue != null:
 		_settle_on(_view_after_queue)
 		_view_after_queue = null
 
 
 func is_idle() -> bool:
 	# Plain-English implementation:
-	# 1. Return true when no event is queued, the wait is over and there is no
-	#    view left to settle on.
-	return _queued_events.is_empty() and _milliseconds_until_next_event == 0 and _view_after_queue == null
+	# 1. Return true when no event or follow-up step is queued, the wait is
+	#    over and there is no view left to settle on.
+	return _queued_events.is_empty() and _follow_ups.is_empty() and _milliseconds_until_next_event == 0 and _view_after_queue == null
 
 
 ## Makes the table match a view without rebuilding what already matches, and
@@ -219,29 +239,34 @@ func _show_event(event: GameEvent) -> int:
 	# 1. Match on the event's kind, and return how long its motions take:
 	#    CARD_PLAYED_TO_CHAIN -> announce the card big (its face, or the back
 	#      when the table can't see it), and put it in its chain slot;
-	#    CHAIN_SLOT_RESOLVING -> play that card effect's own visual effect
-	#      where it lands (its target zone, else its unit, else its owner's
-	#      Artist);
+	#    CHAIN_SLOT_RESOLVING -> its owner is now the acting player; play
+	#      that card effect's own visual effect where it lands (its target
+	#      zone, else its unit, else its owner's Artist);
 	#    CHAIN_SLOT_RESOLVED -> take its card off the chain;
-	#    CHAIN_CLEARED -> empty the chain;
+	#    CHAIN_CLEARED -> empty the chain; no one is acting any more;
 	#    UNIT_MOVED, UNITS_SWAPPED -> slide; a move marked "jumped" hops, one
 	#      marked "teleported" blinks; moves marked with the same
 	#      "moved_together" group start at once, as one motion;
-	#    UNIT_SUMMONED -> create the character, appear, the summon effect;
-	#    UNIT_REMOVED -> vanish, the vanish effect, then free it;
+	#    UNIT_SUMMONED -> create the character, appear, the summon effect in
+	#      its owner's palette;
+	#    UNIT_REMOVED -> vanish, the vanish effect in the acting (else the
+	#      owner's) palette, then free it;
 	#    UNIT_EXHAUSTED, UNIT_REFRESHED -> lean or straighten;
 	#    TOKENS_ADDED, TOKENS_REMOVED -> update the zone's or unit's tokens;
 	#    ZONE_TILE_PLACED -> show the tile;
-	#    HIT_PREVENTED -> the Block shatter effect;
-	#    HIT_ON_EMPTY_ZONE -> the empty-zone hit effect;
-	#    ARTIST_DAMAGED -> flash the Artist and the damage effect;
+	#    HIT_PREVENTED -> the Block shatter effect, in the acting palette;
+	#    HIT_ON_EMPTY_ZONE -> the empty-zone hit effect, in the acting palette;
+	#    ARTIST_DAMAGED -> flash the Artist and the damage effect, in the
+	#      acting palette (else the other player's: the one hitting);
 	#    MASTERPIECE_CARD_PLACED, _RETURNED, MASTERPIECE_SLOTS_SWAPPED -> update
 	#      the Masterpiece row, each card's face found by its Artist and card
 	#      position;
 	#    ARTIST_ASCENDED -> the Masterpiece completed effect over the slots it
-	#      emptied ("completed_slots"), empty them, then glow and the Ascend
-	#      effect;
+	#      emptied ("completed_slots"), empty them; then the Artist's
+	#      awakening fills the screen; then the glow and the Ascend effect
+	#      (the gold column) on their standee;
 	#    ARTIST_DESCENDED -> glow off and the Descend effect;
+	#    shared effects take the Artist's palette where none is named.
 	#    every other kind -> nothing to animate (QUIET_EVENT_MILLISECONDS).
 	# 2. The banner follows questions, not events: settled from each view.
 	var details: Dictionary = event.public_details
@@ -251,14 +276,16 @@ func _show_event(event: GameEvent) -> int:
 			_show_chain_card(details["slot_index"], details["card_id"], details["player"])
 			return _announcements.show_card_played(face, details["player"], details["slot_index"])
 		GameEvent.Kind.CHAIN_SLOT_RESOLVING:
+			_acting_player = details["player"]
 			var point: Vector3 = _resolving_point(details)
-			return _effects.play_card_effect(details["card_id"], details["effect_index"], point, details["player"])
+			return _effects.play_card_effect(details["card_id"], details["effect_index"], point)
 		GameEvent.Kind.CHAIN_SLOT_RESOLVED:
 			_remove_chain_card(details["slot_index"])
 			return BEAT_MILLISECONDS
 		GameEvent.Kind.CHAIN_CLEARED:
 			_card_rows.clear_chain()
 			_chain_shown.clear()
+			_acting_player = -1
 			return BEAT_MILLISECONDS
 		GameEvent.Kind.UNIT_MOVED, GameEvent.Kind.UNIT_MOVE_FAILED:
 			return _move_units_together(event)
@@ -270,9 +297,9 @@ func _show_event(event: GameEvent) -> int:
 			var summoned: CharacterPresentation = _add_character(unit_id, details["definition_id"], details["owner_player"])
 			summoned.stand_at(_board.zone_position(details["zone"]))
 			_unit_zones[unit_id] = details["zone"]
-			return max(summoned.appear(), _effects.play_general_effect(GeneralVisualEffect.Kind.SUMMON_APPEAR, _board.zone_position(details["zone"])))
+			return max(summoned.appear(), _effects.play_general_effect(GeneralVisualEffect.Kind.SUMMON_APPEAR, _board.zone_position(details["zone"]), _palette_of(details["owner_player"])))
 		GameEvent.Kind.UNIT_REMOVED:
-			return _remove_unit(details["unit_id"], details["zone"])
+			return _remove_unit(details["unit_id"], details["zone"], _acting_or(details["owner_player"]))
 		GameEvent.Kind.UNIT_EXHAUSTED, GameEvent.Kind.UNIT_REFRESHED:
 			var unit_id: int = details["unit_id"]
 			if not _characters.has(unit_id):
@@ -286,16 +313,17 @@ func _show_event(event: GameEvent) -> int:
 			_board.show_zone_tile(details["zone"], details["tile"])
 			return BEAT_MILLISECONDS
 		GameEvent.Kind.HIT_PREVENTED:
-			return _effects.play_general_effect(GeneralVisualEffect.Kind.BLOCK_SHATTER, _board.zone_position(details["zone"]))
+			return _effects.play_general_effect(GeneralVisualEffect.Kind.BLOCK_SHATTER, _board.zone_position(details["zone"]), _palette_of(_acting_or(0)))
 		GameEvent.Kind.HIT_ON_EMPTY_ZONE:
-			return _effects.play_general_effect(GeneralVisualEffect.Kind.HIT_ON_EMPTY_ZONE, _board.zone_position(details["zone"]))
+			return _effects.play_general_effect(GeneralVisualEffect.Kind.HIT_ON_EMPTY_ZONE, _board.zone_position(details["zone"]), _palette_of(_acting_or(0)))
 		GameEvent.Kind.ARTIST_DAMAGED:
 			var hit_point: Vector3 = _board.zone_position(details["zone"])
 			var flash: int = 0
 			var artist_unit: int = _artist_unit_of(details["player"])
 			if _characters.has(artist_unit):
 				flash = _characters[artist_unit].flash_hit()
-			return max(flash, _effects.play_general_effect(GeneralVisualEffect.Kind.DAMAGE_HIT, hit_point))
+			var hitting_player: int = _acting_or(1 - details["player"])
+			return max(flash, _effects.play_general_effect(GeneralVisualEffect.Kind.DAMAGE_HIT, hit_point, _palette_of(hitting_player)))
 		GameEvent.Kind.MASTERPIECE_CARD_PLACED:
 			_show_masterpiece_slot(details["slot"], details["player"], details["card_position"])
 			return BEAT_MILLISECONDS
@@ -315,7 +343,7 @@ func _show_event(event: GameEvent) -> int:
 			if not _characters.has(descending_unit):
 				return QUIET_EVENT_MILLISECONDS
 			_characters[descending_unit].show_ascended(false)
-			return _effects.play_general_effect(GeneralVisualEffect.Kind.DESCEND, _characters[descending_unit].position)
+			return _effects.play_general_effect(GeneralVisualEffect.Kind.DESCEND, _characters[descending_unit].position, _palette_of(details["player"]))
 	return QUIET_EVENT_MILLISECONDS
 
 
@@ -330,6 +358,19 @@ func _visuals_of(player: int) -> ArtistVisuals:
 	# Plain-English implementation:
 	# 1. Return the visuals of the player's Artist.
 	return _visuals.artist_visuals(_artist_of_player.get(player, &""))
+
+
+func _palette_of(player: int) -> EffectPalette:
+	# Plain-English implementation:
+	# 1. The effect palette of the player's Artist, or null without visuals.
+	var visuals: ArtistVisuals = _visuals_of(player)
+	return null if visuals == null else visuals.effect_palette
+
+
+func _acting_or(fallback_player: int) -> int:
+	# Plain-English implementation:
+	# 1. The acting player when a chain slot is resolving; else the fallback.
+	return _acting_player if _acting_player >= 0 else fallback_player
 
 
 func _add_character(unit_id: int, definition_id: StringName, owner_player: int) -> CharacterPresentation:
@@ -390,13 +431,13 @@ func _start_move(event: GameEvent) -> int:
 	return _move_unit(details["unit_id"], details["to"], details.get("jumped", false), details.get("teleported", false))
 
 
-func _remove_unit(unit_id: int, zone: Vector2i) -> int:
+func _remove_unit(unit_id: int, zone: Vector2i, acting_player: int) -> int:
 	# Plain-English implementation:
-	# 1. Start the vanish effect at the zone.
+	# 1. Start the vanish effect at the zone, in the acting player's palette.
 	# 2. If the unit is on screen, start it vanishing, move it to the
 	#    vanishing list (freed in advance() when done) and forget it.
 	# 3. Return the longer of the two times.
-	var effect_time: int = _effects.play_general_effect(GeneralVisualEffect.Kind.SUMMON_VANISH, _board.zone_position(zone))
+	var effect_time: int = _effects.play_general_effect(GeneralVisualEffect.Kind.SUMMON_VANISH, _board.zone_position(zone), _palette_of(acting_player))
 	if not _characters.has(unit_id):
 		return effect_time
 	var character: CharacterPresentation = _characters[unit_id]
@@ -438,21 +479,56 @@ func _change_tokens(details: Dictionary, token: StringName, change: int) -> void
 func _ascend(player: int, completed_slots: Array) -> int:
 	# Plain-English implementation:
 	# 1. Play the Masterpiece completed effect over the middle of the slots
-	#    the mural left, and empty those slots.
-	# 2. Turn on the Artist's glow and play the Ascend effect on them.
-	# 3. Return the longest of those times.
+	#    the mural left, in the Artist's palette, and empty those slots.
+	# 2. Queue the follow-ups: the Artist's awakening on the whole screen;
+	#    then, once the flash has returned to the table, the Ascend effect
+	#    on their standee (gold gathering in, their signature in gold on the
+	#    board, a burst upward); and once the gold has gathered, the standee
+	#    itself flashing with a gold rim and rising.
+	# 3. Return the Masterpiece effect's time (0 without one).
 	var longest: int = 0
 	if not completed_slots.is_empty():
 		var middle: Vector3 = Vector3.ZERO
 		for slot: int in completed_slots:
 			middle += _card_rows.masterpiece_slot_position(slot)
 			_show_masterpiece_slot(slot, MasterpieceZone.EMPTY, MasterpieceZone.EMPTY)
-		longest = _effects.play_general_effect(GeneralVisualEffect.Kind.MASTERPIECE_COMPLETED, middle / completed_slots.size())
-	var artist_unit: int = _artist_unit_of(player)
-	if _characters.has(artist_unit):
-		longest = max(longest, _characters[artist_unit].show_ascended(true))
-		longest = max(longest, _effects.play_general_effect(GeneralVisualEffect.Kind.ASCEND, _characters[artist_unit].position))
+		longest = _effects.play_general_effect(GeneralVisualEffect.Kind.MASTERPIECE_COMPLETED, middle / completed_slots.size(), _palette_of(player))
+	_follow_ups.append(_awaken.bind(player))
+	_follow_ups.append(_play_ascend_effect.bind(player))
+	_follow_ups.append(_show_standee_ascended.bind(player))
 	return longest
+
+
+func _awaken(player: int) -> int:
+	# Plain-English implementation:
+	# 1. Play the Ascension sequence for the player's Artist; return its time
+	#    (nothing without visuals).
+	var visuals: ArtistVisuals = _visuals_of(player)
+	if visuals == null or visuals.awakening_world == null:
+		return QUIET_EVENT_MILLISECONDS
+	return _ascension.play(visuals)
+
+
+func _play_ascend_effect(player: int) -> int:
+	# Plain-English implementation:
+	# 1. If the player's Artist is on screen, play the Ascend effect on them
+	#    in their palette, and hold only while the gold gathers (the rest
+	#    plays on under the standee's own rise).
+	var artist_unit: int = _artist_unit_of(player)
+	if not _characters.has(artist_unit):
+		return QUIET_EVENT_MILLISECONDS
+	var effect_time: int = _effects.play_general_effect(GeneralVisualEffect.Kind.ASCEND, _characters[artist_unit].position, _palette_of(player))
+	return mini(effect_time, ASCEND_GATHER_MILLISECONDS)
+
+
+func _show_standee_ascended(player: int) -> int:
+	# Plain-English implementation:
+	# 1. If the player's Artist is on screen, show them Ascended (the rim
+	#    flash and the rise); return its time.
+	var artist_unit: int = _artist_unit_of(player)
+	if not _characters.has(artist_unit):
+		return QUIET_EVENT_MILLISECONDS
+	return _characters[artist_unit].show_ascended(true)
 
 
 func _artist_unit_of(player: int) -> int:

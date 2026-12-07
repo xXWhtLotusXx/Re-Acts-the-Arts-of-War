@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EffectPalette" format=3]
+
+[ext_resource type="Script" path="res://table/visuals/effect_palette.gd" id="1_palette"]
+[ext_resource type="PackedScene" path="res://data/artists/dancer/visuals/ascend_signature.tscn" id="2_signature"]
+
+[resource]
+script = ExtResource("1_palette")
+medium = 1
+deep = Color(0.0431, 0.2275, 0.2902, 1)
+body = Color(0.2471, 0.8784, 0.9412, 1)
+light = Color(0.9176, 0.9843, 1, 1)
+signature = Color(0.8784, 0.2824, 0.1804, 1)
+accents = Array[Color]([Color(0.9608, 0.7216, 0.2275, 1), Color(0.8784, 0.2902, 0.7216, 1), Color(0.2471, 0.8784, 0.9412, 1)])
+piece_shape = 4
+signature_shape = 1
+ascend_signature = ExtResource("2_signature")

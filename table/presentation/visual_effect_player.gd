@@ -9,11 +9,12 @@ extends Node3D
 ## returns how many milliseconds the effect takes.
 
 ## Plays the effect of effect box `effect_index` of card `card_id`, at a point
-## (its target zone, or its unit), for `owner_player`.
-@abstract func play_card_effect(card_id: StringName, effect_index: int, point: Vector3, owner_player: int) -> int
+## (its target zone, or its unit), in its own Artist's palette.
+@abstract func play_card_effect(card_id: StringName, effect_index: int, point: Vector3) -> int
 
-## Plays a general effect at a point.
-@abstract func play_general_effect(kind: GeneralVisualEffect.Kind, point: Vector3) -> int
+## Plays a general effect at a point, in the palette of the Artist acting
+## (the one hitting, summoning, completing their Masterpiece or Ascending).
+@abstract func play_general_effect(kind: GeneralVisualEffect.Kind, point: Vector3, acting_palette: EffectPalette) -> int
 
 ## Moves the playing effects on by the milliseconds since the last call, and
 ## frees each one whose time is up. Effects never run on Godot's own clock.

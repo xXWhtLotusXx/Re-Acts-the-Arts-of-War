@@ -25,3 +25,15 @@ extends Resource
 @export var masterpiece_faces: Dictionary[int, Texture2D] = {}
 ## One entry per card effect of the Artist's cards.
 @export var card_effects: Array[CardEffectVisual] = []
+## The colours and material of the Artist's visual effects, by role; shared
+## effects the Artist causes take these too.
+@export var effect_palette: EffectPalette
+## The Artist's awakening world for the Ascension sequence: its backdrop, its
+## signature forming, its emblem.
+@export var awakening_world: AwakeningWorld
+## The character art shown in the Ascension sequence, on its own transparent
+## layer. The standee art stands in until the awakening art is made.
+@export var awakening_art: Texture2D
+## Where the character's eyes are on the awakening art (0 to 1 across and
+## down), for the eyes igniting.
+@export var awakening_eyes: PackedVector2Array = PackedVector2Array()

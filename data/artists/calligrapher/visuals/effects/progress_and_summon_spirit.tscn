@@ -1,11 +1,195 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://table/effects/brush_stroke_effect.gd" id="1_effect"]
+[ext_resource type="Script" path="res://table/effects/kit/layered_visual_effect.gd" id="1_layered_visual_effect"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/gather.tscn" id="2_gather"]
+[ext_resource type="Script" path="res://table/effects/kit/ribbon_layer.gd" id="3_ribbon_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="4_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/brush_taper.tres" id="5_brush_taper"]
+[ext_resource type="Curve" path="res://table/effects/curves/brush_paint.tres" id="6_brush_paint"]
+[ext_resource type="Curve" path="res://table/effects/curves/erode.tres" id="7_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/flash_light_layer.gd" id="8_flash_light_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/light_flash.tres" id="9_light_flash"]
+[ext_resource type="Script" path="res://table/effects/kit/swarm_layer.gd" id="10_swarm_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/piece_erode.tres" id="11_piece_erode"]
+[ext_resource type="PackedScene" path="res://table/effects/recipes/seal_stamp.tscn" id="12_seal_stamp"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="13_shape_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/pop_scale.tres" id="14_pop_scale"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("4_shape_look")
+shape = 2
+body_role = 0
+core_role = 1
+rim_role = 1
+blend = 1
+rim_width = 0.12
+core_size = 0.22
+ring_thickness = 0.22
+ragged_amount = 0.16
+ragged_scale = 4
+glow_strength = 1.8
+streak_amount = 0.9
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("4_shape_look")
+shape = 0
+body_role = 0
+core_role = 2
+rim_role = 1
+blend = 1
+rim_width = 0.08
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.28
+ragged_scale = 3
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_3"]
+script = ExtResource("4_shape_look")
+shape = 7
+body_role = 0
+core_role = 2
+rim_role = 1
+blend = 1
+rim_width = 0.06
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.1
+ragged_scale = 3
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_4"]
+script = ExtResource("4_shape_look")
+shape = 5
+body_role = 1
+core_role = 2
+rim_role = 8
+blend = 1
+rim_width = 0.12
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.08
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_5"]
+script = ExtResource("4_shape_look")
+shape = 0
+body_role = 8
+core_role = 8
+rim_role = 8
+blend = 2
+rim_width = 0.1
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.3
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
 
 [node name="ProgressAndSummonSpirit" type="Node3D"]
-script = ExtResource("1_effect")
-colour = Color(0.6, 0.35, 0.9, 0.9)
-stroke_count = 2
-length = 1.8
-width = 0.22
-duration_milliseconds = 1200
+script = ExtResource("1_layered_visual_effect")
+
+[node name="Gather" parent="." instance=ExtResource("2_gather")]
+
+[node name="Spine" type="Node3D" parent="."]
+script = ExtResource("3_ribbon_layer")
+look = SubResource("look_1")
+start_milliseconds = 20
+length_milliseconds = 680
+path = 0
+path_start = Vector3(0, 0.05, -0.75)
+path_control = Vector3(0.12, 0.05, 0)
+path_end = Vector3(-0.05, 0.05, 0.75)
+width = 0.4
+width_curve = ExtResource("5_brush_taper")
+head_curve = ExtResource("6_brush_paint")
+erosion_curve = ExtResource("7_erode")
+variation = 1
+brush_look = SubResource("look_2")
+brush_size = 0.352
+press_look = SubResource("look_3")
+press_size = 0.48
+noise_seed = 211
+
+[node name="Arm" type="Node3D" parent="."]
+script = ExtResource("3_ribbon_layer")
+look = SubResource("look_1")
+start_milliseconds = 70
+length_milliseconds = 630
+path = 0
+path_start = Vector3(-0.6, 0.055, -0.2)
+path_control = Vector3(0, 0.055, -0.35)
+path_end = Vector3(0.6, 0.055, -0.15)
+width = 0.325
+width_curve = ExtResource("5_brush_taper")
+head_curve = ExtResource("6_brush_paint")
+erosion_curve = ExtResource("7_erode")
+variation = 1
+brush_size = 0.286
+press_look = SubResource("look_3")
+press_size = 0.39
+noise_seed = 213
+
+[node name="Light" type="Node3D" parent="."]
+script = ExtResource("8_flash_light_layer")
+start_milliseconds = 85
+length_milliseconds = 300
+colour_role = 8
+energy_curve = ExtResource("9_light_flash")
+peak_energy = 1.6
+light_range = 3
+height = 0.6
+
+[node name="Rising" type="Node3D" parent="."]
+script = ExtResource("10_swarm_layer")
+look = SubResource("look_4")
+start_milliseconds = 90
+stagger_milliseconds = 150
+piece_life_milliseconds = 450
+piece_count = 12
+random_seed = 215
+start_radius = 0.4
+start_height_minimum = 0.05
+start_height_maximum = 0.1
+elevation_minimum_degrees = 78
+elevation_maximum_degrees = 90
+speed_minimum = 1.6
+speed_maximum = 2.4
+gravity = 1
+size_minimum = 0.09
+size_maximum = 0.14
+erosion_curve = ExtResource("11_piece_erode")
+colour_roles = Array[int]([1, 6, 0])
+
+[node name="SealStamp" parent="." instance=ExtResource("12_seal_stamp")]
+scale = Vector3(0.8, 0.8, 0.8)
+
+[node name="IvoryFlash" type="Node3D" parent="."]
+script = ExtResource("13_shape_layer")
+look = SubResource("look_5")
+start_milliseconds = 90
+length_milliseconds = 34
+size = Vector2(0.9, 0.9)
+lies_flat = false
+height = 0.5
+scale_curve = ExtResource("14_pop_scale")
+noise_seed = 3

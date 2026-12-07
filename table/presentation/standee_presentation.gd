@@ -4,8 +4,10 @@ extends CharacterPresentation
 ## A unit as an upright standee: its front and back art back to back on a
 ## translucent base in its owner's colour, like the mod's standees and the
 ## Deluxe acrylics, moved in code: slide, hop for jumps, blink for teleports,
-## grey out when exhausted (the user, 2026-12-06), hit flash, Ascend glow
-## (vetting rule V24). Every motion is kept as a start, an end and a duration
+## grey out when exhausted (the user, 2026-12-06), hit flash, and Ascending:
+## a flash of gold rim light round its silhouette as it rises off its base and
+## settles, then, while Ascended, a soft gold rim and a slowly turning gold
+## ring on the board under it (vetting rule V24). Every motion is kept as a start, an end and a duration
 ## and moves only in advance().
 
 enum Travel {
@@ -18,8 +20,17 @@ const SLIDE_MILLISECONDS: int = 450
 const HOP_MILLISECONDS: int = 550
 const BLINK_MILLISECONDS: int = 500
 const GREY_MILLISECONDS: int = 300
-## The glow ring turning on or off holds the next event this long.
+## Descending turns the glow off and holds the next event this long.
 const GLOW_MILLISECONDS: int = 250
+## Ascending: the rim flashes, the standee rises off its base and settles.
+const ASCEND_MILLISECONDS: int = 700
+const ASCEND_RISE: float = 0.3
+## The rim light's strength at its flash, and while Ascended.
+const ASCEND_RIM_FLASH: float = 3.0
+const ASCENDED_RIM: float = 0.7
+## The gold ring under an Ascended standee turns this fast.
+const RING_TURNS_PER_SECOND: float = 0.08
+const RING_SHADER: Shader = preload("res://table/effects/shaders/stylised_shape.gdshader")
 const FLASH_MILLISECONDS: int = 300
 const APPEAR_MILLISECONDS: int = 400
 const VANISH_MILLISECONDS: int = 400
@@ -46,6 +57,9 @@ var _glow: MeshInstance3D
 var _token_pieces: Node3D
 var _is_exhausted: bool = false
 var _is_ascended: bool = false
+var _glow_material: ShaderMaterial
+## Milliseconds since the standee Ascended (the rise, the rim, the ring).
+var _ascended_elapsed: int = 0
 
 var _travel_from: Vector3
 var _travel_to: Vector3
@@ -76,7 +90,8 @@ func _ready() -> void:
 	#    FACING_TILT_DEGREES, the front towards player 0's side (the camera),
 	#    drawn with the standee art shader (cut-out edge, grey-out, flash).
 	# 2. Build a translucent base tinted with the owner's colour under them,
-	#    a glow ring (hidden until Ascended) and a holder for token pieces.
+	#    a ragged gold ring lying on the board (hidden until Ascended) and a
+	#    holder for token pieces.
 	_body = Node3D.new()
 	add_child(_body)
 	var front_texture: Texture2D = _art.front
@@ -109,17 +124,23 @@ func _ready() -> void:
 	base.position.y = BASE_THICKNESS * 0.5
 	_body.add_child(base)
 
-	var ring: TorusMesh = TorusMesh.new()
-	ring.inner_radius = BASE_RADIUS * 1.1
-	ring.outer_radius = BASE_RADIUS * 1.35
-	var glow_material: StandardMaterial3D = StandardMaterial3D.new()
-	glow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow_material.albedo_color = Color(1.0, 0.85, 0.35, 0.85)
+	var ring: QuadMesh = QuadMesh.new()
+	ring.size = Vector2.ONE * BASE_RADIUS * 3.2
+	ring.orientation = PlaneMesh.FACE_Y
+	_glow_material = ShaderMaterial.new()
+	_glow_material.shader = RING_SHADER
+	_glow_material.set_shader_parameter("shape_kind", ShapeLook.Shape.RING)
+	_glow_material.set_shader_parameter("body_colour", EffectPalette.GOLD)
+	_glow_material.set_shader_parameter("rim_colour", EffectPalette.IVORY)
+	_glow_material.set_shader_parameter("ring_thickness", 0.14)
+	_glow_material.set_shader_parameter("rim_width", 0.03)
+	_glow_material.set_shader_parameter("ragged_amount", 0.12)
+	_glow_material.set_shader_parameter("glow", ShapeLook.GLOW_ADDED_SHARE)
+	_glow_material.set_shader_parameter("glow_strength", 1.6)
 	_glow = MeshInstance3D.new()
 	_glow.mesh = ring
-	_glow.material_override = glow_material
-	_glow.position.y = 0.02
+	_glow.material_override = _glow_material
+	_glow.position.y = 0.025
 	_glow.visible = false
 	add_child(_glow)
 
@@ -181,11 +202,20 @@ func flash_hit() -> int:
 func show_ascended(is_ascended: bool) -> int:
 	# Plain-English implementation:
 	# 1. Do nothing (return 0) if already so.
-	# 2. Turn the glow ring on or off; remember it; return GLOW_MILLISECONDS.
+	# 2. Ascending: show the ring, start the rise and the rim flash (played
+	#    by advance()); return ASCEND_MILLISECONDS.
+	# 3. Descending: hide the ring, take the rim away and stand on the base;
+	#    return GLOW_MILLISECONDS.
 	if is_ascended == _is_ascended:
 		return 0
 	_is_ascended = is_ascended
 	_glow.visible = is_ascended
+	_ascended_elapsed = 0
+	if is_ascended:
+		_show_ascension()
+		return ASCEND_MILLISECONDS
+	_set_rim(0.0)
+	_art_holder.position.y = BASE_THICKNESS
 	return GLOW_MILLISECONDS
 
 
@@ -209,6 +239,8 @@ func advance(elapsed_milliseconds: int) -> void:
 	# 2. Grey: ease the art's greyness towards its aim.
 	# 3. Flash: tint the art red, fading back to its own colours.
 	# 4. Scale: ease the body's size towards its aim (appear, vanish).
+	# 5. Ascended: the rise and rim flash, then the steady rim and the
+	#    turning ring.
 	if _travel_elapsed < _travel_milliseconds:
 		_travel_elapsed = min(_travel_elapsed + elapsed_milliseconds, _travel_milliseconds)
 		var travel: float = float(_travel_elapsed) / _travel_milliseconds
@@ -237,6 +269,10 @@ func advance(elapsed_milliseconds: int) -> void:
 		_scale_elapsed = min(_scale_elapsed + elapsed_milliseconds, _scale_milliseconds)
 		var size: float = lerpf(_scale_from, _scale_to, ease(float(_scale_elapsed) / _scale_milliseconds, -2.0))
 		_body.scale = Vector3.ONE * max(size, 0.001)
+
+	if _is_ascended:
+		_ascended_elapsed += elapsed_milliseconds
+		_show_ascension()
 
 
 func show_tokens(tokens: Dictionary[StringName, int]) -> void:
@@ -312,6 +348,41 @@ func front_art() -> Texture2D:
 	return _art.front
 
 
+## How strong the gold rim light round the art is now, for tests.
+func rim_shown() -> float:
+	# Plain-English implementation:
+	# 1. Return the front art's rim strength.
+	return _front_material.get_shader_parameter("rim_strength")
+
+
+func _show_ascension() -> void:
+	# Plain-English implementation:
+	# 1. The rise: the art lifts ASCEND_RISE off its base by a third of
+	#    ASCEND_MILLISECONDS, then settles back with a small bounce.
+	# 2. The rim: flashes to ASCEND_RIM_FLASH at once, easing down to
+	#    ASCENDED_RIM by the end of the rise, and stays.
+	# 3. The ring turns slowly and its edge changes on twos.
+	var share: float = clampf(float(_ascended_elapsed) / ASCEND_MILLISECONDS, 0.0, 1.0)
+	var lift: float = 0.0
+	if share < 0.33:
+		lift = sin(PI * 0.5 * share / 0.33)
+	elif share < 0.85:
+		lift = cos(PI * 0.5 * (share - 0.33) / 0.52)
+	else:
+		lift = 0.12 * sin(PI * (share - 0.85) / 0.15)
+	_art_holder.position.y = BASE_THICKNESS + ASCEND_RISE * lift
+	_set_rim(lerpf(ASCEND_RIM_FLASH, ASCENDED_RIM, ease(share, 0.5)))
+	_glow.rotation.y = TAU * RING_TURNS_PER_SECOND * _ascended_elapsed / 1000.0
+	_glow_material.set_shader_parameter("boil_frame", float(_ascended_elapsed * EffectClock.BOIL_FRAMES_PER_SECOND / 1000))
+
+
+func _set_rim(strength: float) -> void:
+	# Plain-English implementation:
+	# 1. Set the rim strength on the front and the back art.
+	_front_material.set_shader_parameter("rim_strength", strength)
+	_back_material.set_shader_parameter("rim_strength", strength)
+
+
 func _start_travel(point: Vector3, travel: Travel, milliseconds: int) -> int:
 	# Plain-English implementation:
 	# 1. Start from where the standee stands now, towards the point, in that
@@ -345,6 +416,7 @@ func _art_material(texture: Texture2D) -> ShaderMaterial:
 	material.set_shader_parameter("art", texture)
 	material.set_shader_parameter("greyness", 0.0)
 	material.set_shader_parameter("tint", Color.WHITE)
+	material.set_shader_parameter("rim_strength", 0.0)
 	return material
 
 

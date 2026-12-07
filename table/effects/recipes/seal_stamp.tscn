@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://table/effects/kit/effect_layer_group.gd" id="1_effect_layer_group"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_layer.gd" id="2_shape_layer"]
+[ext_resource type="Script" path="res://table/effects/kit/shape_look.gd" id="3_shape_look"]
+[ext_resource type="Curve" path="res://table/effects/curves/stamp_scale.tres" id="4_stamp_scale"]
+[ext_resource type="Curve" path="res://table/effects/curves/late_erode.tres" id="5_late_erode"]
+[ext_resource type="Curve" path="res://table/effects/curves/spread_out.tres" id="6_spread_out"]
+[ext_resource type="Curve" path="res://table/effects/curves/fast_erode.tres" id="7_fast_erode"]
+[ext_resource type="Script" path="res://table/effects/kit/flash_light_layer.gd" id="8_flash_light_layer"]
+[ext_resource type="Curve" path="res://table/effects/curves/light_flash.tres" id="9_light_flash"]
+
+[sub_resource type="Resource" id="look_1"]
+script = ExtResource("3_shape_look")
+shape = 3
+body_role = 3
+core_role = 2
+rim_role = 2
+blend = 1
+rim_width = 0.05
+core_size = 0
+ring_thickness = 0.22
+ragged_amount = 0.08
+ragged_scale = 7
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[sub_resource type="Resource" id="look_2"]
+script = ExtResource("3_shape_look")
+shape = 1
+body_role = 3
+core_role = 2
+rim_role = 2
+blend = 1
+rim_width = 0.05
+core_size = 0
+ring_thickness = 0.12
+ragged_amount = 0.1
+ragged_scale = 5
+glow_strength = 1.8
+streak_amount = 0
+highlight = 0
+water = false
+flow_speed = 3
+
+[node name="SealStamp" type="Node3D"]
+script = ExtResource("1_effect_layer_group")
+
+[node name="Seal" type="Node3D" parent="."]
+script = ExtResource("2_shape_layer")
+look = SubResource("look_1")
+start_milliseconds = 80
+length_milliseconds = 560
+size = Vector2(0.62, 0.62)
+height = 0.05
+scale_curve = ExtResource("4_stamp_scale")
+erosion_curve = ExtResource("5_late_erode")
+start_turn_degrees = -8
+noise_seed = 13
+
+[node name="StampRing" type="Node3D" parent="."]
+script = ExtResource("2_shape_layer")
+look = SubResource("look_2")
+start_milliseconds = 100
+length_milliseconds = 300
+size = Vector2(1.25, 1.25)
+height = 0.045
+scale_curve = ExtResource("6_spread_out")
+erosion_curve = ExtResource("7_fast_erode")
+noise_seed = 17
+
+[node name="StampLight" type="Node3D" parent="."]
+script = ExtResource("8_flash_light_layer")
+start_milliseconds = 90
+length_milliseconds = 220
+colour_role = 3
+energy_curve = ExtResource("9_light_flash")
+peak_energy = 1
+light_range = 2
+height = 0.3
